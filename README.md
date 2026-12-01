@@ -15,6 +15,8 @@
 - `index.html` 화면 틀
 - `app.css` 모양
 - `app.js` 동작, 알림장 글 읽기, 비공개 저장소와 주고받기
+- `manifest.webmanifest`, `icon-*.png`, `apple-touch-icon.png` 앱으로 설치할 때 쓰는 이름과 아이콘
+- `sw.js` 인터넷이 끊겼을 때 화면 파일을 꺼내 쓰는 보관함
 
 ## 비공개 데이터 저장소에 생기는 파일
 

@@ -1,0 +1,16 @@
+{
+  "name": "패밀리보드",
+  "short_name": "패밀리보드",
+  "description": "아이들의 오늘 일정, 할 일, 내일 준비를 보여 주는 가족 알림판",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#EDF1EE",
+  "theme_color": "#EDF1EE",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

@@ -318,3 +318,4 @@ button,select,textarea,input{font:inherit;color:inherit}
 .confirm{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-top:8px}
 .confirm-ok{font-size:.9rem;color:var(--stamp);font-weight:700}
 .confirm-note{font-size:.78rem;color:var(--ink-soft)}
+.check.is-setting input:checked ~ .txt{color:inherit;text-decoration:none}

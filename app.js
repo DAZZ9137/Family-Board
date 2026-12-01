@@ -845,6 +845,25 @@ function placeCard(){
 function placeList(){
   return (state.places||[]).map(function(x,i){return '<li><button type="button" class="btn" data-act="place-pick" data-i="'+i+'" id="place-pick-'+i+'">'+esc(x.full)+'</button></li>';}).join('');
 }
+/* 이 기기 화면: 앱으로 설치하지 못하는 기기에서도 주소창 없이 쓰도록 전체 화면을 켭니다 */
+var FULL=store.get('fb.full',false);
+function standalone(){return window.matchMedia('(display-mode: standalone)').matches||window.matchMedia('(display-mode: fullscreen)').matches||navigator.standalone===true;}
+function fullEl(){return document.fullscreenElement||document.webkitFullscreenElement||null;}
+function canFull(){var el=document.documentElement;return !!(el.requestFullscreen||el.webkitRequestFullscreen);}
+function goFull(){
+  var el=document.documentElement,fn=el.requestFullscreen||el.webkitRequestFullscreen;
+  if(!fn||fullEl()||standalone())return;
+  try{var p=fn.call(el,{navigationUI:'hide'});if(p&&p.catch)p.catch(function(){});}catch(x){}
+}
+function screenCard(){
+  var h='<section class="sheet" aria-labelledby="screen-title"><div class="sheet-head"><h2 id="screen-title">이 기기 화면</h2><span class="sheet-meta">'+(standalone()?'앱으로 여는 중':(FULL?'전체 화면 켬':'브라우저로 여는 중'))+'</span></div>';
+  if(standalone())return h+'<p class="conn-state">앱으로 열려 있어서 주소창 없이 보여요.</p></section>';
+  h+='<p class="conn-state">브라우저 메뉴의 "앱 설치"나 "홈 화면에 추가"로 설치하면 주소창 없이 앱처럼 열려요.</p>';
+  if(canFull())h+='<label class="check is-setting" for="full-toggle"><input type="checkbox" id="full-toggle"'+(FULL?' checked':'')+'><span class="box" aria-hidden="true"></span><span class="txt">설치가 안 되는 기기: 전체 화면으로 쓰기</span></label>'
+    +'<p class="hint">켜 두면 화면을 처음 누를 때 주소창이 사라져요. 뒤로 가기를 누르면 다시 나오고, 화면을 누르면 다시 사라져요. 이 기기에만 적용돼요.</p>';
+  else h+='<p class="hint">아이폰과 아이패드는 사파리의 공유 단추에서 "홈 화면에 추가"를 누르면 앱처럼 열려요.</p>';
+  return h+'</section>';
+}
 function connCard(){
   var h='<section class="sheet" aria-labelledby="conn-title"><div class="sheet-head"><h2 id="conn-title">기기 연결</h2><span class="sheet-meta">'+(GH.cfg?'연결됨':'연결 전')+'</span></div>';
   if(GH.cfg){
@@ -871,6 +890,7 @@ function infoView(){
     +'<p class="hint">아이가 할 일을 다 체크하면 물을 줄 수 있고, 부모가 확인하면 먹이를 줄 수 있으면서 스티커가 1개 찍혀요. 스티커 판은 달마다 새로 시작해요.</p></section>';
   h+=placeCard();
   h+=connCard();
+  h+=screenCard();
   if(GH.cfg&&!state.noFamily)h+='<section class="sheet" aria-labelledby="pinc-title"><div class="sheet-head"><h2 id="pinc-title">부모 PIN</h2></div><form class="form" id="pin-change"><div class="conn-grid"><div><label for="pin-new">새 PIN 네 자리</label><input type="password" id="pin-new" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off"></div><div><button type="submit" class="btn" id="pin-save">PIN 바꾸기</button></div></div><p class="err" id="pin-new-err" role="alert"></p></form></section>';
   h+='<section class="sheet" aria-labelledby="gcal-title"><div class="sheet-head"><h2 id="gcal-title">구글 캘린더</h2><span class="sheet-meta">아직 연결 전</span></div>'
     +'<p style="margin:0">연결하면 두 분이 구글 캘린더의 아이들 분류에 적은 일정이 주간, 월간, 연간에 나옵니다.</p></section>';
@@ -990,6 +1010,7 @@ function connError(err){
 }
 
 document.addEventListener('click',function(e){
+  if(FULL&&!e.target.closest('select,textarea,input:not([type="checkbox"])'))goFull();
   if(e.target===$('#modal')){closeModal();return;}
   var b=e.target.closest('[data-act]');if(!b)return;
   var act=b.getAttribute('data-act'),kid=b.getAttribute('data-kid'),d=today();
@@ -1113,6 +1134,11 @@ document.addEventListener('change',function(e){
     var group=el.closest('.checks'),kid=group.getAttribute('data-kid');
     commit('state',{type:'check',key:el.getAttribute('data-key'),on:el.checked});
     renderAll(true);
+  }else if(el.id==='full-toggle'){
+    FULL=el.checked;
+    if(FULL){store.set('fb.full',true);goFull();}
+    else{store.del('fb.full');if(fullEl()){var out=document.exitFullscreen||document.webkitExitFullscreen;if(out)out.call(document);}}
+    renderAll(true);
   }else if(el.id==='time-preview'){state.fakeMin=el.value===''?null:+el.value;renderAll();}
   else if(el.id==='stage-preview'){state.fakeStage=el.value===''?null:+el.value;renderAll();}
   else if(el.id==='paste-date'){if($('#paste-text').value.trim()){state.draft={date:el.value,items:parseNotice($('#paste-text').value,fromYmd(el.value)).items};drawDraft();}}
@@ -1157,4 +1183,7 @@ setInterval(function(){
 
 renderAll();
 if(GH.cfg){GH.status='ok';syncNow();}
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='127.0.0.1'||location.hostname==='localhost')){
+  navigator.serviceWorker.register('sw.js').catch(function(){});
+}
 })();

@@ -423,17 +423,49 @@ function setPlace(pl){
   wxFail=false;wxNext=0;state.places=null;
   renderAll();
 }
-function findPlace(q){
-  return fetch('https://geocoding-api.open-meteo.com/v1/search?name='+encodeURIComponent(q)+'&count=8&language=ko&countryCode=KR').then(function(r){
-    if(!r.ok)throw new Error('geocoding '+r.status);
-    return r.json();
-  }).then(function(j){
+/* 동네 찾기: 한글 주소를 잘 아는 OpenStreetMap에서 먼저 찾고, 안 되면 날씨 서비스의 지명 검색으로 한 낱말씩 찾습니다 */
+function getJSON(url){return fetch(url).then(function(r){if(!r.ok)throw new Error('search '+r.status);return r.json();});}
+function placeFromOSM(q){
+  return getJSON('https://nominatim.openstreetmap.org/search?q='+encodeURIComponent(q)+'&format=jsonv2&countrycodes=kr&accept-language=ko&limit=8').then(function(list){
+    return (Array.isArray(list)?list:[]).map(function(x){
+      var lat=parseFloat(x.lat),lon=parseFloat(x.lon);
+      var parts=String(x.display_name||x.name||'').split(',').map(function(t){return t.trim();}).filter(function(t){return t&&!/^[\d-]+$/.test(t)&&t!=='대한민국';}).reverse();
+      if(isNaN(lat)||isNaN(lon)||!parts.length)return null;
+      return {full:parts.join(' '),name:parts.slice(-2).join(' '),lat:+lat.toFixed(2),lon:+lon.toFixed(2)};
+    }).filter(Boolean);
+  });
+}
+function placeFromWeather(word){
+  return getJSON('https://geocoding-api.open-meteo.com/v1/search?name='+encodeURIComponent(word)+'&count=8&language=ko&countryCode=KR').then(function(j){
     return (j.results||[]).filter(function(x){return typeof x.latitude==='number'&&typeof x.longitude==='number';}).map(function(x){
       var parts=[];
       [x.admin1,x.admin2,x.admin3,x.name].forEach(function(n){if(n&&parts.indexOf(n)<0)parts.push(n);});
       return {full:parts.join(' '),name:parts.slice(-2).join(' '),lat:+x.latitude.toFixed(2),lon:+x.longitude.toFixed(2)};
     });
   });
+}
+function findPlace(q){
+  var words=q.split(/[\s,]+/).filter(function(w){return w.length>1;});
+  function tidy(list){
+    var seen={},out=[];
+    list.forEach(function(x){var k=x.full+'|'+x.lat+'|'+x.lon;if(!seen[k]){seen[k]=1;out.push(x);}});
+    function score(x){return words.filter(function(w){return x.full.indexOf(w)>=0;}).length;}
+    return out.sort(function(a,b){return score(b)-score(a);}).slice(0,8);
+  }
+  function byWords(){
+    /* 뒤 낱말(동)부터 찾고, 없으면 앞 낱말(구, 시)로 */
+    var order=words.slice().reverse(),failed=0;
+    return order.reduce(function(p,w){
+      return p.then(function(found){
+        if(found.length)return found;
+        return placeFromWeather(w).catch(function(){failed++;return [];});
+      });
+    },Promise.resolve([])).then(function(found){
+      if(!found.length&&failed===order.length)throw new Error('search failed');
+      return tidy(found);
+    });
+  }
+  return placeFromOSM(q).then(function(list){return list.length?tidy(list):byWords();},byWords);
 }
 
 /* ---------- 데이터 읽기 ---------- */
@@ -834,11 +866,11 @@ function placeCard(){
   var h='<section class="sheet" aria-labelledby="place-title"><div class="sheet-head"><h2 id="place-title">우리 동네 날씨</h2><span class="sheet-meta">'+(p?esc(p.name):'아직 안 정함')+'</span></div>';
   h+=p?'<p class="conn-state">'+esc(p.name)+' 기준으로 받아요. 오늘: '+(w.none?esc(w.none):esc(w.label)+' '+w.low+'° / '+w.high+'°')+'</p>'
     :'<p class="conn-state">동네를 정하면 그곳의 실제 날씨가 나와요.</p>';
-  h+='<form class="form" id="place-form"><div class="conn-grid"><div><label for="place-q">동네 이름으로 찾기</label><input type="text" id="place-q" autocomplete="off" placeholder="예: 역삼동, 분당구"></div>'
+  h+='<form class="form" id="place-form"><div class="conn-grid"><div><label for="place-q">동네 이름으로 찾기</label><input type="text" id="place-q" autocomplete="off" placeholder="예: 마포구 성산동"></div>'
     +'<div><button type="submit" class="btn" id="place-find">찾기</button></div>'
     +'<div><button type="button" class="btn" data-act="place-here" id="place-here">지금 이 기기 위치로 정하기</button></div></div>'
     +'<ul class="place-list" id="place-list">'+placeList()+'</ul><p class="err" id="place-err" role="alert"></p>'
-    +'<p class="hint">날씨 서비스에는 동네 위치만 약 1km 단위로 보내요. 이름이나 일정은 보내지 않아요.</p></form>';
+    +'<p class="hint">찾을 때는 적은 동네 이름만 지도 서비스(OpenStreetMap)에 보내고, 날씨 서비스에는 동네 위치만 약 1km 단위로 보내요. 아이 이름이나 일정은 보내지 않아요.</p></form>';
   if(p)h+='<div class="row-btns end"><button type="button" class="btn btn-sm" data-act="place-clear" id="place-clear">동네 지우기</button></div>';
   return h+'</section>';
 }
@@ -1118,7 +1150,7 @@ document.addEventListener('submit',function(e){
     findPlace(q).then(function(list){
       fb.disabled=false;state.places=list;
       $('#place-list').innerHTML=placeList();
-      pe.textContent=list.length?'':'찾지 못했어요. 구나 시 이름으로 다시 찾거나, 지금 이 기기 위치로 정해 주세요.';
+      pe.textContent=list.length?'':'찾지 못했어요. 구 이름만 적어서 다시 찾거나, 지금 이 기기 위치로 정해 주세요.';
     },function(){fb.disabled=false;pe.textContent='찾지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.';});
   }else if(id==='pin-change'){
     e.preventDefault();

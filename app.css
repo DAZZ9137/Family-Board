@@ -33,7 +33,7 @@ button,select,textarea,input{font:inherit;color:inherit}
   padding:max(0.667rem,env(safe-area-inset-top)) max(0.8rem,env(safe-area-inset-right)) max(0.933rem,env(safe-area-inset-bottom)) max(0.8rem,env(safe-area-inset-left))}
 
 /* 맨 위: 누구, 보기, 부모 */
-.top{display:grid;grid-template-columns:auto minmax(0,1.5fr) minmax(0,1fr) auto auto;grid-template-areas:"who now tabs lock set";align-items:center;gap:.45rem .55rem}
+.top{display:grid;grid-template-columns:auto minmax(0,1.5fr) minmax(0,1fr) auto auto;grid-template-areas:"who now tabs lock set";align-items:center;gap:.45rem .4rem}
 .seg{display:flex;gap:0.2rem;min-width:0;background:var(--paper);border:1px solid var(--rule);border-radius:66.6rem;padding:0.2rem}
 .seg button{appearance:none;border:0;background:transparent;min-height:2.667rem;padding:0 0.933rem;border-radius:66.6rem;cursor:pointer;white-space:nowrap;display:flex;align-items:center;justify-content:center;gap:0.4rem}
 .who{grid-area:who;justify-self:start}
@@ -42,17 +42,17 @@ button,select,textarea,input{font:inherit;color:inherit}
 .kid-dot{width:0.6rem;height:0.6rem;border-radius:50%;background:var(--kid);flex:none}
 .who button[aria-pressed="true"] .kid-dot{background:#fff}
 .tabs{grid-area:tabs;min-width:0;overflow:hidden}
-.tabs button{flex:1 0 auto;padding:0 .7rem;font-size:1.05rem}
-.who button{padding:0 .7rem}
+.tabs button{flex:1 0 auto;padding:0 .5rem;font-size:1rem}
+.who button{padding:0 .55rem}
 .tabs button[aria-pressed="true"]{background:var(--tab);color:#fff}
 .parent-btn{grid-area:set;appearance:none;min-height:max(2.667rem,36px);padding:0 .8rem;border:1px solid var(--rule);background:var(--paper);border-radius:.8rem;display:flex;align-items:center;gap:.35rem;cursor:pointer;white-space:nowrap}
 .parent-btn[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
 .icon-btn.lock-btn{grid-area:lock;border-radius:.8rem;width:auto;padding:0 .7rem;display:flex;align-items:center;gap:.35rem;white-space:nowrap}
 .lock-role{font-size:.9rem}
 [data-mode="parent"] .lock-btn{background:var(--ink);border-color:var(--ink);color:#fff}
-.nowbar{grid-area:now;display:flex;align-items:center;gap:.1rem .6rem;min-width:0;min-height:max(2.667rem,36px);padding:.2rem .7rem;border-radius:.8rem;background:var(--board);color:var(--chalk);border:1px solid var(--board-edge);white-space:nowrap;overflow:hidden}
+.nowbar{grid-area:now;display:flex;align-items:center;gap:.1rem .6rem;min-width:0;min-height:max(2.667rem,36px);padding:.2rem .55rem;border-radius:.8rem;background:var(--board);color:var(--chalk);border:1px solid var(--board-edge);white-space:nowrap;overflow:hidden}
 .nb-time{font-family:var(--font-display);font-weight:700;font-size:1.55rem;line-height:1;font-variant-numeric:tabular-nums}
-.nb-date{font-family:var(--font-display);font-weight:700;font-size:1.15rem;line-height:1}
+.nb-date{font-family:var(--font-display);font-weight:700;font-size:1.1rem;line-height:1}
 .nb-time small{font-family:var(--font-body);font-weight:400;font-size:.85rem}
 .nb-wx{display:flex;align-items:center;gap:.3rem;margin-left:auto;padding-left:.4rem;font-size:.95rem}
 button.nb-wx{appearance:none;border:1px solid var(--board-line);background:transparent;color:inherit;border-radius:.6rem;padding:.15rem .5rem;min-height:max(2.2rem,32px);cursor:pointer}
@@ -66,6 +66,7 @@ button.nb-wx{appearance:none;border:1px solid var(--board-line);background:trans
 .top-two .tabs button{padding:0 1.15rem}
 .top-three .top{grid-template-areas:"who . lock set" "now now now now" "tabs tabs tabs tabs"}
 .top-three .nowbar{flex-wrap:wrap;white-space:normal;padding:.35rem .8rem}
+.top-three .tabs{justify-self:stretch}
 .top-three .tabs button{flex:1 1 auto;min-width:0;padding:0 .25rem;font-size:.95rem}
 .main{display:grid;gap:var(--gap);grid-template-columns:minmax(0,1fr)}
 

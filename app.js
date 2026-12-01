@@ -1,4 +1,4 @@
-/* 우리집 알림판
+/* 패밀리보드
    이 파일에는 가족 정보가 없습니다. 이름, 시간표, 알림장, 체크는 비공개 데이터 저장소에 있고,
    기기를 연결하기 전에는 아래 예시 내용만 보입니다. */
 (function(){
@@ -277,7 +277,7 @@ function pump(){
     return ghGet(FILES[file],true).then(function(remote){
       var data=remote||emptyFile(file);
       batch.forEach(function(o){applyOp(data,o.op);});
-      return ghPut(FILES[file],data,'알림판: '+batch.length+'건 반영').then(function(){
+      return ghPut(FILES[file],data,'패밀리보드: '+batch.length+'건 반영').then(function(){
         OPS=OPS.filter(function(o){return batch.indexOf(o)<0;});
         OPS.forEach(function(o){if(o.file===file)applyOp(data,o.op);});
         DB[file]=data;GH.last=new Date();persist();
@@ -331,8 +331,8 @@ function importData(obj){
     notices[kid]=notices[kid]||{};
     Object.keys(obj.noticesRaw[kid]).forEach(function(day){notices[kid][day]=parseNotice(obj.noticesRaw[kid][day],fromYmd(day)).items;});
   });
-  return ghPut(FILES.family,family,'알림판: 가족 데이터 넣기').then(function(){
-    return ghPut(FILES.notices,notices,'알림판: 알림장 넣기');
+  return ghPut(FILES.family,family,'패밀리보드: 가족 데이터 넣기').then(function(){
+    return ghPut(FILES.notices,notices,'패밀리보드: 알림장 넣기');
   }).then(function(){
     DB={family:family,notices:notices,state:DB.state&&state.real?DB.state:emptyFile('state')};
     state.noFamily=false;state.real=true;GH.last=new Date();GH.status='ok';persist();

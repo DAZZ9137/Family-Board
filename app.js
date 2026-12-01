@@ -679,13 +679,17 @@ function wxLink(){
   return /^https?:\/\//.test(WXLINK)?WXLINK:'';
 }
 /* 맨 위 날짜를 누르면 열 곳 (기기마다). 구글 캘린더는 휴대폰에서 앱으로 열리도록 기기에 맞는 주소를 씁니다 */
-var DATELINK=store.get('fb.datelink','');
+var DATELINK=store.get('fb.datelink',''),DATEVIEW=store.get('fb.dateview','month');
+/* 안드로이드의 브라우저는 앱이 브라우저에 열어 둔 화면만 띄울 수 있는데, 구글 캘린더 앱은 일정 링크만 열어 두어서
+   달력 화면은 웹으로 엽니다. 앱을 꼭 열려면 Play 스토어의 앱 화면을 거쳐 "열기"를 누르는 길이 있습니다. */
+function isAndroid(){return /Android/i.test(navigator.userAgent);}
+function isIOS(){return /iPhone|iPad|iPod/i.test(navigator.userAgent);}
 function dateLink(){
-  var d=today(),path='calendar.google.com/calendar/u/0/r/day/'+d.getFullYear()+'/'+(d.getMonth()+1)+'/'+d.getDate(),ua=navigator.userAgent;
-  if(DATELINK==='gcal'){
-    if(/Android/i.test(ua))return 'intent://'+path+'#Intent;scheme=https;package=com.google.android.calendar;S.browser_fallback_url='+encodeURIComponent('https://'+path)+';end';
-    if(/iPhone|iPad|iPod/i.test(ua))return 'googlecalendar://';
-    return 'https://'+path;
+  var web='https://calendar.google.com/calendar/u/0/r/'+({month:'month',week:'week',day:'day',agenda:'agenda'}[DATEVIEW]||'month');
+  if(DATELINK==='gcal')return isIOS()?'googlecalendar://':web;
+  if(DATELINK==='gstore'){
+    if(isAndroid())return 'intent://details?id=com.google.android.calendar#Intent;scheme=market;package=com.android.vending;S.browser_fallback_url='+encodeURIComponent('https://play.google.com/store/apps/details?id=com.google.android.calendar')+';end';
+    return isIOS()?'googlecalendar://':web;
   }
   return /^https?:\/\//.test(DATELINK)?DATELINK:'';
 }
@@ -771,23 +775,26 @@ function accOpen(kid){
 function accHead(kid,sec,title,meta,open){
   return '<h2 class="acc-h"><button type="button" class="acc-btn" data-act="acc" data-kid="'+kid+'" data-sec="'+sec+'" id="acc-'+sec+'-'+kid+'" aria-expanded="'+open+'"><span class="acc-title" id="'+sec+'-title-'+kid+'">'+title+'</span><span class="sheet-meta">'+meta+'</span>'+CHEV+'</button></h2>';
 }
-function tweakBtn(kid,date,kind){
+/* 부모 화면의 "고치기": 칸 제목 줄 오른쪽에 작게 붙여 칸 높이를 늘리지 않음. row는 접히는 칸(오늘 일정)처럼 제목 줄에 못 넣을 때 */
+function tweakBtn(kid,date,kind,row){
   if(state.mode!=='parent')return '';
-  return '<div class="tw-row"><button type="button" class="btn btn-sm tw-btn" data-act="tweak" data-kid="'+kid+'" data-day="'+ymd(date)+'" data-kind="'+kind+'" id="tw-'+kind+'-'+kid+'-'+ymd(date)+'">이 날만 고치기</button></div>';
+  var name={day:'일정',todo:'할 일',prep:'준비물'}[kind];
+  var b='<button type="button" class="btn btn-sm tw-btn" data-act="tweak" data-kid="'+kid+'" data-day="'+ymd(date)+'" data-kind="'+kind+'" id="tw-'+kind+'-'+kid+'-'+ymd(date)+'" aria-label="'+fmtMD(date)+' '+name+', 이 날만 고치기">'+(row?'이 날만 고치기':'고치기')+'</button>';
+  return row?'<div class="tw-row">'+b+'</div>':' '+b;
 }
 function secDay(kid){
   var d=today(),nn=nowNext(kid),notes=notesFor(kid,d),open=accOpen(kid)==='day';
   var h=accHead(kid,'day','오늘 일정',nn.plan?span12(nn.plan):(holiday(d)||'쉬는 날'),open);
   if(notes.length)h+='<ul class="notes is-today">'+notes.map(function(x){return '<li class="is-hot">'+esc(x)+'</li>';}).join('')+'</ul>';
   if(!open)return h+'<p class="acc-sum">'+(nn.rest?'오늘은 쉬는 날이에요.':'지금 '+esc(nn.text)+(nn.sub?' '+nn.sub:''))+'</p>';
-  if(nn.rest)return h+'<p class="empty">오늘은 정해진 일정이 없어요.</p>'+tweakBtn(kid,d,'day');
-  return h+tlRows(nn.plan.items,nn,nowMin())+tweakBtn(kid,d,'day');
+  if(nn.rest)return h+'<p class="empty">오늘은 정해진 일정이 없어요.</p>'+tweakBtn(kid,d,'day',true);
+  return h+tlRows(nn.plan.items,nn,nowMin())+tweakBtn(kid,d,'day',true);
 }
 function nextLabel(date){return addDays(today(),1).getTime()===date.getTime()?'내일':DOW[date.getDay()]+'요일';}
 function secNext(kid){
   var np=nextPlan(kid,today());
   if(!np)return head('next-title-'+kid,'내일 일정','')+'<p class="empty">정해진 일정이 없어요.</p>';
-  return head('next-title-'+kid,nextLabel(np.date)+' 일정',fmtMD(np.date)+', '+span12(np.plan))+tlRows(np.plan.items,null,0)+tweakBtn(kid,np.date,'day');
+  return head('next-title-'+kid,nextLabel(np.date)+' 일정',fmtMD(np.date)+', '+span12(np.plan)+tweakBtn(kid,np.date,'day'))+tlRows(np.plan.items,null,0);
 }
 function confirmHTML(kid){
   var q=dayReward(kid),y=addDays(today(),-1),ty=ymd(y),h='<div class="confirm">';
@@ -800,17 +807,17 @@ function secTodo(kid){
   var s=todoState(kid),q=dayReward(kid),line='';
   if(q.ok)line='<div class="done-line'+(state.justDone===kid?' pop':'')+'"><span>부모님이 확인했어요. 칭찬 스티커를 받았어요.</span><span class="stamp" role="img" aria-label="참 잘했어요 도장">참<br>잘했어요</span></div>';
   else if(s.all)line='<div class="done-line"><span>다 했어요. 물을 줄 수 있어요. 부모님이 확인하면 스티커를 받아요.</span></div>';
-  return head('todo-title-'+kid,'오늘의 할 일',s.need?s.done+' / '+s.need+' 완료':'')
+  return head('todo-title-'+kid,'오늘의 할 일',(s.need?s.done+' / '+s.need+' 완료':'')+tweakBtn(kid,today(),'todo'))
     +(s.items.length?'<ul class="checks" data-group="todo" data-kid="'+kid+'">'+s.items.map(function(it,i){return checkRow('chk-'+kid+'-todo-'+i,it);}).join('')+'</ul>':'<p class="empty">오늘 할 일이 아직 없어요.</p>')
-    +line+(state.mode==='parent'?confirmHTML(kid):'')+tweakBtn(kid,today(),'todo');
+    +line+(state.mode==='parent'?confirmHTML(kid):'');
 }
 function secPrep(kid){
   var p=prepInfo(kid),w=p.weather,when=ymd(p.date)===ymd(today())?'오늘':nextLabel(p.date);
-  return head('prep-title-'+kid,p.title,fmtMD(p.date)+' '+DOW[p.date.getDay()]+', '+p.done+' / '+p.items.length+' 챙김',p.tag)
+  return head('prep-title-'+kid,p.title,fmtMD(p.date)+' '+DOW[p.date.getDay()]+', '+p.done+' / '+p.items.length+' 챙김'+tweakBtn(kid,p.date,'prep'),p.tag)
     +(w.none?'<p class="hint wx-none">'+esc(w.none)+'</p>':'<div class="prep-weather">'+icon(w.sky)+'<span><b class="wx-day">'+when+' 날씨</b> '+esc(w.label)+tempsHTML(w)+'</span></div>')
     +(p.items.length?'<ul class="checks cols" data-group="prep" data-kid="'+kid+'">'+p.items.map(function(it,i){return checkRow('chk-'+kid+'-prep-'+i,it);}).join('')+'</ul>':'<p class="empty">따로 챙길 것이 없어요.</p>')
     +(p.hot.length?'<h3 class="sub">알아둘 것</h3><ul class="notes">'+p.hot.map(function(x){return '<li class="is-hot">'+esc(x)+'</li>';}).join('')+'</ul>':'')
-    +tweakBtn(kid,p.date,'prep')+(ymd(p.date)===ymd(today())?prevNoticeHTML(kid):'');
+    +(ymd(p.date)===ymd(today())?prevNoticeHTML(kid):'');
 }
 function prevNoticeHTML(kid){
   var d=today(),pd=prevSchool(d),items=(DB.notices[kid]||{})[ymd(pd)],open=!!state.ynote[kid];
@@ -984,12 +991,12 @@ function daySecs(kid,date){
   var todo=todoItems(kid,date),need=todo.filter(function(i){return !i.opt;}),done=need.filter(function(i){return checked(i.key);}).length;
   var sup=suppliesFor(kid,date).map(function(it){it.key=kid+'|prep|'+t+'|'+it.text;return it;}),notes=notesFor(kid,date),n=(DB.notices[kid]||{})[t],r=rw(kid);
   return [
-    head('d-day-'+kid,'일정',plan?span12(plan):(holiday(date)||'쉬는 날'))+(notes.length?'<ul class="notes is-today">'+notes.map(function(x){return '<li class="is-hot">'+esc(x)+'</li>';}).join('')+'</ul>':'')
-      +(plan?tlRows(plan.items,null,0):'<p class="empty">정해진 일정이 없는 날이에요.</p>')+tweakBtn(kid,date,'day'),
-    head('d-todo-'+kid,'할 일',need.length?done+' / '+need.length+' 완료'+(r.stickers[t]?' · 스티커':''):'')
-      +(todo.length?'<ul class="checks" data-group="day" data-kid="'+kid+'">'+todo.map(function(it,i){return checkRow('chk-'+kid+'-dtodo-'+i,it);}).join('')+'</ul>':'<p class="empty">할 일이 없는 날이에요.</p>')+tweakBtn(kid,date,'todo'),
-    head('d-prep-'+kid,'준비물',sup.filter(function(i){return checked(i.key);}).length+' / '+sup.length+' 챙김')
-      +(sup.length?'<ul class="checks cols" data-group="day" data-kid="'+kid+'">'+sup.map(function(it,i){return checkRow('chk-'+kid+'-dprep-'+i,it);}).join('')+'</ul>':'<p class="empty">따로 챙길 것이 없는 날이에요.</p>')+tweakBtn(kid,date,'prep'),
+    head('d-day-'+kid,'일정',(plan?span12(plan):(holiday(date)||'쉬는 날'))+tweakBtn(kid,date,'day'))+(notes.length?'<ul class="notes is-today">'+notes.map(function(x){return '<li class="is-hot">'+esc(x)+'</li>';}).join('')+'</ul>':'')
+      +(plan?tlRows(plan.items,null,0):'<p class="empty">정해진 일정이 없는 날이에요.</p>'),
+    head('d-todo-'+kid,'할 일',(need.length?done+' / '+need.length+' 완료'+(r.stickers[t]?' · 스티커':''):'')+tweakBtn(kid,date,'todo'))
+      +(todo.length?'<ul class="checks" data-group="day" data-kid="'+kid+'">'+todo.map(function(it,i){return checkRow('chk-'+kid+'-dtodo-'+i,it);}).join('')+'</ul>':'<p class="empty">할 일이 없는 날이에요.</p>'),
+    head('d-prep-'+kid,'준비물',sup.filter(function(i){return checked(i.key);}).length+' / '+sup.length+' 챙김'+tweakBtn(kid,date,'prep'))
+      +(sup.length?'<ul class="checks cols" data-group="day" data-kid="'+kid+'">'+sup.map(function(it,i){return checkRow('chk-'+kid+'-dprep-'+i,it);}).join('')+'</ul>':'<p class="empty">따로 챙길 것이 없는 날이에요.</p>'),
     head('d-note-'+kid,'알림장',n&&n.length?n.length+'줄':'없음')
       +(n&&n.length?'<ol class="note-lines is-small">'+n.map(function(it){return '<li><span class="line">'+esc(it.raw)+'</span></li>';}).join('')+'</ol>':'<p class="empty">이 날 알림장은 없어요.</p>')
       +(parent&&isSchool(date)&&t<=ymd(today())?'<div class="row-btns"><button type="button" class="btn btn-sm" data-act="note" data-kid="'+kid+'" data-day="'+t+'" id="note-btn-'+kid+'">'+(n&&n.length?'알림장 고치기':'알림장 붙여넣기')+'</button></div>':'')
@@ -1131,7 +1138,7 @@ function baseCard(){
   if(!state.ed||!kids().some(function(k){return k.id===state.ed.kid;})){state.ed={kid:kids()[0].id,w:1};edLoad();}
   var e=state.ed;
   function opts(list,cur){return list.map(function(o){return '<option value="'+o[0]+'"'+(String(o[0])===String(cur)?' selected':'')+'>'+esc(o[1])+'</option>';}).join('');}
-  var h='<section class="sheet" aria-labelledby="base-title"><div class="sheet-head"><h2 id="base-title">매주 반복되는 일정, 준비물, 공부</h2><span class="sheet-meta">하루만 바꿀 때는 그 칸의 "이 날만 고치기"</span></div><div class="form">'
+  var h='<section class="sheet" aria-labelledby="base-title"><div class="sheet-head"><h2 id="base-title">매주 반복되는 일정, 준비물, 공부</h2><span class="sheet-meta">하루만 바꿀 때는 그 칸 제목 옆의 "고치기"</span></div><div class="form">'
     +'<div class="conn-grid"><div><label for="ed-kid">누구</label><select id="ed-kid">'+opts(kids().map(function(k){return [k.id,k.name];}),e.kid)+'</select></div>'
     +'<div><label for="ed-w">요일</label><select id="ed-w">'+opts([1,2,3,4,5,6,0].map(function(w){return [w,DOW[w]+'요일'];}),e.w)+'</select></div></div>'
     +'<h3 class="sub">'+DOW[e.w]+'요일 일정 (시작, 끝, 이름, 설명)</h3>'
@@ -1183,9 +1190,11 @@ function screenCard(){
     +'<div><label for="lock-set">부모 화면 자동 잠금</label><select id="lock-set">'+opts([[0,'잠그지 않음'],[5,'5분 동안 안 쓰면'],[15,'15분 동안 안 쓰면'],[60,'1시간 동안 안 쓰면']],lockMin())+'</select></div></div>'
     +'<div class="conn-grid"><div><label for="wx-link">맨 위 날씨를 누르면 열 곳</label><select id="wx-link">'+opts([['','열지 않음'],['naver','네이버 날씨'],['kma','기상청 날씨누리'],['google','구글 날씨 검색'],['custom','주소를 직접 정하기']],/^https?:/.test(WXLINK)?'custom':WXLINK)+'</select></div>'
     +(/^https?:/.test(WXLINK)||WXLINK==='custom'?'<div><label for="wx-url">열 주소</label><input type="text" id="wx-url" autocomplete="off" inputmode="url" placeholder="https://" value="'+esc(/^https?:/.test(WXLINK)?WXLINK:'')+'"></div>':'')+'</div>'
-    +'<div class="conn-grid"><div><label for="date-link">맨 위 날짜를 누르면 열 곳</label><select id="date-link">'+opts([['','열지 않음'],['gcal','구글 캘린더 앱'],['custom','주소를 직접 정하기']],/^https?:/.test(DATELINK)?'custom':DATELINK)+'</select></div>'
+    +'<div class="conn-grid"><div><label for="date-link">맨 위 날짜를 누르면 열 곳</label><select id="date-link">'+opts([['','열지 않음'],['gcal',isIOS()?'구글 캘린더 앱':'구글 캘린더 (웹 화면)']].concat(isAndroid()?[['gstore','구글 캘린더 앱 (Play 스토어 화면을 거쳐서)']]:[]).concat([['custom','주소를 직접 정하기']]),/^https?:/.test(DATELINK)?'custom':DATELINK)+'</select></div>'
+    +(DATELINK==='gcal'&&!isIOS()?'<div><label for="date-view">구글 캘린더를 열 때 보기</label><select id="date-view">'+opts([['month','월'],['week','주'],['day','일'],['agenda','일정 목록']],DATEVIEW)+'</select></div>':'')
     +(/^https?:/.test(DATELINK)||DATELINK==='custom'?'<div><label for="date-url">열 주소</label><input type="text" id="date-url" autocomplete="off" inputmode="url" placeholder="https://" value="'+esc(/^https?:/.test(DATELINK)?DATELINK:'')+'"></div>':'')+'</div>'
-    +'<p class="hint">웹 화면이라 기기에 깔린 앱 목록을 볼 수는 없어요. 고른 곳의 주소를 열고, 그 주소를 맡는 앱이 깔려 있으면 기기가 앱으로 열어 줘요.</p>'
+    +'<p class="hint">웹 화면이라 기기에 깔린 앱 목록을 볼 수는 없어요. 고른 곳의 주소를 열고, 그 주소를 맡는 앱이 깔려 있으면 기기가 앱으로 열어 줘요.'
+      +(isAndroid()?' 안드로이드의 구글 캘린더 앱은 달력 화면을 웹에서 바로 열 수 없게 되어 있어서 웹 화면으로 열려요. 앱으로 가려면 "Play 스토어 화면을 거쳐서"를 고르고, 열린 화면에서 "열기"를 한 번 더 눌러요.':'')+'</p>'
     +'<p class="hint">아이용은 아이 화면으로 열려요. 부모용은 자물쇠를 한 번 풀면 새로 고쳐도 그대로이고, 자물쇠 단추를 누르면 보기 전용으로 잠겨요. 보기용은 두 아이 내용을 한 번에 보거나 한 명씩 볼 수 있고 체크는 바뀌지 않아요.</p></div>';
   if(standalone())return h+'<p class="conn-state">앱으로 열려 있어서 주소창 없이 보여요.</p></section>';
   h+='<p class="conn-state">브라우저 메뉴의 "앱 설치"나 "홈 화면에 추가"로 설치하면 주소창 없이 앱처럼 열려요.</p>';
@@ -1272,9 +1281,8 @@ function fit(){
   app.setAttribute('data-form',shape);
   /* 주간표: 넓은 가로 화면은 요일을 세로 칸으로, 세로나 좁은 화면은 요일을 가로 띠로 */
   app.setAttribute('data-week',shape==='phone'?'fold':(shape==='wide'&&w>=1000?'cols':'rows'));
-  /* 오늘·내일 네 칸은 폭이 넉넉할 때만 한 줄로, 아니면 두 줄씩. 두 아이 나란히도 폭이 넉넉할 때만 */
+  /* 오늘·내일 네 칸은 폭이 넉넉할 때만 한 줄로, 아니면 두 줄씩. "둘 다"는 한 화면에 두 아이가 나란히 */
   app.setAttribute('data-cols',shape==='phone'?1:(w>=1100?4:2));
-  app.setAttribute('data-duo',w>=1000?2:1);
   app.classList.toggle('is-fit',can);
   function ok(px){root.style.fontSize=px+'px';topRows();return root.scrollHeight<=h&&root.scrollWidth<=w;}
   if(!can||ok(base))return ok(base);
@@ -1706,6 +1714,8 @@ document.addEventListener('change',function(e){
     state.ed.items[+el.getAttribute('data-i')].move=el.checked;state.ed.dirty=true;
   }else if(el.id==='date-link'){
     DATELINK=el.value;if(DATELINK)store.set('fb.datelink',DATELINK);else store.del('fb.datelink');renderAll(true);
+  }else if(el.id==='date-view'){
+    DATEVIEW=el.value;store.set('fb.dateview',DATEVIEW);renderAll(true);
   }else if(el.id==='date-url'){
     var du2=el.value.trim();DATELINK=/^https?:\/\//.test(du2)?du2:'custom';store.set('fb.datelink',DATELINK);renderAll(true);
   }else if(el.id==='wx-link'){

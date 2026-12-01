@@ -269,7 +269,7 @@ button.nb-wx{appearance:none;border:1px solid var(--board-line);background:trans
 
 /* 둘 다: 두 아이를 나란히 */
 .duo{display:grid;gap:var(--gap);grid-template-columns:minmax(0,1fr);align-items:stretch}
-[data-duo="2"] .duo{grid-template-columns:repeat(2,minmax(0,1fr))}
+[data-form="wide"] .duo{grid-template-columns:repeat(2,minmax(0,1fr))}
 .kc{display:flex;flex-direction:column;container-type:inline-size}
 .kc-head{align-items:baseline}
 .kc-name{color:var(--kid-ink);font-size:1.7rem !important}
@@ -362,8 +362,8 @@ button.nb-wx{appearance:none;border:1px solid var(--board-line);background:trans
 .legend{margin-left:auto;display:flex;flex-wrap:wrap;gap:.25rem .7rem;font-size:.8rem;color:var(--ink-soft)}
 .legend i{display:inline-block;width:.6rem;height:.6rem;border-radius:.15rem;margin-right:.25rem;vertical-align:middle}
 .month-wrap{display:grid;gap:var(--gap);grid-template-columns:minmax(0,1fr);align-items:stretch}
-[data-duo="2"] .month-wrap{grid-template-columns:minmax(0,1.9fr) minmax(0,1fr)}
-[data-duo="1"] .month-wrap{grid-template-rows:auto auto}
+[data-form="wide"] .month-wrap{grid-template-columns:minmax(0,1.9fr) minmax(0,1fr)}
+[data-form="tall"] .month-wrap{grid-template-rows:1fr auto}
 .cal-sheet{display:flex;flex-direction:column}
 .cal{flex:1;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:auto;grid-auto-rows:minmax(3.2rem,1fr);border-top:1px solid var(--rule);border-left:1px solid var(--rule)}
 .cal-dow{font-size:.8rem;text-align:center;padding:.2rem 0;color:var(--ink-soft);border-right:1px solid var(--rule);border-bottom:1px solid var(--rule)}
@@ -465,8 +465,8 @@ button.nb-wx{appearance:none;border:1px solid var(--board-line);background:trans
 /* 오늘 일정과 알림장: 하나를 펼치면 다른 하나가 접힘 */
 .sheet h2.acc-h,.acc-h{margin:0;font-family:var(--font-body);font-weight:400;font-size:1rem;line-height:1.45}
 .acc-h + .notes{margin-top:.2rem}
-.acc-btn{appearance:none;border:0;background:transparent;width:100%;min-height:max(2.4rem,34px);padding:0;display:flex;align-items:center;gap:.5rem;text-align:left;cursor:pointer}
-.acc-title{font-family:var(--font-display);font-weight:700;font-size:1.45rem;line-height:1.1}
+.acc-btn{appearance:none;border:0;background:transparent;width:100%;min-height:max(2.4rem,34px);padding:0;display:flex;flex-wrap:wrap;align-items:center;gap:.1rem .5rem;text-align:left;cursor:pointer}
+.acc-title{font-family:var(--font-display);font-weight:700;font-size:1.45rem;line-height:1.1;white-space:nowrap}
 .acc-btn .sheet-meta{margin-left:auto}
 .acc-btn[aria-expanded="true"] .chev{transform:rotate(180deg)}
 .acc-sum{margin:0 0 .2rem;font-size:.9rem;color:var(--ink-soft)}
@@ -517,8 +517,11 @@ span.wk-ap{border:0;padding:0 .1rem 0 .2rem;align-self:center}
 button.nb-date{appearance:none;border:1px solid var(--board-line);background:transparent;color:inherit;border-radius:.6rem;padding:.15rem .5rem;min-height:max(2.2rem,32px);cursor:pointer}
 
 /* 고치기: 이 날만, 매주 반복 */
-.tw-row{margin-top:.5rem;display:flex;justify-content:flex-end}
+.tw-row{margin-top:.4rem;display:flex;justify-content:flex-end}
 .tw-btn{color:var(--ink-soft)}
+.sheet-meta .tw-btn{margin-left:.35rem;min-height:max(1.85rem,30px);padding:0 .55rem;font-size:.82rem;vertical-align:middle}
+.kc-sec .tw-row{margin-top:.2rem}
+.kc-sec .tw-row .tw-btn{min-height:max(1.85rem,30px);padding:0 .55rem;font-size:.82rem}
 .tw-list{margin-bottom:.3rem}
 .ed-row{display:grid;grid-template-columns:8.8rem 8.8rem minmax(6rem,1fr) minmax(6rem,1.3fr) auto auto;gap:.3rem .4rem;align-items:center}
 .ed-row input[type="time"]{width:100%;min-height:max(2.667rem,36px);border:1px solid var(--rule);border-radius:.5rem;padding:.2rem .4rem;background:#fff}

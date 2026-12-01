@@ -702,22 +702,27 @@ function checkRow(id,item){
   return '<li><label class="check" for="'+id+'"><input type="checkbox" id="'+id+'" data-key="'+esc(item.key)+'"'+(checked(item.key)?' checked':'')+(readOnly()?' disabled':'')+'><span class="box" aria-hidden="true"></span><span class="txt'+(item.hot?' is-hot-txt':'')+'">'+(c?'<span class="subj" style="background:'+c+'"></span>':'')+esc(item.text)+'</span><span class="src'+(item.hot?' is-hot':'')+'">'+esc(item.src)+'</span></label></li>';
 }
 /* 칸 속 내용: 아이 화면의 칸과 "둘 다" 카드가 같이 씁니다 */
+function apGroups(parts,tag,cls){
+  var out='',cur='',buf='';
+  function flush(){if(buf)out+='<div class="ap-group is-'+(cur==='오전'?'am':'pm')+'"><span class="ap-label">'+cur+'</span><'+tag+' class="'+cls+'">'+buf+'</'+tag+'></div>';buf='';}
+  parts.forEach(function(x){if(x.h!==cur){flush();cur=x.h;}buf+=x.html;});
+  flush();
+  return out;
+}
 function tlRows(items,nn,m){
-  var half='';
-  return '<ol class="tl">'+items.map(function(it){
-    var cls='',tags='',note=[],sep='';
-    if(ap(it.t)!==half){half=ap(it.t);sep='<li class="tl-ap">'+half+'</li>';}
+  return apGroups(items.map(function(it){
+    var cls='',tags='',note=[];
     if(it.kind==='move')cls+=' is-move';
     if(it.cancel){cls+=' is-cancel';tags+='<span class="mini">'+esc(it.cancel)+'</span>';}
     else{
       if(it.changed)tags+='<span class="mini">'+esc(it.changed)+'</span>';
       if(nn&&nn.tm.cur===it){cls+=' is-now';tags='<span class="now-tag">지금</span>'+tags;}
       else if(nn&&it._end<=m)cls+=' is-past';
-      if(it.end&&!it.hideEnd)note.push((ap(it.end)!==half?ap(it.end)+' ':'')+t12(it.end)+'까지');
+      if(it.end&&!it.hideEnd)note.push((ap(it.end)!==ap(it.t)?ap(it.end)+' ':'')+t12(it.end)+'까지');
       if(it.note)note.push(it.note);
     }
-    return sep+'<li class="'+cls.trim()+'"><span class="tl-time">'+t12(it.t)+'</span><span><span class="tl-title">'+esc(it.title)+'</span>'+tags+(note.length?'<span class="tl-note">'+esc(note.join(', '))+'</span>':'')+'</span></li>';
-  }).join('')+'</ol>';
+    return {h:ap(it.t),html:'<li class="'+cls.trim()+'"><span class="tl-time">'+t12(it.t)+'</span><span><span class="tl-title">'+esc(it.title)+'</span>'+tags+(note.length?'<span class="tl-note">'+esc(note.join(', '))+'</span>':'')+'</span></li>'};
+  }),'ol','tl');
 }
 function span12(plan){return t12ap(plan.first)+' ~ '+t12ap(plan.last);}
 /* 오늘 일정과 알림장은 한 칸을 나눠 씁니다. 일정 중에는 일정이, 끝난 뒤에는 알림장이 펼쳐지고, 하나를 펼치면 다른 하나는 접힙니다 */
@@ -876,10 +881,8 @@ function weekSheet(kid){
     var open=state.open[key]!=null?state.open[key]:(isToday||((weekend||state.weekOff!==0)&&i===0));
     var tm=isToday&&plan?timing(plan.items,m):null,evs=eventsOn(day,[kid]),sup=extraSupplies(kid,day),study=plan?studyList(kid,day.getDay()):[];
     cols.push(isToday?'minmax(0,1.5fr)':'minmax(0,1fr)');
-    var half='';
-    var rows=!plan?'<li class="wk-row"><span class="wk-what">'+esc(holiday(day)||'일정 없음')+'</span></li>':plan.items.filter(function(it){return isToday||it.kind!=='move';}).map(function(it){
-      var cls='wk-row',tags='',sep='';
-      if(ap(it.t)!==half){half=ap(it.t);sep='<li class="wk-ap">'+half+'</li>';}
+    var rows=!plan?'<ul class="wk-rows"><li class="wk-row"><span class="wk-what">'+esc(holiday(day)||'일정 없음')+'</span></li></ul>':apGroups(plan.items.filter(function(it){return isToday||it.kind!=='move';}).map(function(it){
+      var cls='wk-row',tags='';
       if(it.kind==='move')cls+=' is-move';
       if(it.cancel){cls+=' is-cancel';tags+='<span class="mini">'+esc(it.cancel)+'</span>';}
       else if(it.changed)tags+='<span class="mini">변경</span>';
@@ -888,15 +891,15 @@ function weekSheet(kid){
         else if(it._end<=m)cls+=' is-past';
       }
       var note=[];
-      if(it.end&&!it.hideEnd)note.push((ap(it.end)!==half?ap(it.end)+' ':'')+t12(it.end)+'까지');
+      if(it.end&&!it.hideEnd)note.push((ap(it.end)!==ap(it.t)?ap(it.end)+' ':'')+t12(it.end)+'까지');
       if(isToday&&it.note)note.push(it.note);
-      return sep+'<li class="'+cls+'"><span class="wk-time">'+t12(it.t)+'</span><span class="wk-what">'+esc(it.title)+tags+'</span>'+(note.length?'<span class="wk-note">'+esc(note.join(', '))+'</span>':'')+'</li>';
-    }).join('');
+      return {h:ap(it.t),html:'<li class="'+cls+'"><span class="wk-time">'+t12(it.t)+'</span><span class="wk-what">'+esc(it.title)+tags+'</span>'+(note.length?'<span class="wk-note">'+esc(note.join(', '))+'</span>':'')+'</li>'};
+    }),'ul','wk-rows');
     var notes=evs.filter(function(e){return e.kind!=='hol';});
     body+='<article class="day'+(isToday?' is-today':'')+'"'+(open?' data-open':'')+'><h3><button type="button" class="day-head" data-act="day" data-key="'+key+'" id="day-head-'+key+'" aria-expanded="'+open+'" aria-controls="day-body-'+key+'">'
       +'<span class="dow'+(holiday(day)?' is-red':'')+'">'+DOW[day.getDay()]+'</span><span class="dom">'+(day.getMonth()+1)+'/'+day.getDate()+'</span>'+(isToday?'<span class="today-tag">오늘</span>':'')
       +'<span class="span">'+(plan?span12(plan):'쉬는 날')+'</span>'+CHEV+'</button></h3>'
-      +'<div class="day-body" id="day-body-'+key+'"><ul class="wk-rows">'+rows+'</ul><div class="wk-side">'
+      +'<div class="day-body" id="day-body-'+key+'"><div class="wk-main">'+rows+'</div><div class="wk-side">'
       +(sup.length?'<div class="wk-sec"><h4>준비물</h4><p class="chips-light">'+sup.map(function(s){return '<span class="is-hot">'+esc(s.text)+'</span>';}).join('')+'</p></div>':'')
       +(notes.length?'<div class="wk-sec"><h4>알아둘 것</h4><ul class="wk-notes">'+notes.map(function(e){return '<li class="'+(e.kind==='cal'?'is-cal':'')+'">'+esc(e.text)+'</li>';}).join('')+'</ul></div>':'')
       +(study.length?'<div class="wk-sec"><h4>공부</h4><p class="wk-study">'+study.map(function(s){var c=subjColor(s.t);return '<span'+(s.opt?' class="is-opt"':'')+'>'+(c?'<i class="subj" style="background:'+c+'"></i>':'')+esc(s.t)+'</span>';}).join('')+'</p></div>':'')

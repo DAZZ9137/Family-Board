@@ -481,7 +481,6 @@ span.wk-ap{border:0;padding:0 .1rem 0 .2rem;align-self:center}
 .wkend-day b{font-family:var(--font-display);font-weight:700;font-size:1.2rem;line-height:1.1}
 .is-sat{color:#2A5FBF}
 .wkend-none,.wkend-study{color:var(--ink-soft)}
-[data-week="rows"] li.wk-ap{display:none}
 
 /* 주간 이동, 그날 보기 */
 .wk-nav{display:inline-flex;align-items:center;gap:.3rem;margin-left:.7rem;vertical-align:middle;font-family:var(--font-body);font-weight:400}
@@ -504,3 +503,13 @@ span.wk-ap{border:0;padding:0 .1rem 0 .2rem;align-self:center}
 .ynote-keys{margin:.1rem 0 0;display:flex;flex-wrap:wrap;gap:.25rem .35rem}
 .ynote-keys span{border:1px solid var(--rule);border-radius:.4rem;padding:0 .45rem;font-size:.9rem;line-height:1.5}
 .ynote-keys .is-hot{border-color:var(--kid);color:var(--kid-ink)}
+
+/* 오전과 오후: 시간 왼쪽에 색이 다른 세로줄, 그 왼쪽에 세로로 쓴 이름 */
+.ap-group{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:.5rem}
+.ap-group + .ap-group{margin-top:.5rem}
+.ap-label{writing-mode:vertical-rl;text-orientation:upright;display:flex;align-items:center;justify-content:center;font-size:.72rem;line-height:1;letter-spacing:.18em;padding:.15rem .28rem .15rem 0;border-right:.24rem solid var(--ap);color:var(--ap-ink)}
+.is-am{--ap:#E3A33A;--ap-ink:#8A5A0A}
+.is-pm{--ap:#3E8FA8;--ap-ink:#1F6578}
+.ap-group .wk-row{border-left:0;padding-left:0}
+.ap-group .wk-row.is-now{padding:.3rem .45rem;border-radius:.45rem}
+.kc-sec .ap-group + .ap-group{margin-top:.25rem}

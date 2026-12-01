@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>우리집 알림판</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+<style id="kid-style"></style>
+</head>
+<body>
+<div class="app" id="app" data-kid="a" data-mode="kid">
+  <header class="top">
+    <div class="seg who" id="who" role="group" aria-label="누구 것을 볼까요"></div>
+    <nav class="seg tabs" id="tabs" aria-label="보기 고르기"></nav>
+    <button type="button" class="parent-btn" id="parent-btn" data-act="parent"></button>
+  </header>
+  <p class="banner" id="banner" hidden></p>
+  <main class="main" id="main"></main>
+  <footer class="proto">
+    <span class="sync" id="sync"></span>
+    <span id="vp"></span>
+    <label for="time-preview">시간 바꿔 보기
+      <select id="time-preview">
+        <option value="">지금 시각</option>
+        <option value="430">아침 7:10</option>
+        <option value="630">오전 10:30</option>
+        <option value="850">오후 2:10</option>
+        <option value="970">오후 4:10</option>
+        <option value="1170">저녁 7:30</option>
+      </select>
+    </label>
+    <label for="stage-preview">펫 모습 미리 보기
+      <select id="stage-preview">
+        <option value="">지금 모습</option>
+        <option value="0">알</option>
+        <option value="1">알에서 나오는 중</option>
+        <option value="2">아기</option>
+        <option value="3">어린이</option>
+        <option value="4">어른</option>
+      </select>
+    </label>
+  </footer>
+  <div class="modal" id="modal" hidden><div class="modal-box" id="modal-box" role="dialog" aria-modal="true" aria-labelledby="modal-title"></div></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

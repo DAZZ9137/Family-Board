@@ -1,0 +1,990 @@
+/* 우리집 알림판
+   이 파일에는 가족 정보가 없습니다. 이름, 시간표, 알림장, 체크는 비공개 데이터 저장소에 있고,
+   기기를 연결하기 전에는 아래 예시 내용만 보입니다. */
+(function(){
+'use strict';
+
+/* ---------- 고정 값 ---------- */
+var PALETTE={pink:['#C92F78','#FCE7F1','#8F1F54'],blue:['#2B6CD4','#E6EEFB','#1D4E9E'],orange:['#B8560A','#FBEDE0','#8A3F05'],green:['#2F7D4F','#E3F2E8','#1F5A37'],purple:['#7A4BC9','#EFE8FB','#553392']};
+var FILES={family:'family.json',notices:'notices.json',state:'state.json'};
+/* 날씨는 아직 예시 값입니다 */
+var WEATHER={
+  0:{sky:'cloud',label:'흐림',low:0,high:6,tip:'바람이 차가워요. 목도리',umbrella:false},
+  1:{sky:'sun',label:'맑음',low:-3,high:5,tip:'두꺼운 겉옷과 장갑',umbrella:false},
+  2:{sky:'sun',label:'맑음',low:-1,high:7,tip:'두꺼운 겉옷과 장갑',umbrella:false},
+  3:{sky:'rain',label:'오후에 비',low:2,high:8,tip:'우산을 챙겨요',umbrella:true},
+  4:{sky:'cloud',label:'구름 많음',low:0,high:6,tip:'겉옷을 꼭 입어요',umbrella:false},
+  5:{sky:'snow',label:'눈',low:-4,high:1,tip:'미끄럽지 않은 신발과 장갑',umbrella:true},
+  6:{sky:'sun',label:'맑음',low:-5,high:2,tip:'따뜻하게 입어요',umbrella:false}
+};
+/* 날짜가 고정된 공휴일만. 설날, 추석, 대체공휴일은 캘린더 연동 때 받습니다 */
+var HOLIDAYS={'01-01':'신정','03-01':'삼일절','05-05':'어린이날','06-06':'현충일','08-15':'광복절','10-03':'개천절','10-09':'한글날','12-25':'성탄절'};
+var STAGE_AT=[0,4,12,24,40],STAGE_NAME=['알','알에서 나오는 중','아기','어린이','어른'],PET_NAME={dog:'강아지',tiger:'호랑이'};
+var SAME={};
+
+/* ---------- 도구 ---------- */
+var DOW=['일','월','화','수','목','금','토'];
+var WD={'일':0,'월':1,'화':2,'수':3,'목':4,'금':5,'토':6};
+function $(s){return document.querySelector(s);}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function toMin(t){var p=t.split(':');return (+p[0])*60+(+p[1]);}
+function addDays(d,n){var x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()+n);return x;}
+function ymd(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
+function fromYmd(s){var p=s.split('-');return new Date(+p[0],+p[1]-1,+p[2]);}
+function fmtMD(d){return (d.getMonth()+1)+'월 '+d.getDate()+'일';}
+function fmtFull(d){return fmtMD(d)+' '+DOW[d.getDay()]+'요일';}
+function hhmm(d){return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);}
+function today(){return new Date();}
+function holiday(d){return HOLIDAYS[ymd(d).slice(5)]||'';}
+function isSchool(d){var w=d.getDay();return w>=1&&w<=5&&!holiday(d);}
+function nextSchool(d){var x=addDays(d,1);while(!isSchool(x))x=addDays(x,1);return x;}
+function prevSchool(d){var x=addDays(d,-1);while(!isSchool(x))x=addDays(x,-1);return x;}
+function nextWeekday(base,wd){for(var i=0;i<7;i++){var x=addDays(base,i);if(x.getDay()===wd)return x;}return base;}
+function uniq(list){var seen={},out=[];list.forEach(function(i){if(!seen[i.text]){seen[i.text]=1;out.push(i);}});return out;}
+function clone(o){return JSON.parse(JSON.stringify(o));}
+function pinHash(pin){var s='fb1:'+pin,h=0x811c9dc5;for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0;}return ('0000000'+h.toString(16)).slice(-8);}
+var ICONS={
+  sun:'<circle cx="12" cy="12" r="4.2"></circle><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"></path>',
+  cloud:'<path d="M7 18.5a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 10.5a4 4 0 0 1-.5 8z"></path>',
+  rain:'<path d="M7 15a4.2 4.2 0 0 1-.5-8.37A5.6 5.6 0 0 1 17.3 7.7 3.7 3.7 0 0 1 17 15z"></path><path d="M8.5 18l-1 3M12.5 18l-1 3M16.5 18l-1 3"></path>',
+  snow:'<path d="M7 15a4.2 4.2 0 0 1-.5-8.37A5.6 5.6 0 0 1 17.3 7.7 3.7 3.7 0 0 1 17 15z"></path><path d="M8 19.5h.01M12 21h.01M16 19.5h.01M12 18h.01"></path>',
+  lock:'<rect x="5" y="11" width="14" height="9" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path>',
+  left:'<path d="M15 6l-6 6 6 6"></path>',
+  right:'<path d="M9 6l6 6-6 6"></path>'
+};
+function icon(name){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ICONS[name]+'</svg>';}
+var CHEV='<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>';
+
+/* ---------- 펫 그림: 알, 알에서 나오는 중, 아기, 어린이, 어른 ---------- */
+var PETC={
+  dog:{body:'#F2D2A2',dark:'#B9793D',belly:'#FFF6E6',line:'#3A2A1E',egg:'#FBF1DE',rim:'#E3CFA8'},
+  tiger:{body:'#F5A23B',dark:'#3B2A1A',belly:'#FFF3DD',line:'#3B2A1A',egg:'#FBD9A0',rim:'#E9B872'}
+};
+function petHead(k,adult){
+  var c=PETC[k],s='';
+  if(k==='dog'){
+    s+='<ellipse cx="-33" cy="-92" rx="13" ry="23" transform="rotate(18 -33 -92)" fill="'+c.dark+'"/><ellipse cx="33" cy="-92" rx="13" ry="23" transform="rotate(-18 33 -92)" fill="'+c.dark+'"/>'
+      +'<circle cx="0" cy="-88" r="36" fill="'+c.body+'"/><ellipse cx="14" cy="-96" rx="11" ry="12" fill="#DDAE72"/>';
+  }else{
+    s+='<circle cx="-26" cy="-118" r="12" fill="'+c.body+'"/><circle cx="26" cy="-118" r="12" fill="'+c.body+'"/><circle cx="-26" cy="-117" r="6" fill="#FFD9A8"/><circle cx="26" cy="-117" r="6" fill="#FFD9A8"/>'
+      +'<circle cx="0" cy="-88" r="36" fill="'+c.body+'"/>'
+      +'<path d="M0 -123v11M-11 -120l3 10M11 -120l-3 10M-35 -92l9 2M-36 -83h9M35 -92l-9 2M36 -83h-9" stroke="'+c.dark+'" stroke-width="4" stroke-linecap="round" fill="none"/>';
+  }
+  s+='<ellipse cx="0" cy="-76" rx="17" ry="12" fill="'+c.belly+'"/>'
+    +'<circle cx="-14" cy="-94" r="4.5" fill="'+c.line+'"/><circle cx="14" cy="-94" r="4.5" fill="'+c.line+'"/><circle cx="-12.5" cy="-95.5" r="1.4" fill="#fff"/><circle cx="15.5" cy="-95.5" r="1.4" fill="#fff"/>'
+    +'<ellipse cx="0" cy="-81" rx="5" ry="3.5" fill="'+c.line+'"/><path d="M-6 -74q6 6 12 0" stroke="'+c.line+'" stroke-width="2" stroke-linecap="round" fill="none"/>'
+    +'<circle cx="-24" cy="-79" r="5" fill="#F2A0A0" opacity=".55"/><circle cx="24" cy="-79" r="5" fill="#F2A0A0" opacity=".55"/>';
+  if(adult&&k==='tiger')s+='<path d="M-19 -78h-13M-19 -73l-12 3M19 -78h13M19 -73l12 3" stroke="'+c.line+'" stroke-width="1.2" stroke-linecap="round"/>';
+  return s;
+}
+function petBody(k,adult){
+  var c=PETC[k],s='';
+  if(k==='dog')s+='<path d="M32 -28q26 -4 22 -34" stroke="'+c.dark+'" stroke-width="10" stroke-linecap="round" fill="none"/>';
+  else s+='<path d="M32 -26q30 -2 24 -38" stroke="'+c.body+'" stroke-width="10" stroke-linecap="round" fill="none"/><path d="M51 -40l9 -2M54 -52l8 2" stroke="'+c.dark+'" stroke-width="4" stroke-linecap="round"/>';
+  s+='<ellipse cx="0" cy="-34" rx="38" ry="33" fill="'+c.body+'"/>';
+  if(k==='tiger')s+='<path d="M-36 -44q8 1 11 7M-37 -30q8 0 11 5M36 -44q-8 1 -11 7M37 -30q-8 0 -11 5" stroke="'+c.dark+'" stroke-width="4" stroke-linecap="round" fill="none"/>';
+  s+='<ellipse cx="0" cy="-27" rx="22" ry="23" fill="'+c.belly+'"/><ellipse cx="-17" cy="-4" rx="12" ry="7" fill="'+c.body+'"/><ellipse cx="17" cy="-4" rx="12" ry="7" fill="'+c.body+'"/>';
+  if(adult&&k==='dog')s+='<path d="M-24 -57q24 11 48 0" stroke="#D2362D" stroke-width="6" stroke-linecap="round" fill="none"/><circle cx="0" cy="-49" r="5" fill="#F3D46B"/>';
+  return s;
+}
+function petSVG(k,stage){
+  if(!PETC[k])k='dog';
+  var c=PETC[k],inner='<ellipse cx="0" cy="0" rx="46" ry="7" fill="#000" opacity=".08"/>';
+  if(stage===0){
+    inner+='<ellipse cx="0" cy="-50" rx="38" ry="50" fill="'+c.egg+'" stroke="'+c.rim+'" stroke-width="2"/>'
+      +(k==='dog'?'<circle cx="-14" cy="-68" r="8" fill="#B9793D" opacity=".75"/><circle cx="14" cy="-42" r="10" fill="#B9793D" opacity=".75"/><circle cx="-12" cy="-24" r="6" fill="#B9793D" opacity=".75"/>'
+        :'<path d="M-30 -66q12 4 17 14M-34 -40q12 2 17 10M30 -62q-12 4 -17 14M33 -36q-12 2 -17 10" stroke="#3B2A1A" stroke-width="5" stroke-linecap="round" fill="none"/>');
+  }else if(stage===1){
+    inner+='<g transform="translate(0,30) scale(.8)">'+petHead(k,false)+'</g>'
+      +'<path d="M-40 -36l10 10 10 -10 10 10 10 -10 10 10 10 -10 10 10 10 -10Q44 4 0 4Q-44 4 -40 -36Z" fill="'+c.egg+'" stroke="'+c.rim+'" stroke-width="2" stroke-linejoin="round"/>';
+  }else{
+    inner+='<g transform="scale('+[0,0,.66,.84,1][stage]+')">'+petBody(k,stage===4)+petHead(k,stage===4)+'</g>';
+  }
+  return '<svg viewBox="-70 -140 140 150" role="img" aria-label="'+PET_NAME[k]+', '+STAGE_NAME[stage]+'">'+inner+'</svg>';
+}
+function stickerSVG(k){
+  if(k==='tiger')return '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#F5A23B"/><path d="M12 2.5v4.5M7.6 3.8l1.4 3.8M16.4 3.8l-1.4 3.8" stroke="#3B2A1A" stroke-width="1.6" stroke-linecap="round"/><circle cx="8.5" cy="12" r="1.3" fill="#3B2A1A"/><circle cx="15.5" cy="12" r="1.3" fill="#3B2A1A"/><ellipse cx="12" cy="16" rx="3.6" ry="2.6" fill="#FFF3DD"/><ellipse cx="12" cy="15" rx="1.2" ry=".9" fill="#3B2A1A"/></svg>';
+  return '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#FBF1DE" stroke="#B9793D"/><ellipse cx="12" cy="15" rx="4.5" ry="3.6" fill="#B9793D"/><circle cx="7" cy="11.2" r="1.9" fill="#B9793D"/><circle cx="10.2" cy="8" r="1.9" fill="#B9793D"/><circle cx="13.8" cy="8" r="1.9" fill="#B9793D"/><circle cx="17" cy="11.2" r="1.9" fill="#B9793D"/></svg>';
+}
+
+/* ---------- 알림장 글 읽기: 줄별로 나누고 요일, 기한, 종류를 알아냅니다 ---------- */
+function seqSplit(t){
+  var idx=[],from=0,n=1;
+  while(n<40){
+    var m=new RegExp('(^|[^0-9])'+n+'\\s*[.)](?![0-9])').exec(t.slice(from));
+    if(!m)break;
+    var p=from+m.index+m[1].length;
+    idx.push(p);from=p+String(n).length+1;n++;
+  }
+  if(idx.length<2)return [t];
+  return idx.map(function(p,i){return t.slice(p,i+1<idx.length?idx[i+1]:t.length).trim();});
+}
+function supplyNames(text){
+  var s=text.replace(/^내일\s*/,''),m=s.match(/준비물\s*[:：]\s*(.+)$/);
+  if(m)s=m[1];
+  else s=s.replace(/\s*(을|를)?\s*(꼭\s*)?(가져오|가져옵|가져와|챙겨|챙기|지참).*$/,'');
+  s=s.replace(/^.*?(시간|수업)에\s*/,'');
+  var out=s.split(/\s*[,、]\s*/).map(function(x){return x.trim();}).filter(Boolean);
+  return out.length?out:[text];
+}
+function parseItem(raw,base){
+  var text=raw,date=null,due=null,m;
+  if((m=text.match(/^[\(\[（<]\s*([월화수목금토일])(?:요일)?\s*[\)\]）>]\s*/))){date=nextWeekday(base,WD[m[1]]);text=text.slice(m[0].length);}
+  else if((m=text.match(/^[\(\[（]\s*(\d{1,2})\s*[\/.]\s*(\d{1,2})[^\)\]）]*[\)\]）]\s*/))){date=new Date(base.getFullYear(),+m[1]-1,+m[2]);text=text.slice(m[0].length);}
+  else if((m=text.match(/^(\d{1,2})월\s*(\d{1,2})일(?:\s*\(?[월화수목금토일]\)?)?\s*[:：]?\s*/))){date=new Date(base.getFullYear(),+m[1]-1,+m[2]);text=text.slice(m[0].length);}
+  else if(/^내일/.test(text))date=nextSchool(base);
+  if((m=text.match(/([월화수목금토일])요일\s*까지/)))due=nextWeekday(base,WD[m[1]]);
+  else if(/내일\s*까지/.test(text))due=nextSchool(base);
+  else if((m=text.match(/(\d{1,2})일\s*까지/)))due=new Date(base.getFullYear(),base.getMonth(),+m[1]);
+  var bring=/(가져오|가져옵|가져와|준비물|챙겨|챙기|지참)/.test(text);
+  var hw=/(쓰기|풀기|풀어|읽기|읽고|적기|적어|해오기|해 오기|외우|연습|숙제|복습|예습|완성|조사|일기|독서|낭독)/.test(text);
+  var guide=/(어요|아요|해요|합시다|주세요|않기|조심|안전)[.!~\s]*$/.test(text);
+  var later=date&&ymd(date)!==ymd(base),kind;
+  if(bring){kind='supply';if(!date)date=nextSchool(base);}
+  else if(later)kind='note';
+  else if(due||hw)kind='todo';
+  else if(guide)kind='info';
+  else kind='todo';
+  return {raw:raw,text:text.trim(),kind:kind,date:date?ymd(date):null,due:due?ymd(due):null};
+}
+function parseNotice(text,base){
+  var found=null,lines=String(text).replace(/\r/g,'').split('\n').map(function(l){return l.trim();}).filter(Boolean);
+  lines=lines.filter(function(l){
+    var m=l.match(/^(\d{1,2})월\s*(\d{1,2})일\s*(?:\(?[월화수목금토일]\)?(?:요일)?)?\s*(알림장)?$/);
+    if(m){found=new Date(base.getFullYear(),+m[1]-1,+m[2]);return false;}
+    if(/^(알림장|하이톡 공유|오늘의 안전 수칙)$/.test(l))return false;
+    if(l.length<14&&/선생님$/.test(l))return false;
+    return true;
+  });
+  if(lines.length===1)lines=seqSplit(lines[0]);
+  if(found)base=found;
+  var items=lines.map(function(l){return l.replace(/^\s*(?:\d{1,2}\s*[.)]|[①-⑳]|[-•·*])\s*/,'').trim();}).filter(Boolean).map(function(l){return parseItem(l,base);});
+  return {date:found?ymd(found):null,items:items};
+}
+function kindLabel(it){
+  if(it.kind==='todo')return it.due?DOW[fromYmd(it.due).getDay()]+'요일까지':'할 일';
+  if(it.kind==='note')return DOW[fromYmd(it.date).getDay()]+'요일';
+  if(it.kind==='supply')return DOW[fromYmd(it.date).getDay()]+'요일 준비물';
+  return '안내';
+}
+
+/* ---------- 연결 전에 보이는 예시 ---------- */
+function demoDB(){
+  var d=today();
+  function plan(dismiss,after,home,sup,prog){
+    var items=[{t:'08:40',end:dismiss,kind:'school',title:'등교',nowTitle:'학교',hideEnd:true,note:'수업'},{t:dismiss,kind:'school',title:'하교'}].concat(after);
+    items.push({t:home,kind:'home',title:'집 도착'});
+    return {supplies:sup||[],program:prog||null,items:items};
+  }
+  var eng=[{t:'15:40',kind:'move',title:'영어학원 가는 길',note:'학원 버스'},{t:'16:00',end:'17:30',kind:'academy',title:'영어학원'}];
+  var piano=[{t:'15:30',end:'16:20',kind:'academy',title:'피아노'}];
+  var art={t:'14:00',end:'15:20',kind:'after',title:'방과후 미술',note:'미술실'};
+  var care={t:'13:00',end:'16:30',kind:'care',title:'돌봄교실'};
+  var swim=[{t:'16:30',kind:'move',title:'수영장 가는 길',note:'셔틀버스'},{t:'16:40',end:'17:40',kind:'academy',title:'수영'}];
+  var sa=['수학 문제집','독서 20분'],sb=['한글 쓰기','독서 15분'];
+  var family={version:1,pin:pinHash('0000'),
+    kids:[{id:'a',name:'첫째',grade:'3학년',color:'pink'},{id:'b',name:'둘째',grade:'1학년',color:'blue'}],
+    daily:{a:['물통','실내화'],b:['물통']},
+    days:{
+      a:{1:plan('13:50',[art].concat(eng),'17:50',['체육복'],{title:'미술',start:'14:00',place:'미술실'}),2:plan('14:40',piano,'16:40',['리코더']),3:plan('13:50',eng,'17:50'),4:plan('14:40',piano,'16:40'),5:plan('13:50',eng,'17:50')},
+      b:{1:plan('12:50',[care].concat(swim),'17:50',['실내화 주머니']),2:plan('12:50',[care],'16:40'),3:plan('12:50',[care].concat(swim),'17:50'),4:plan('12:50',[care],'16:40'),5:plan('12:50',[care].concat(swim),'17:50')}
+    },
+    study:{a:{1:sa,2:sa,3:sa,4:sa,5:sa,6:['일기'],0:['독서 20분']},b:{1:sb,2:sb,3:sb,4:sb,5:sb}},
+    subjects:{'수학':'#E2C21F','독서':'#4BA3E3','한글':'#4CAF50','일기':'#E05252'},
+    info:[{id:'d1',kind:'학교',who:'a',title:'초등학교',lines:'담임 선생님: \n교무실 전화: '},{id:'d2',kind:'학원',who:'',title:'학원',lines:'선생님: \n연락처: \n시간: '}],
+    rewards:{a:{pet:'dog',goal:20,benefit:'부모님과 정한 선물'},b:{pet:'tiger',goal:20,benefit:'부모님과 정한 선물'}},
+    calendar:[{d:ymd(new Date(d.getFullYear(),d.getMonth(),12)),t:'가족 모임'},{d:ymd(new Date(d.getFullYear(),d.getMonth()+1,5)),end:ymd(new Date(d.getFullYear(),d.getMonth()+1,9)),t:'가족 여행'}]
+  };
+  var nd=isSchool(d)?d:prevSchool(d),notices={a:{},b:{}};
+  notices.a[ymd(nd)]=parseNotice('1. 수학익힘 46~47쪽 풀기\n2.(금)받아쓰기 시험\n3. 내일 리코더 가져오기\n4. 계단에서 뛰지 않아요',nd).items;
+  var st={checks:{},rewards:{a:{points:12,stickers:{},care:{},claimed:0},b:{points:4,stickers:{},care:{},claimed:0}}};
+  var x=prevSchool(d);
+  for(var i=0;i<6;i++){st.rewards.a.stickers[ymd(x)]=1;if(i<2)st.rewards.b.stickers[ymd(x)]=1;x=prevSchool(x);}
+  return {family:family,notices:notices,state:st};
+}
+function emptyFile(file){return file==='notices'?{}:{checks:{},rewards:{}};}
+
+/* ---------- 저장: 이 기기, 그리고 비공개 데이터 저장소 ---------- */
+var store={
+  get:function(k,f){try{var v=localStorage.getItem(k);return v==null?f:JSON.parse(v);}catch(e){return f;}},
+  set:function(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}},
+  del:function(k){try{localStorage.removeItem(k);}catch(e){}}
+};
+var GH={cfg:store.get('fb.gh',null),sha:{},etag:{},busy:false,status:'',last:null};
+var OPS=GH.cfg?store.get('fb.ops',[]):[];
+var DB=(GH.cfg&&store.get('fb.db',null))||demoDB();
+var state={mode:'kid',view:'home',kid:store.get('fb.kid','a'),pkid:'both',fakeMin:null,fakeStage:null,open:{},month:null,year:null,selDay:null,
+  draft:null,modal:null,editInfo:null,editCard:null,delArm:null,images:{},happy:null,justDone:null,noFamily:false,dirty:false,real:!!(GH.cfg&&store.get('fb.db',null))};
+function persist(){if(GH.cfg){store.set('fb.db',DB);store.set('fb.ops',OPS);}}
+
+function prog(d,kid){d.rewards=d.rewards||{};var r=d.rewards[kid]=d.rewards[kid]||{};r.points=r.points||0;r.stickers=r.stickers||{};r.care=r.care||{};r.claimed=r.claimed||0;return r;}
+function pruneChecks(d){var limit=ymd(addDays(today(),-21));Object.keys(d.checks).forEach(function(k){var m=k.match(/\d{4}-\d{2}-\d{2}/);if(m&&m[0]<limit)delete d.checks[k];});}
+/* 바꾼 내용 한 건을 어떤 바탕 위에든 다시 적용할 수 있게 적어 둡니다. 여러 기기가 동시에 써도 서로 덮어쓰지 않습니다 */
+function applyOp(d,op){
+  var t=op.type,r,i;
+  if(t==='check'){d.checks=d.checks||{};if(op.on)d.checks[op.key]=1;else delete d.checks[op.key];pruneChecks(d);}
+  else if(t==='sticker'){r=prog(d,op.kid);if(op.on)r.stickers[op.day]=1;else if(!r.care[op.day])delete r.stickers[op.day];}
+  else if(t==='care'){r=prog(d,op.kid);r.stickers[op.day]=1;r.care[op.day]=r.care[op.day]||{};if(!r.care[op.day][op.care]){r.care[op.day][op.care]=1;r.points++;}}
+  else if(t==='claim'){r=prog(d,op.kid);if(Object.keys(r.stickers).length-r.claimed*op.goal>=op.goal)r.claimed++;}
+  else if(t==='notice'){d[op.kid]=d[op.kid]||{};d[op.kid][op.day]=op.items;}
+  else if(t==='info-save'){d.info=d.info||[];for(i=0;i<d.info.length;i++)if(d.info[i].id===op.card.id)break;d.info[i]=op.card;}
+  else if(t==='info-del'){d.info=(d.info||[]).filter(function(c){return c.id!==op.id;});}
+  else if(t==='reward'){d.rewards=d.rewards||{};d.rewards[op.kid]=d.rewards[op.kid]||{};d.rewards[op.kid][op.field]=op.value;}
+  else if(t==='pin'){d.pin=op.hash;}
+}
+function commit(file,op){
+  applyOp(DB[file],op);
+  if(GH.cfg&&!state.noFamily){OPS.push({file:file,op:op});persist();pump();}
+}
+
+function b64enc(str){var bytes=new TextEncoder().encode(str),bin='';for(var i=0;i<bytes.length;i++)bin+=String.fromCharCode(bytes[i]);return btoa(bin);}
+function b64dec(b64){var bin=atob(b64.replace(/\s/g,'')),bytes=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);return new TextDecoder().decode(bytes);}
+function ghHeaders(extra){var h={Authorization:'Bearer '+GH.cfg.token,Accept:'application/vnd.github+json'};Object.keys(extra||{}).forEach(function(k){h[k]=extra[k];});return h;}
+function ghError(r){var e=new Error('GitHub '+r.status);e.status=r.status;e.auth=r.status===401;e.denied=r.status===403;return e;}
+function ghUrl(path){return 'https://api.github.com/repos/'+GH.cfg.repo+'/contents/'+path;}
+function ghRepo(){
+  return fetch('https://api.github.com/repos/'+GH.cfg.repo,{headers:ghHeaders(),cache:'no-store'}).then(function(r){if(!r.ok)throw ghError(r);return r.json();});
+}
+function ghGet(path,force){
+  var extra={};
+  if(!force&&GH.etag[path])extra['If-None-Match']=GH.etag[path];
+  return fetch(ghUrl(path),{headers:ghHeaders(extra),cache:'no-store'}).then(function(r){
+    if(r.status===304)return SAME;
+    if(r.status===404){delete GH.sha[path];delete GH.etag[path];return null;}
+    if(!r.ok)throw ghError(r);
+    var tag=r.headers.get('ETag');
+    return r.json().then(function(j){GH.sha[path]=j.sha;if(tag)GH.etag[path]=tag;return JSON.parse(b64dec(j.content));});
+  });
+}
+function ghPut(path,data,msg){
+  var body={message:msg,content:b64enc(JSON.stringify(data,null,1))};
+  if(GH.sha[path])body.sha=GH.sha[path];
+  return fetch(ghUrl(path),{method:'PUT',headers:ghHeaders({'Content-Type':'application/json'}),body:JSON.stringify(body)}).then(function(r){
+    if(r.status===409||r.status===422){var e=ghError(r);e.conflict=true;throw e;}
+    if(!r.ok)throw ghError(r);
+    return r.json().then(function(j){GH.sha[path]=j.content.sha;delete GH.etag[path];});
+  });
+}
+function setStatus(s){GH.status=s;renderSync();}
+function fail(err){setStatus(err&&err.auth?'auth':(err&&err.denied?'denied':'offline'));}
+/* 쌓인 변경을 보냅니다: 최신 내용을 받아 그 위에 적용해서 저장하고, 겹치면 다시 받아 한 번 더 */
+function pump(){
+  if(GH.busy||!GH.cfg||!OPS.length)return;
+  GH.busy=true;
+  var file=OPS[0].file,tries=0;
+  function attempt(){
+    var batch=OPS.filter(function(o){return o.file===file;});
+    return ghGet(FILES[file],true).then(function(remote){
+      var data=remote||emptyFile(file);
+      batch.forEach(function(o){applyOp(data,o.op);});
+      return ghPut(FILES[file],data,'알림판: '+batch.length+'건 반영').then(function(){
+        OPS=OPS.filter(function(o){return batch.indexOf(o)<0;});
+        OPS.forEach(function(o){if(o.file===file)applyOp(data,o.op);});
+        DB[file]=data;GH.last=new Date();persist();
+      });
+    }).catch(function(err){
+      if(err.conflict&&tries++<3)return attempt();
+      throw err;
+    });
+  }
+  attempt().then(function(){GH.busy=false;setStatus('ok');softRender();pump();},function(err){GH.busy=false;fail(err);});
+}
+/* 다른 기기에서 바뀐 내용을 받아 옵니다 */
+function syncNow(){
+  if(!GH.cfg||GH.busy)return Promise.resolve();
+  GH.busy=true;
+  var changed=false;
+  return ['family','notices','state'].reduce(function(p,file){
+    return p.then(function(){return ghGet(FILES[file]);}).then(function(remote){
+      if(remote===SAME)return;
+      if(file==='family'){
+        var was=state.noFamily;state.noFamily=remote===null;
+        if(was!==state.noFamily)changed=true;
+        if(remote===null)return;
+      }
+      if(state.noFamily||OPS.some(function(o){return o.file===file;}))return;
+      DB[file]=remote||emptyFile(file);state.real=true;changed=true;
+    });
+  },Promise.resolve()).then(function(){
+    GH.busy=false;GH.last=new Date();persist();setStatus('ok');
+    if(changed)softRender();
+    pump();
+  },function(err){GH.busy=false;fail(err);});
+}
+function connect(repo,token){
+  var old=GH.cfg;
+  GH.cfg={repo:repo,token:token};GH.sha={};GH.etag={};
+  return ghRepo().then(function(info){
+    if(info.permissions&&info.permissions.push===false){var e=new Error('read only');e.readonly=true;throw e;}
+    return Promise.all([ghGet(FILES.family,true),ghGet(FILES.notices,true),ghGet(FILES.state,true)]);
+  }).then(function(r){
+    store.set('fb.gh',GH.cfg);OPS=[];
+    state.noFamily=r[0]===null;
+    if(r[0]){DB={family:r[0],notices:r[1]||emptyFile('notices'),state:r[2]||emptyFile('state')};state.real=true;}
+    GH.last=new Date();GH.status='ok';persist();
+  },function(err){GH.cfg=old;throw err;});
+}
+function importData(obj){
+  var family=obj.family||obj,notices=obj.notices||{};
+  if(!family||!family.kids||!family.days)return Promise.reject(new Error('shape'));
+  Object.keys(obj.noticesRaw||{}).forEach(function(kid){
+    notices[kid]=notices[kid]||{};
+    Object.keys(obj.noticesRaw[kid]).forEach(function(day){notices[kid][day]=parseNotice(obj.noticesRaw[kid][day],fromYmd(day)).items;});
+  });
+  return ghPut(FILES.family,family,'알림판: 가족 데이터 넣기').then(function(){
+    return ghPut(FILES.notices,notices,'알림판: 알림장 넣기');
+  }).then(function(){
+    DB={family:family,notices:notices,state:DB.state&&state.real?DB.state:emptyFile('state')};
+    state.noFamily=false;state.real=true;GH.last=new Date();GH.status='ok';persist();
+  });
+}
+function disconnect(){
+  store.del('fb.gh');store.del('fb.db');store.del('fb.ops');
+  GH.cfg=null;GH.sha={};GH.etag={};GH.status='';OPS=[];DB=demoDB();state.noFamily=false;state.real=false;
+}
+
+/* ---------- 데이터 읽기 ---------- */
+function fam(){return DB.family;}
+function kids(){return fam().kids;}
+function kidOf(id){return kids().filter(function(k){return k.id===id;})[0]||kids()[0];}
+function daily(kid){return (fam().daily||{})[kid]||[];}
+function dayDef(kid,w){return ((fam().days||{})[kid]||{})[w]||null;}
+function studyList(kid,w){return (((fam().study||{})[kid]||{})[w]||[]).map(function(s){return typeof s==='string'?{t:s,opt:false}:s;});}
+function studyNames(kid,w){return studyList(kid,w).map(function(s){return s.opt?'('+s.t+')':s.t;}).join(', ');}
+function subjColor(name){var S=fam().subjects||{};for(var k in S){if(name.indexOf(k)===0)return S[k];}return '';}
+function checked(key){return !!(DB.state.checks||{})[key];}
+function rw(kid){
+  var s=(fam().rewards||{})[kid]||{},p=prog(DB.state,kid);
+  return {pet:s.pet||'dog',goal:s.goal||20,benefit:s.benefit||'부모님과 정한 선물',points:p.points,stickers:p.stickers,care:p.care,claimed:p.claimed};
+}
+function nowMin(){if(state.fakeMin!=null)return state.fakeMin;var d=new Date();return d.getHours()*60+d.getMinutes();}
+function kidsInView(){return state.mode==='parent'?(state.pkid==='both'?kids().map(function(k){return k.id;}):[state.pkid]):[state.kid];}
+function eachItem(kid,fn){
+  var all=DB.notices[kid]||{};
+  Object.keys(all).sort().forEach(function(day){all[day].forEach(function(it){fn(day,it);});});
+}
+function dayPlan(kid,date){
+  if(!isSchool(date))return null;
+  var def=dayDef(kid,date.getDay());
+  if(!def||!def.items||!def.items.length)return null;
+  var ch=(((fam().changes||{})[kid]||{})[ymd(date)])||{};
+  var items=def.items.map(function(a){
+    var x={},c=ch[a.title];
+    Object.keys(a).forEach(function(k){x[k]=a[k];});
+    if(c){Object.keys(c).forEach(function(k){if(k!=='note'&&k!=='cancel')x[k]=c[k];});if(c.cancel)x.cancel=c.note||'휴강';else x.changed=c.note||'변경';}
+    return x;
+  });
+  items.sort(function(p,q){return toMin(p.t)-toMin(q.t);});
+  return {def:def,items:items,first:items[0].t,last:items[items.length-1].t};
+}
+function nextPlan(kid,d){
+  var x=d;
+  for(var i=0;i<14;i++){x=nextSchool(x);var p=dayPlan(kid,x);if(p)return {date:x,plan:p};}
+  return null;
+}
+function timing(items,m){
+  var live=items.filter(function(i){return !i.cancel;}),cur=null,next=null;
+  live.forEach(function(it,i){
+    var s=toMin(it.t),e=it.end?toMin(it.end):(live[i+1]?toMin(live[i+1].t):s+1);
+    it._end=e;
+    if(m>=s&&m<e)cur=it;
+    if(s>m&&!next)next=it;
+  });
+  return {cur:cur,next:next,first:live[0],last:live[live.length-1]};
+}
+function eventsOn(date,ks){
+  var t=ymd(date),out=[],h=holiday(date);
+  if(h)out.push({kind:'hol',text:h});
+  (fam().calendar||[]).forEach(function(e){
+    if(t<e.d||t>(e.end||e.d))return;
+    if(e.who&&ks.indexOf(e.who)<0)return;
+    out.push({kind:'cal',text:e.t,who:e.who||'',start:t===e.d});
+  });
+  ks.forEach(function(kid){eachItem(kid,function(day,it){if(it.kind==='note'&&it.date===t)out.push({kind:'note',text:it.text,who:kid});});});
+  return out;
+}
+function notesFor(kid,date){return eventsOn(date,[kid]).filter(function(e){return e.kind!=='hol';}).map(function(e){return e.text;});}
+function extraSupplies(kid,date){
+  var t=ymd(date),def=isSchool(date)?dayDef(kid,date.getDay()):null,list=[];
+  eachItem(kid,function(day,it){if(it.kind==='supply'&&it.date===t)supplyNames(it.text).forEach(function(n){list.push({text:n,src:'알림장',hot:true});});});
+  ((def&&def.supplies)||[]).forEach(function(n){list.push({text:n,src:DOW[date.getDay()]+'요일',hot:true});});
+  return uniq(list);
+}
+function suppliesFor(kid,date){return uniq(extraSupplies(kid,date).concat(daily(kid).map(function(n){return {text:n,src:'매일'};})));}
+function todoItems(kid,d){
+  var t=ymd(d),hwDay=ymd(isSchool(d)?d:prevSchool(d)),list=[];
+  eachItem(kid,function(day,it){
+    if(it.kind!=='todo')return;
+    if(it.due){
+      if(day<=t&&it.due>=t)list.push({text:it.text,src:it.due===t?'오늘까지':DOW[fromYmd(it.due).getDay()]+'요일까지',hot:true,key:kid+'|todo|'+day+'|'+it.text});
+    }else if(day===hwDay)list.push({text:it.text,src:'알림장',key:kid+'|todo|'+day+'|'+it.text});
+  });
+  studyList(kid,d.getDay()).forEach(function(s){list.push({text:s.t,src:s.opt?'선택':'계획표',study:true,opt:s.opt,key:kid+'|todo|'+t+'|study|'+s.t});});
+  return uniq(list);
+}
+function todoState(kid){
+  var items=todoItems(kid,today()),need=items.filter(function(i){return !i.opt;});
+  return {items:items,need:need.length,done:need.filter(function(i){return checked(i.key);}).length};
+}
+function nowNext(kid){
+  var d=today(),m=nowMin(),plan=dayPlan(kid,d),o={sub:''},np=nextPlan(kid,d);
+  var tomorrow=np?(addDays(d,1).getTime()===np.date.getTime()?'내일 ':DOW[np.date.getDay()]+'요일 ')+np.plan.first+' '+np.plan.items[0].title:'일정 없음';
+  if(!plan){o.rest=true;o.text='오늘은 쉬는 날';o.next=tomorrow;return o;}
+  var tm=timing(plan.items,m);
+  if(tm.cur){o.text=tm.cur.nowTitle||tm.cur.title;if(tm.cur.end)o.sub=tm.cur.end+'까지';}
+  else if(m<toMin(tm.first.t))o.text='나갈 준비';
+  else if(m>=tm.last._end)o.text='오늘 일정 끝';
+  else o.text='다음 일정 기다리는 중';
+  if(tm.next){o.nextTime=tm.next.t;o.next=tm.next.title;}else o.next=tomorrow;
+  o.plan=plan;o.tm=tm;
+  return o;
+}
+function prepInfo(kid){
+  var d=today(),m=nowMin(),morning=!!dayPlan(kid,d)&&m<540,np=nextPlan(kid,d),n=morning?d:(np?np.date:nextSchool(d)),t=ymd(n),w=WEATHER[n.getDay()];
+  var items=suppliesFor(kid,n);
+  if(w.umbrella)items.unshift({text:'우산',src:'날씨',hot:true});
+  items=uniq(items);
+  items.forEach(function(it){it.key=kid+'|prep|'+t+'|'+it.text;});
+  var plan=dayPlan(kid,n),plain=[];
+  if(plan){
+    plain.push(plan.first+' '+plan.items[0].title);
+    if(plan.def.program)plain.push('방과후 '+plan.def.program.title+' '+plan.def.program.start+', '+plan.def.program.place);
+  }
+  return {date:n,items:items,done:items.filter(function(i){return checked(i.key);}).length,hot:notesFor(kid,n),plain:plain,weather:w,
+    title:morning?'오늘 준비':(addDays(d,1).getTime()===n.getTime()?'내일 준비':DOW[n.getDay()]+'요일 준비'),
+    tag:morning?'나가기 전 확인':(m>=1080?'지금 챙길 시간':'')};
+}
+function stageOf(points){var s=0;for(var i=0;i<STAGE_AT.length;i++)if(points>=STAGE_AT[i])s=i;return s;}
+function stickerCount(r){return Math.max(0,Object.keys(r.stickers).length-r.claimed*r.goal);}
+function syncSticker(kid){
+  var r=rw(kid),t=ymd(today()),s=todoState(kid),all=s.need>0&&s.done===s.need;
+  if(all&&!r.stickers[t]){commit('state',{type:'sticker',kid:kid,day:t,on:true});state.justDone=kid;}
+  else if(!all&&r.stickers[t]&&!r.care[t])commit('state',{type:'sticker',kid:kid,day:t,on:false});
+}
+
+/* ---------- 그리기: 위쪽 ---------- */
+function kidStyle(){
+  $('#kid-style').textContent='[data-kid="both"]{--kid:#2F6B57;--kid-tint:#E4EFEA;--kid-ink:#1F4B3D}\n'+kids().map(function(k){
+    var p=PALETTE[k.color]||PALETTE.green;
+    return '[data-kid="'+k.id+'"]{--kid:'+p[0]+';--kid-tint:'+p[1]+';--kid-ink:'+p[2]+'}';
+  }).join('\n');
+}
+function renderTop(){
+  if(!kids().some(function(k){return k.id===state.kid;}))state.kid=kids()[0].id;
+  if(state.pkid!=='both'&&!kids().some(function(k){return k.id===state.pkid;}))state.pkid='both';
+  var app=$('#app'),parent=state.mode==='parent',cur=parent?state.pkid:state.kid;
+  app.setAttribute('data-kid',cur);app.setAttribute('data-mode',state.mode);
+  var who=(parent?[['both','둘 다']]:[]).concat(kids().map(function(k){return [k.id,k.name];}));
+  $('#who').innerHTML=who.map(function(w){
+    return '<button type="button" data-act="who" data-who="'+w[0]+'" id="who-'+w[0]+'" data-kid="'+w[0]+'" aria-pressed="'+(w[0]===cur)+'">'+(w[0]==='both'?'':'<span class="kid-dot"></span>')+'<span class="nm">'+esc(w[1])+'</span></button>';
+  }).join('');
+  var tabs=[['home','오늘·내일'],['week','주간'],['month','월간'],['year','연간']];
+  if(parent)tabs.push(['info','정보']);
+  $('#tabs').innerHTML=tabs.map(function(t){return '<button type="button" data-act="tab" data-view="'+t[0]+'" id="tab-'+t[0]+'" aria-pressed="'+(t[0]===state.view)+'">'+t[1]+'</button>';}).join('');
+  $('#parent-btn').innerHTML=icon('lock')+(parent?'잠그기':'부모');
+}
+function renderSync(){
+  var el=$('#sync'),b=$('#banner'),text,bad=false,note='';
+  if(!GH.cfg){text='예시 화면';note='예시 화면이에요. 부모 화면(PIN 0000)의 정보에서 기기를 연결하면 우리 가족 내용이 보여요.';}
+  else if(GH.status==='auth'){text='접근 키가 맞지 않아요.';bad=true;note='접근 키가 맞지 않거나 기한이 지났어요. 부모 화면의 정보에서 다시 연결해 주세요.';}
+  else if(GH.status==='denied'){text='이 접근 키로는 저장할 수 없어요.';bad=true;note='이 접근 키에 데이터 저장소를 읽고 쓰는 권한이 없어요. 권한을 확인하고 부모 화면의 정보에서 다시 연결해 주세요.';}
+  else if(GH.status==='offline'){text='연결이 끊겼어요. 마지막으로 받은 내용이에요.'+(OPS.length?' 보낼 것 '+OPS.length+'건':'');bad=true;}
+  else text='연결됨'+(GH.last?', '+hhmm(GH.last)+'에 받음':'')+(OPS.length?', 보내는 중 '+OPS.length+'건':'');
+  if(GH.cfg&&state.noFamily)note='데이터 저장소에 가족 데이터가 아직 없어서 예시가 보여요. 부모 화면의 정보에서 가족 데이터 파일을 넣어 주세요.';
+  el.textContent=text;el.classList.toggle('is-bad',bad);
+  b.textContent=note;b.hidden=!note;
+}
+
+/* ---------- 그리기: 오늘·내일 ---------- */
+function weatherHTML(w){
+  return '<div class="weather">'+icon(w.sky)+'<div>'+esc(w.label)+'<span class="temps">'+w.low+'° / '+w.high+'°</span><span class="sample">예시</span></div><div class="weather-tip">'+esc(w.tip)+'</div></div>';
+}
+function stripHTML(kid){
+  var d=today(),nn=nowNext(kid);
+  var h='<section class="board" aria-labelledby="board-title"><div class="board-in"><div class="b-block"><h1 class="board-date" id="board-title">'+fmtFull(d)+'</h1>'+weatherHTML(WEATHER[d.getDay()])+'</div>';
+  if(nn.rest)h+='<div class="b-block"><p class="rest-title">'+(holiday(d)?esc(holiday(d))+', ':'')+'오늘은 쉬는 날</p><p class="rest-text">다음: '+esc(nn.next)+'</p></div>';
+  else h+='<div class="b-block"><div class="now"><div class="now-row"><span class="now-label">지금</span><span class="now-text">'+esc(nn.text)+(nn.sub?'<span class="now-sub">'+nn.sub+'</span>':'')+'</span></div>'
+    +'<div class="now-row is-next"><span class="now-label">다음</span><span class="now-text">'+(nn.nextTime?'<span class="next-time">'+nn.nextTime+'</span>':'')+esc(nn.next)+'</span></div></div></div>';
+  var notes=notesFor(kid,d),sup=nn.rest?[]:extraSupplies(kid,d);
+  h+='<div class="b-block">'+(notes.length?'<ul class="remind" aria-label="오늘 알아둘 것">'+notes.map(function(t){return '<li><span>'+esc(t)+'</span></li>';}).join('')+'</ul>':'');
+  if(!nn.rest)h+='<div class="bring"><span class="bring-label">오늘 준비물</span>'+sup.map(function(s){return '<span class="chip">'+esc(s.text)+'</span>';}).join('')+'<span class="chip is-daily">매일 '+daily(kid).length+'가지</span></div>';
+  else if(!notes.length)h+='<p class="rest-text">푹 쉬어요.</p>';
+  return h+'</div></div></section>';
+}
+function dayPanel(kid){
+  var nn=nowNext(kid),m=nowMin();
+  var h='<section class="sheet" aria-labelledby="day-title-'+kid+'"><div class="sheet-head"><h2 id="day-title-'+kid+'">오늘 일정</h2><span class="sheet-meta">'+(nn.plan?nn.plan.first+' ~ '+nn.plan.last:'')+'</span></div>';
+  if(nn.rest)return h+'<p class="empty">오늘은 정해진 일정이 없어요.</p></section>';
+  return h+'<ol class="tl">'+nn.plan.items.map(function(it){
+    var cls='',tags='',note=[];
+    if(it.kind==='move')cls+=' is-move';
+    if(it.cancel){cls+=' is-cancel';tags+='<span class="mini">'+esc(it.cancel)+'</span>';}
+    else{
+      if(it.changed)tags+='<span class="mini">'+esc(it.changed)+'</span>';
+      if(nn.tm.cur===it){cls+=' is-now';tags='<span class="now-tag">지금</span>'+tags;}
+      else if(it._end<=m)cls+=' is-past';
+      if(it.end&&!it.hideEnd)note.push(it.end+'까지');
+      if(it.note)note.push(it.note);
+    }
+    return '<li class="'+cls.trim()+'"><span class="tl-time">'+it.t+'</span><span><span class="tl-title">'+esc(it.title)+'</span>'+tags+(note.length?'<span class="tl-note">'+esc(note.join(', '))+'</span>':'')+'</span></li>';
+  }).join('')+'</ol></section>';
+}
+function checkRow(id,item){
+  var c=item.study?subjColor(item.text):'';
+  return '<li><label class="check" for="'+id+'"><input type="checkbox" id="'+id+'" data-key="'+esc(item.key)+'"'+(checked(item.key)?' checked':'')+'><span class="box" aria-hidden="true"></span><span class="txt'+(item.hot?' is-hot-txt':'')+'">'+(c?'<span class="subj" style="background:'+c+'"></span>':'')+esc(item.text)+'</span><span class="src'+(item.hot?' is-hot':'')+'">'+esc(item.src)+'</span></label></li>';
+}
+function todoPanel(kid){
+  var s=todoState(kid),all=s.need>0&&s.done===s.need;
+  return '<section class="sheet" aria-labelledby="todo-title-'+kid+'"><div class="sheet-head"><h2 id="todo-title-'+kid+'">오늘의 할 일</h2><span class="sheet-meta">'+(s.need?s.done+' / '+s.need+' 완료':'')+'</span></div>'
+    +(s.items.length?'<ul class="checks" data-group="todo" data-kid="'+kid+'">'+s.items.map(function(it,i){return checkRow('chk-'+kid+'-todo-'+i,it);}).join('')+'</ul>':'<p class="empty">오늘 할 일이 아직 없어요.</p>')
+    +(all?'<div class="done-line'+(state.justDone===kid?' pop':'')+'"><span>다 했어요. 오늘 스티커를 받았어요.</span><span class="stamp" role="img" aria-label="참 잘했어요 도장">참<br>잘했어요</span></div>':'')
+    +'<div class="row-btns"><button type="button" class="btn btn-sm" data-act="note" data-kid="'+kid+'" id="note-btn-'+kid+'">'+(state.mode==='parent'?'알림장 보기, 붙여넣기':'알림장 보기')+'</button></div></section>';
+}
+function prepPanel(kid){
+  var p=prepInfo(kid),w=p.weather;
+  return '<section class="sheet is-accent" aria-labelledby="prep-title-'+kid+'"><div class="sheet-head"><h2 id="prep-title-'+kid+'">'+p.title+(p.tag?'<span class="tag-time">'+p.tag+'</span>':'')+'</h2><span class="sheet-meta">'+fmtFull(p.date)+'</span></div>'
+    +'<div class="prep-weather">'+icon(w.sky)+'<span>'+esc(w.label)+'<span class="temps">'+w.low+'° / '+w.high+'°</span><span class="sample">예시</span></span></div>'
+    +'<h3 class="sub">가방에 넣을 것 '+p.done+' / '+p.items.length+'</h3>'
+    +'<ul class="checks cols" data-group="prep" data-kid="'+kid+'">'+p.items.map(function(it,i){return checkRow('chk-'+kid+'-prep-'+i,it);}).join('')+'</ul>'
+    +'<h3 class="sub">알아둘 것</h3><ul class="notes">'+p.hot.map(function(x){return '<li class="is-hot">'+esc(x)+'</li>';}).join('')+p.plain.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul></section>';
+}
+function petPanel(kid){
+  var r=rw(kid),t=ymd(today()),real=stageOf(r.points),st=state.fakeStage!=null?state.fakeStage:real;
+  var earned=!!r.stickers[t],care=r.care[t]||{},count=stickerCount(r),full=count>=r.goal,egg=st<2;
+  var pct=real>=4?100:Math.round((r.points-STAGE_AT[real])/(STAGE_AT[real+1]-STAGE_AT[real])*100);
+  var say=!earned?(egg?'할 일을 다 하면 알을 돌봐 줄 수 있어요.':'할 일을 다 하면 밥을 줄 수 있어요.')
+    :(care.food&&care.water?'오늘도 고마워요!':(egg?'따뜻하게 돌봐 주세요.':'배고파요. 밥 주세요!'));
+  var slots='';
+  for(var i=0;i<r.goal;i++)slots+='<span class="slot'+(i<count?' on':'')+'">'+(i<count?stickerSVG(r.pet):'')+'</span>';
+  return '<section class="sheet" id="pet-'+kid+'" aria-labelledby="pet-title-'+kid+'"><div class="sheet-head"><h2 id="pet-title-'+kid+'">내 친구</h2><span class="sheet-meta">'+(PET_NAME[r.pet]||'강아지')+', '+STAGE_NAME[st]+'</span></div>'
+    +'<div class="pet-stage"><div class="pet-art'+(state.happy===kid?' is-happy':'')+'">'+petSVG(r.pet,st)+'</div><div><p class="pet-say">'+say+'</p>'
+    +'<div class="bar" role="img" aria-label="다음 모습까지 '+pct+'퍼센트"><i style="width:'+pct+'%"></i></div>'
+    +'<p class="pet-next">'+(real>=4?'다 자랐어요.':'다음 모습까지 '+(STAGE_AT[real+1]-r.points)+'번 더')+'</p></div></div>'
+    +'<div class="care"><button type="button" class="btn" data-act="care" data-care="food" data-kid="'+kid+'" id="care-food-'+kid+'"'+(earned&&!care.food?'':' disabled')+'>'+(egg?'따뜻하게 품어 주기':'먹이 주기')+'</button>'
+    +'<button type="button" class="btn" data-act="care" data-care="water" data-kid="'+kid+'" id="care-water-'+kid+'"'+(earned&&!care.water?'':' disabled')+'>'+(egg?'쓰다듬어 주기':'물 주기')+'</button></div>'
+    +'<h3 class="sub">칭찬 스티커 '+count+' / '+r.goal+'</h3><div class="stickers">'+slots+'</div>'
+    +(full?'<p class="gift">스티커를 다 모았어요. 부모님께 보여 주세요. 선물: '+esc(r.benefit)+'</p>':'<p class="hint">'+r.goal+'개를 모으면: '+esc(r.benefit)+'</p>')+'</section>';
+}
+function homeKid(kid){
+  return '<div class="main" data-kid="'+kid+'">'+stripHTML(kid)+'<div class="panels">'+dayPanel(kid)+todoPanel(kid)+prepPanel(kid)+petPanel(kid)+'</div></div>';
+}
+function kidCard(kid){
+  var k=kidOf(kid),nn=nowNext(kid),s=todoState(kid),p=prepInfo(kid),r=rw(kid),d=today();
+  var sup=nn.rest?[]:extraSupplies(kid,d),psup=p.items.filter(function(i){return i.hot;});
+  return '<section class="sheet is-accent" data-kid="'+kid+'" aria-labelledby="kc-'+kid+'"><div class="sheet-head"><h2 id="kc-'+kid+'" class="kc-name">'+esc(k.name)+'</h2>'
+    +'<span class="sheet-meta">지금 '+esc(nn.text)+(nn.sub?' '+nn.sub:'')+', 다음 '+(nn.nextTime?nn.nextTime+' ':'')+esc(nn.next)+'</span></div>'
+    +'<h3 class="sub">오늘 할 일 '+s.done+' / '+s.need+'</h3>'
+    +(s.items.length?'<ul class="checks tight" data-group="todo" data-kid="'+kid+'">'+s.items.map(function(it,i){return checkRow('chk-'+kid+'-todo-'+i,it);}).join('')+'</ul>':'<p class="empty">할 일이 없어요.</p>')
+    +'<h3 class="sub">오늘 준비물</h3><p class="chips-light">'+sup.map(function(x){return '<span class="is-hot">'+esc(x.text)+'</span>';}).join('')+'<span>매일 '+daily(kid).length+'가지</span></p>'
+    +'<h3 class="sub">'+p.title+', '+fmtFull(p.date)+' ('+p.done+' / '+p.items.length+' 챙김)</h3>'
+    +'<p class="chips-light">'+psup.map(function(x){return '<span class="is-hot">'+esc(x.text)+'</span>';}).join('')+'<span>매일 '+daily(kid).length+'가지</span></p>'
+    +(p.hot.length?'<ul class="notes">'+p.hot.map(function(x){return '<li class="is-hot">'+esc(x)+'</li>';}).join('')+'</ul>':'')
+    +'<p class="kc-reward">칭찬 스티커 '+stickerCount(r)+' / '+r.goal+', '+(PET_NAME[r.pet]||'강아지')+' '+STAGE_NAME[stageOf(r.points)]+'</p>'
+    +'<div class="row-btns"><button type="button" class="btn btn-sm" data-act="detail" data-kid="'+kid+'" id="detail-'+kid+'">자세히 보기</button><button type="button" class="btn btn-sm" data-act="note" data-kid="'+kid+'" id="note-btn-'+kid+'">알림장 보기, 붙여넣기</button></div></section>';
+}
+
+/* ---------- 그리기: 주간 ---------- */
+function evHTML(e,cls){return '<p class="'+cls+'">'+esc(e.text)+'</p>';}
+function weekSheet(kid){
+  var d=today(),w=d.getDay(),weekend=w===0||w===6,m=nowMin(),both=kidsInView().length>1;
+  var mon=weekend?addDays(d,w===6?2:1):addDays(d,1-w),t0=ymd(d),cols=[],body='';
+  for(var i=0;i<5;i++){
+    var day=addDays(mon,i),plan=dayPlan(kid,day),isToday=ymd(day)===t0,key=kid+i;
+    var open=state.open[key]!=null?state.open[key]:(isToday||(weekend&&i===0));
+    var tm=isToday&&plan?timing(plan.items,m):null,evs=eventsOn(day,[kid]),sup=extraSupplies(kid,day);
+    cols.push(isToday?'minmax(0,1.7fr)':'minmax(0,1fr)');
+    var rows=!plan?'<li class="row"><span class="row-what">'+esc(holiday(day)||'일정 없음')+'</span></li>':plan.items.filter(function(it){return isToday||it.kind!=='move';}).map(function(it){
+      var cls='row',tags='',note=[];
+      if(it.kind==='move')cls+=' is-move';
+      if(it.cancel){cls+=' is-cancel';tags+='<span class="mini">'+esc(it.cancel)+'</span>';}
+      else if(it.changed)tags+='<span class="mini">변경</span>';
+      if(isToday&&!it.cancel){
+        if(tm.cur===it){cls+=' is-now';tags='<span class="now-tag">지금</span>'+tags;}
+        else if(it._end<=m)cls+=' is-past';
+        if(it.end&&!it.hideEnd)note.push(it.end+'까지');
+        if(it.note)note.push(it.note);
+      }
+      return '<li class="'+cls+'"><span class="row-time">'+it.t+'</span><span class="row-what"><span class="row-text">'+esc(it.title)+'</span>'+tags+(note.length?'<span class="row-note">'+esc(note.join(', '))+'</span>':'')+'</span></li>';
+    }).join('');
+    body+='<article class="day'+(isToday?' is-today is-wide':'')+'"'+(open?' data-open':'')+'><h3><button type="button" class="day-head" data-act="day" data-key="'+key+'" id="day-head-'+key+'" aria-expanded="'+open+'" aria-controls="day-body-'+key+'">'
+      +'<span class="dow'+(holiday(day)?' is-red':'')+'">'+DOW[day.getDay()]+'</span><span class="dom">'+(day.getMonth()+1)+'/'+day.getDate()+'</span>'+(isToday?'<span class="today-tag">오늘</span>':'')
+      +'<span class="span">'+(plan?plan.first+' ~ '+plan.last:'쉬는 날')+'</span>'+CHEV+'</button></h3>'
+      +'<div class="day-body" id="day-body-'+key+'"><ul class="rows">'+rows+'</ul>'
+      +(sup.length?'<p class="day-supply">준비물: '+esc(sup.map(function(s){return s.text;}).join(', '))+'</p>':'')
+      +evs.filter(function(e){return e.kind==='note';}).map(function(e){return evHTML(e,'day-note');}).join('')
+      +evs.filter(function(e){return e.kind==='cal';}).map(function(e){return evHTML(e,'day-ev');}).join('')
+      +(plan&&studyList(kid,day.getDay()).length?'<p class="day-study">공부: '+esc(studyNames(kid,day.getDay()))+'</p>':'')+'</div></article>';
+  }
+  var wk=[5,6].map(function(n){
+    var day=addDays(mon,n),evs=eventsOn(day,[kid]).map(function(e){return e.text;}),st=studyNames(kid,day.getDay());
+    return '<li>'+DOW[day.getDay()]+'요일 '+(day.getMonth()+1)+'/'+day.getDate()+': '+esc([evs.join(', '),st?'공부 '+st:''].filter(Boolean).join(' / ')||'일정 없음')+'</li>';
+  }).join('');
+  return '<section class="sheet" data-kid="'+kid+'" aria-labelledby="week-title-'+kid+'"><div class="sheet-head"><h2 id="week-title-'+kid+'">'+(both?esc(kidOf(kid).name)+' ':'')+(weekend?'다음 주':'이번 주')+'</h2><span class="sheet-meta">'+fmtMD(mon)+' ~ '+fmtMD(addDays(mon,4))+'</span></div>'
+    +'<p class="week-daily">매일 챙기는 것: '+esc(daily(kid).join(', '))+'</p>'
+    +'<div class="week-grid" style="--cols:'+cols.join(' ')+'">'+body+'</div><ul class="week-end">'+wk+'</ul></section>';
+}
+
+/* ---------- 그리기: 월간, 연간 ---------- */
+function evClass(e){return e.kind==='cal'?'ev-cal':(e.kind==='hol'?'ev-hol':'ev-note');}
+function whoTag(e,ks){return e.who&&ks.length>1?' data-kid="'+e.who+'"':'';}
+function dayDetail(date,ks){
+  var evs=eventsOn(date,ks);
+  var h='<section class="sheet" aria-labelledby="detail-title"><div class="sheet-head"><h2 id="detail-title">'+fmtFull(date)+'</h2></div>';
+  h+=evs.length?'<ul class="detail-list">'+evs.map(function(e){
+    var tag=e.kind==='cal'?'캘린더':(e.kind==='hol'?'공휴일':'알림장');
+    return '<li'+whoTag(e,ks)+'><span class="ev-tag '+evClass(e)+'">'+tag+'</span><span>'+esc(e.text)+(e.who&&ks.length>1?' ('+esc(kidOf(e.who).name)+')':'')+'</span></li>';
+  }).join('')+'</ul>':'<p class="empty">적어 둔 일정이 없어요.</p>';
+  ks.forEach(function(kid){
+    var plan=dayPlan(kid,date),sup=extraSupplies(kid,date),st=studyNames(kid,date.getDay());
+    h+='<div class="kid-block" data-kid="'+kid+'"><h3>'+esc(kidOf(kid).name)+'</h3>';
+    h+=plan?'<ul class="rows">'+plan.items.filter(function(it){return it.kind!=='move';}).map(function(it){return '<li class="row"><span class="row-time">'+it.t+'</span><span class="row-what">'+esc(it.title)+'</span></li>';}).join('')+'</ul>':'<p class="empty">정해진 일정이 없는 날</p>';
+    if(sup.length)h+='<p class="day-supply">준비물: '+esc(sup.map(function(s){return s.text;}).join(', '))+'</p>';
+    if(st)h+='<p class="day-study">공부: '+esc(st)+'</p>';
+    h+='</div>';
+  });
+  return h+'</section>';
+}
+var LEGEND='<div class="legend"><span><i style="background:#DCEBE4"></i>캘린더</span><span><i style="background:#FBE3E1"></i>공휴일</span><span><i style="background:var(--kid-tint)"></i>알림장</span></div>';
+function monthView(ks){
+  var d=today(),first=state.month||new Date(d.getFullYear(),d.getMonth(),1),t0=ymd(d);
+  var sel=state.selDay&&state.selDay.slice(0,7)===ymd(first).slice(0,7)?state.selDay:(t0.slice(0,7)===ymd(first).slice(0,7)?t0:ymd(first));
+  var start=addDays(first,-first.getDay()),last=new Date(first.getFullYear(),first.getMonth()+1,0),weeks=Math.ceil((first.getDay()+last.getDate())/7),cells='';
+  for(var i=0;i<weeks*7;i++){
+    var day=addDays(start,i),t=ymd(day),out=day.getMonth()!==first.getMonth(),evs=eventsOn(day,ks),red=day.getDay()===0||holiday(day);
+    cells+='<button type="button" class="cal-cell'+(out?' is-out':'')+(t===t0?' is-today':'')+'" data-act="cal-day" data-day="'+t+'" id="cal-'+t+'" aria-pressed="'+(t===sel)+'" aria-label="'+fmtFull(day)+(evs.length?', 일정 '+evs.length+'개':'')+'">'
+      +'<span class="cal-num'+(red?' is-red':'')+'">'+day.getDate()+'</span><span class="cal-evs">'
+      +evs.slice(0,2).map(function(e){return '<span class="cal-ev '+evClass(e)+'"'+whoTag(e,ks)+'>'+(e.kind!=='cal'||e.start||day.getDay()===0||day.getDate()===1?esc(e.text):'&nbsp;')+'</span>';}).join('')
+      +(evs.length>2?'<span class="cal-more">외 '+(evs.length-2)+'개</span>':'')+'</span></button>';
+  }
+  return '<div class="month-wrap"><section class="sheet" aria-labelledby="cal-title"><div class="cal-bar">'
+    +'<button type="button" class="icon-btn" data-act="cal-move" data-step="-1" id="cal-prev" aria-label="이전 달">'+icon('left')+'</button>'
+    +'<h2 class="cal-title" id="cal-title">'+first.getFullYear()+'년 '+(first.getMonth()+1)+'월</h2>'
+    +'<button type="button" class="icon-btn" data-act="cal-move" data-step="1" id="cal-next" aria-label="다음 달">'+icon('right')+'</button>'
+    +'<button type="button" class="btn btn-sm" data-act="cal-today" id="cal-today">이번 달</button>'+LEGEND+'</div>'
+    +'<div class="cal">'+DOW.map(function(x,i){return '<div class="cal-dow'+(i===0?' is-red':'')+'">'+x+'</div>';}).join('')+cells+'</div></section>'
+    +dayDetail(fromYmd(sel),ks)+'</div>';
+}
+function yearView(ks){
+  var d=today(),y=state.year||d.getFullYear(),cards='';
+  for(var m=0;m<12;m++){
+    var pre=y+'-'+('0'+(m+1)).slice(-2),list=[];
+    Object.keys(HOLIDAYS).forEach(function(k){if(k.slice(0,2)===pre.slice(5))list.push({day:+k.slice(3),text:HOLIDAYS[k],cls:'is-red'});});
+    (fam().calendar||[]).forEach(function(e){
+      if(e.d.slice(0,7)!==pre||(e.who&&ks.indexOf(e.who)<0))return;
+      var end=e.end?fromYmd(e.end):null;
+      list.push({day:+e.d.slice(8),text:e.t+(e.who&&ks.length>1?' ('+kidOf(e.who).name+')':''),to:end?(end.getMonth()===m?end.getDate()+'일':fmtMD(end)):''});
+    });
+    list.sort(function(p,q){return p.day-q.day;});
+    cards+='<button type="button" class="mcard'+(y===d.getFullYear()&&m===d.getMonth()?' is-now':'')+'" data-act="year-month" data-month="'+pre+'" id="mcard-'+pre+'"><span class="mcard-title">'+(m+1)+'월</span><span class="mcard-list">'
+      +(list.length?list.map(function(e){return '<span class="'+(e.cls||'')+'"><span class="d">'+e.day+'일'+(e.to?'~'+e.to:'')+'</span>'+esc(e.text)+'</span>';}).join(''):'<span class="d">적어 둔 일정 없음</span>')+'</span></button>';
+  }
+  return '<section class="sheet" aria-labelledby="year-title"><div class="cal-bar">'
+    +'<button type="button" class="icon-btn" data-act="year-move" data-step="-1" id="year-prev" aria-label="이전 해">'+icon('left')+'</button>'
+    +'<h2 class="cal-title" id="year-title">'+y+'년</h2>'
+    +'<button type="button" class="icon-btn" data-act="year-move" data-step="1" id="year-next" aria-label="다음 해">'+icon('right')+'</button>'+LEGEND+'</div>'
+    +'<div class="year-grid">'+cards+'</div><p class="hint">달을 누르면 그 달의 월간 달력이 열려요.</p></section>';
+}
+
+/* ---------- 그리기: 부모 정보 ---------- */
+function whoName(w){return w?kidOf(w).name:'공통';}
+function infoCard(c){
+  if(state.editInfo===c.id)return infoForm(state.editCard||c);
+  var rows=(c.lines||'').split('\n').filter(function(l){return l.trim();}).map(function(l){
+    var i=l.indexOf(':'),k=i<0?'':l.slice(0,i).trim(),v=i<0?l.trim():l.slice(i+1).trim();
+    return '<dt>'+esc(k)+'</dt><dd'+(v?'':' class="none"')+'>'+(v?esc(v):'아직 안 적음')+'</dd>';
+  }).join('');
+  return '<section class="sheet is-accent" data-kid="'+(c.who||'both')+'" aria-labelledby="info-h-'+c.id+'"><div class="sheet-head"><h2 id="info-h-'+c.id+'">'+esc(c.title)+'</h2><span class="sheet-meta">'+esc(c.kind)+', '+esc(whoName(c.who))+'</span></div>'
+    +'<dl class="kv">'+rows+'</dl>'+(state.images[c.id]?'<img class="info-img" src="'+state.images[c.id]+'" alt="올려 둔 캡처">':'')
+    +'<div class="row-btns end"><button type="button" class="btn btn-sm" data-act="info-edit" data-id="'+c.id+'" id="info-edit-'+c.id+'">수정</button></div></section>';
+}
+function infoForm(c){
+  function opts(list,cur){return list.map(function(o){return '<option value="'+o[0]+'"'+(o[0]===cur?' selected':'')+'>'+esc(o[1])+'</option>';}).join('');}
+  return '<section class="sheet is-accent" data-kid="'+(c.who||'both')+'" aria-label="정보 고치기"><div class="form">'
+    +'<label for="info-title">이름</label><input type="text" id="info-title" value="'+esc(c.title)+'">'
+    +'<div class="two"><div><label for="info-kind">종류</label><select id="info-kind">'+opts(['학교','돌봄','방과후','유치원','학원','기타'].map(function(x){return [x,x];}),c.kind)+'</select></div>'
+    +'<div><label for="info-who">누구</label><select id="info-who">'+opts([['','공통']].concat(kids().map(function(k){return [k.id,k.name];})),c.who)+'</select></div></div>'
+    +'<label for="info-lines">내용. 한 줄에 하나씩 "항목: 내용"으로 적어요</label><textarea id="info-lines">'+esc(c.lines)+'</textarea>'
+    +'<label for="info-file">캡처 올리기</label><input type="file" id="info-file" accept="image/*">'
+    +'<p class="hint">캡처는 지금은 이 기기에서 화면을 닫기 전까지만 보여요. 저장하고 글자를 읽어 주는 기능은 다음에 넣어요.</p></div>'
+    +'<div class="row-btns end"><button type="button" class="btn btn-sm" data-act="info-del" data-id="'+c.id+'" id="info-del">'+(state.delArm===c.id?'정말 지우기':'지우기')+'</button>'
+    +'<button type="button" class="btn btn-sm" data-act="info-cancel" id="info-cancel">취소</button><button type="button" class="btn btn-sm btn-primary" data-act="info-save" data-id="'+c.id+'" id="info-save">저장</button></div></section>';
+}
+function connCard(){
+  var h='<section class="sheet" aria-labelledby="conn-title"><div class="sheet-head"><h2 id="conn-title">기기 연결</h2><span class="sheet-meta">'+(GH.cfg?'연결됨':'연결 전')+'</span></div>';
+  if(GH.cfg){
+    h+='<p class="conn-state">데이터 저장소: '+esc(GH.cfg.repo)+'</p>';
+    if(state.noFamily)h+='<div class="form"><p style="margin:0">저장소에 가족 데이터가 아직 없어요. 받은 가족 데이터 파일을 골라 넣어 주세요.</p><label for="gh-import">가족 데이터 파일 (.json)</label><input type="file" id="gh-import" accept=".json,application/json"><p class="err" id="gh-err" role="alert"></p></div>';
+    h+='<div class="row-btns"><button type="button" class="btn btn-sm" data-act="gh-sync" id="gh-sync">지금 새로 받기</button><button type="button" class="btn btn-sm" data-act="gh-off" id="gh-off">'+(state.delArm==='gh'?'정말 끊기':'이 기기 연결 끊기')+'</button></div>';
+  }else{
+    h+='<form class="form" id="gh-form"><div class="conn-grid"><div><label for="gh-repo">데이터 저장소 (계정이름/저장소이름)</label><input type="text" id="gh-repo" autocomplete="off" autocapitalize="off" spellcheck="false"></div>'
+      +'<div><label for="gh-token">접근 키</label><input type="password" id="gh-token" autocomplete="off"></div><div><button type="submit" class="btn btn-primary" id="gh-connect">연결</button></div></div>'
+      +'<p class="err" id="gh-err" role="alert"></p><p class="hint">비공개 데이터 저장소의 이름과, 그 저장소만 읽고 쓸 수 있는 접근 키를 넣어요. 키는 이 기기에만 저장돼요.</p></form>';
+  }
+  return h+'</section>';
+}
+function infoView(){
+  var h='<div class="info-grid">'+(fam().info||[]).map(infoCard).join('')+(state.editCard&&state.editCard.fresh?infoForm(state.editCard):'')+'</div><div class="row-btns" style="margin-top:0"><button type="button" class="btn" data-act="info-add" id="info-add">새 정보 추가</button></div>';
+  h+='<section class="sheet" aria-labelledby="rw-title"><div class="sheet-head"><h2 id="rw-title">칭찬 스티커와 펫</h2><span class="sheet-meta">할 일을 다 한 날마다 스티커 1개</span></div>'
+    +kids().map(function(k){
+      var r=rw(k.id),count=stickerCount(r);
+      return '<div class="rw-row form" data-kid="'+k.id+'"><div class="rw-name">'+esc(k.name)+' '+count+' / '+r.goal+'</div>'
+        +'<div><label for="rw-pet-'+k.id+'">펫</label><select id="rw-pet-'+k.id+'" data-rw="pet" data-kid="'+k.id+'"><option value="dog"'+(r.pet==='dog'?' selected':'')+'>강아지</option><option value="tiger"'+(r.pet==='tiger'?' selected':'')+'>호랑이</option></select></div>'
+        +'<div><label for="rw-goal-'+k.id+'">모을 스티커 수</label><input type="number" id="rw-goal-'+k.id+'" data-rw="goal" data-kid="'+k.id+'" min="5" max="40" value="'+r.goal+'"></div>'
+        +'<div><label for="rw-benefit-'+k.id+'">다 모으면 줄 선물</label><input type="text" id="rw-benefit-'+k.id+'" data-rw="benefit" data-kid="'+k.id+'" value="'+esc(r.benefit)+'"></div>'
+        +'<div><button type="button" class="btn btn-sm" data-act="rw-claim" data-kid="'+k.id+'" id="rw-claim-'+k.id+'"'+(count>=r.goal?'':' disabled')+'>선물 주고 새 판 시작</button></div></div>';
+    }).join('')+'</section>';
+  h+=connCard();
+  if(GH.cfg&&!state.noFamily)h+='<section class="sheet" aria-labelledby="pinc-title"><div class="sheet-head"><h2 id="pinc-title">부모 PIN</h2></div><form class="form" id="pin-change"><div class="conn-grid"><div><label for="pin-new">새 PIN 네 자리</label><input type="password" id="pin-new" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off"></div><div><button type="submit" class="btn" id="pin-save">PIN 바꾸기</button></div></div><p class="err" id="pin-new-err" role="alert"></p></form></section>';
+  h+='<section class="sheet" aria-labelledby="gcal-title"><div class="sheet-head"><h2 id="gcal-title">구글 캘린더</h2><span class="sheet-meta">아직 연결 전</span></div>'
+    +'<p style="margin:0">연결하면 두 분이 구글 캘린더의 아이들 분류에 적은 일정이 주간, 월간, 연간에 나옵니다.</p></section>';
+  return h;
+}
+
+/* ---------- 그리기: 큰 틀 ---------- */
+function renderMain(){
+  var ks=kidsInView(),v=state.view,h;
+  if(v==='info'&&state.mode!=='parent')v=state.view='home';
+  if(v==='home')h=ks.length===1?homeKid(ks[0]):'<div class="duo">'+ks.map(kidCard).join('')+'</div>';
+  else if(v==='week')h=ks.map(weekSheet).join('');
+  else if(v==='month')h=monthView(ks);
+  else if(v==='year')h=yearView(ks);
+  else h=infoView();
+  $('#main').innerHTML=h;
+  syncWeekButtons();
+  state.justDone=null;state.dirty=false;
+}
+function renderProto(){$('#vp').textContent='화면 '+window.innerWidth+' × '+window.innerHeight;}
+function syncWeekButtons(){
+  var grid=window.matchMedia('(min-width:600px)').matches;
+  document.querySelectorAll('.day').forEach(function(day){
+    var btn=day.querySelector('.day-head');
+    btn.setAttribute('aria-expanded',grid?'true':String(day.hasAttribute('data-open')));
+    if(grid)btn.setAttribute('tabindex','-1');else btn.removeAttribute('tabindex');
+  });
+}
+function renderAll(keep){
+  var id=keep&&document.activeElement&&document.activeElement.id;
+  kidStyle();renderTop();renderMain();renderProto();renderSync();
+  if(id){var el=document.getElementById(id);if(el)el.focus();}
+}
+function typing(){var a=document.activeElement;return !!(a&&a.matches&&a.matches('input:not([type="checkbox"]),select,textarea'));}
+/* 다른 기기에서 온 변경으로 다시 그릴 때는 쓰고 있는 칸을 건드리지 않습니다 */
+function softRender(){
+  if(state.modal||state.editInfo||typing()){state.dirty=true;renderSync();return;}
+  renderAll(true);
+}
+var toastTimer;
+function toast(msg){var t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(function(){t.classList.remove('show');},3200);}
+
+/* ---------- 창: 알림장, PIN ---------- */
+function pasteDates(){var out=[],x=today();if(!isSchool(x))x=prevSchool(x);for(var i=0;i<5;i++){out.push(x);x=prevSchool(x);}return out;}
+function noteModal(kid){
+  var d=today(),t=ymd(d),all=DB.notices[kid]||{},keys=Object.keys(all).filter(function(k){return k<=t;}).sort(),cur=all[t]?t:(keys.length?keys[keys.length-1]:null);
+  var h='<div class="sheet-head"><h2 id="modal-title">'+esc(kidOf(kid).name)+' 알림장</h2><span class="sheet-meta">'+(cur?fmtFull(fromYmd(cur))+(cur===t?'':', 가장 최근'):'')+'</span></div>';
+  h+=cur?'<ol class="note-lines">'+all[cur].map(function(it){return '<li><span class="line">'+esc(it.raw)+'<span class="line-tag">'+esc(kindLabel(it))+'</span></span></li>';}).join('')+'</ol>':'<p class="empty">아직 알림장이 없어요.</p>';
+  if(state.mode==='parent'){
+    h+='<div class="paste form"><label for="paste-text">하이클래스에서 복사한 글을 여기에 붙여넣으세요</label><textarea id="paste-text" placeholder="1. 받아쓰기 연습&#10;2.(수)받아쓰기 시험&#10;3.독서록 목요일까지 써 오기"></textarea>'
+      +'<label for="paste-date">어느 날 알림장인가요</label><select id="paste-date">'+pasteDates().map(function(x){return '<option value="'+ymd(x)+'">'+fmtFull(x)+(ymd(x)===t?' (오늘)':'')+'</option>';}).join('')+'</select>'
+      +'<ul class="paste-preview" id="paste-preview"></ul>'
+      +'<p class="hint">줄마다 요일과 기한을 읽어서 할 일, 준비물, 알아둘 것으로 나눠요. 잘못 읽은 줄은 저장 전에 바꿀 수 있어요.</p></div>';
+  }
+  h+='<div class="row-btns end"><button type="button" class="btn" data-act="modal-close" id="modal-close">닫기</button>'
+    +(state.mode==='parent'?'<button type="button" class="btn btn-primary" data-act="paste-save" id="paste-save" disabled>이 날 알림장으로 저장</button>':'')+'</div>';
+  return h;
+}
+function pinModal(){
+  return '<div class="sheet-head"><h2 id="modal-title">부모 확인</h2></div><form class="form" id="pin-form">'
+    +'<label for="pin-input">PIN 네 자리</label><input type="password" id="pin-input" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off">'
+    +'<p class="err" id="pin-err" role="alert"></p>'+(state.real?'':'<p class="hint">예시 화면의 PIN은 0000이에요.</p>')
+    +'<div class="row-btns end"><button type="button" class="btn" data-act="modal-close" id="modal-close">취소</button><button type="submit" class="btn btn-primary" id="pin-ok">확인</button></div></form>';
+}
+function openModal(m){
+  state.modal=m;state.draft=null;
+  $('#modal-box').innerHTML=m.type==='pin'?pinModal():noteModal(m.kid);
+  $('#modal-box').setAttribute('data-kid',m.kid||'both');
+  $('#modal').hidden=false;
+  var f=$('#modal-box input, #modal-box textarea, #modal-box button');if(f)f.focus();
+}
+function closeModal(){
+  var m=state.modal;state.modal=null;state.draft=null;$('#modal').hidden=true;
+  if(state.dirty)renderAll();
+  var back=m&&(m.type==='pin'?$('#parent-btn'):document.getElementById('note-btn-'+m.kid));if(back)back.focus();
+}
+function renderDraft(){
+  var text=$('#paste-text').value,sel=$('#paste-date');
+  if(!text.trim()){state.draft=null;$('#paste-preview').innerHTML='';$('#paste-save').disabled=true;return;}
+  var res=parseNotice(text,fromYmd(sel.value));
+  if(res.date&&sel.querySelector('option[value="'+res.date+'"]')&&sel.value!==res.date)sel.value=res.date;
+  state.draft={date:sel.value,items:res.items};
+  drawDraft();
+}
+function drawDraft(){
+  var opts=[['todo','할 일'],['supply','준비물'],['note','알아둘 것'],['info','안내만']];
+  $('#paste-preview').innerHTML=state.draft.items.map(function(it,i){
+    var when='';
+    if(it.kind==='todo'&&it.due)when=DOW[fromYmd(it.due).getDay()]+'요일까지';
+    else if((it.kind==='note'||it.kind==='supply')&&it.date)when=fmtFull(fromYmd(it.date));
+    return '<li><span>'+esc(it.text)+(when?'<span class="pv-when">'+when+'</span>':'')+'</span>'
+      +'<select id="paste-kind-'+i+'" data-i="'+i+'" aria-label="'+(i+1)+'번 줄 종류">'+opts.map(function(o){return '<option value="'+o[0]+'"'+(o[0]===it.kind?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select></li>';
+  }).join('');
+  $('#paste-save').disabled=!state.draft.items.length;
+}
+
+/* ---------- 동작 ---------- */
+var lockTimer;
+function armLock(){clearTimeout(lockTimer);if(state.mode==='parent')lockTimer=setTimeout(function(){setMode('kid');toast('5분 동안 쓰지 않아 부모 화면을 잠갔어요.');},300000);}
+function setMode(mode){
+  state.mode=mode;state.editInfo=null;state.editCard=null;state.delArm=null;
+  if(mode==='kid'&&state.view==='info')state.view='home';
+  renderAll();armLock();
+}
+function infoById(id){return (fam().info||[]).filter(function(c){return c.id===id;})[0];}
+function connError(err){
+  if(err&&err.readonly)return '이 접근 키로는 저장소에 쓸 수 없어요. 내용 읽기와 쓰기 권한을 준 키인지 확인해 주세요.';
+  if(err&&err.auth)return '접근 키가 맞지 않거나 기한이 지났어요.';
+  if(err&&err.denied)return '이 접근 키에 이 저장소를 읽고 쓰는 권한이 없어요. 내용(Contents) 권한을 읽기와 쓰기로 준 키인지 확인해 주세요.';
+  if(err&&err.status===404)return '저장소를 찾지 못했어요. 이름을 다시 확인하고, 접근 키가 이 저장소를 쓸 수 있게 만든 것인지 확인해 주세요.';
+  return '연결하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.';
+}
+
+document.addEventListener('click',function(e){
+  if(e.target===$('#modal')){closeModal();return;}
+  var b=e.target.closest('[data-act]');if(!b)return;
+  var act=b.getAttribute('data-act'),kid=b.getAttribute('data-kid'),d=today();
+  armLock();
+  if(act==='who'){
+    var w=b.getAttribute('data-who');
+    if(state.mode==='parent')state.pkid=w;else{state.kid=w;store.set('fb.kid',w);}
+    state.open={};renderAll(true);
+  }else if(act==='tab'){state.view=b.getAttribute('data-view');state.editInfo=null;state.editCard=null;renderAll(true);}
+  else if(act==='parent'){if(state.mode==='parent')setMode('kid');else openModal({type:'pin'});}
+  else if(act==='modal-close')closeModal();
+  else if(act==='note')openModal({type:'note',kid:kid});
+  else if(act==='detail'){state.pkid=kid;renderAll();var again=document.getElementById('who-'+kid);if(again)again.focus();}
+  else if(act==='care'){
+    var r=rw(kid),t=ymd(d),c=b.getAttribute('data-care');
+    if(!r.stickers[t]||(r.care[t]&&r.care[t][c]))return;
+    commit('state',{type:'care',kid:kid,day:t,care:c});
+    state.happy=kid;renderAll();
+    var other=document.getElementById('care-'+(c==='food'?'water':'food')+'-'+kid);
+    if(other&&!other.disabled)other.focus();
+    setTimeout(function(){state.happy=null;},800);
+  }else if(act==='day'){
+    if(window.matchMedia('(min-width:600px)').matches)return;
+    var day=b.closest('.day'),open=!day.hasAttribute('data-open');
+    if(open)day.setAttribute('data-open','');else day.removeAttribute('data-open');
+    state.open[b.getAttribute('data-key')]=open;b.setAttribute('aria-expanded',String(open));
+  }else if(act==='cal-move'){
+    var f=state.month||new Date(d.getFullYear(),d.getMonth(),1);
+    state.month=new Date(f.getFullYear(),f.getMonth()+(+b.getAttribute('data-step')),1);state.selDay=null;renderAll(true);
+  }else if(act==='cal-today'){state.month=null;state.selDay=null;renderAll(true);}
+  else if(act==='cal-day'){
+    var day2=b.getAttribute('data-day'),f2=fromYmd(day2);
+    state.selDay=day2;state.month=new Date(f2.getFullYear(),f2.getMonth(),1);renderAll(true);
+  }else if(act==='year-move'){state.year=(state.year||d.getFullYear())+(+b.getAttribute('data-step'));renderAll(true);}
+  else if(act==='year-month'){var p=b.getAttribute('data-month').split('-');state.month=new Date(+p[0],+p[1]-1,1);state.selDay=null;state.view='month';renderAll();$('#tab-month').focus();}
+  else if(act==='info-edit'){state.editInfo=b.getAttribute('data-id');state.editCard=clone(infoById(state.editInfo));state.delArm=null;renderAll();$('#info-title').focus();}
+  else if(act==='info-cancel'){state.editInfo=null;state.editCard=null;renderAll();}
+  else if(act==='info-save'){
+    var card={id:b.getAttribute('data-id'),title:$('#info-title').value.trim()||'이름 없음',kind:$('#info-kind').value,who:$('#info-who').value,lines:$('#info-lines').value};
+    commit('family',{type:'info-save',card:card});
+    state.editInfo=null;state.editCard=null;renderAll();toast('저장했어요.');
+  }else if(act==='info-del'){
+    var id=b.getAttribute('data-id');
+    if(state.delArm!==id){state.delArm=id;b.textContent='정말 지우기';return;}
+    if(infoById(id))commit('family',{type:'info-del',id:id});
+    state.editInfo=null;state.editCard=null;state.delArm=null;renderAll();toast('지웠어요.');
+  }else if(act==='info-add'){
+    state.editCard={id:'i'+Date.now(),kind:'학원',who:'',title:'',lines:'선생님: \n연락처: \n시간: ',fresh:true};
+    state.editInfo=state.editCard.id;renderAll();$('#info-title').focus();
+  }else if(act==='rw-claim'){
+    var r2=rw(kid);
+    if(stickerCount(r2)<r2.goal)return;
+    commit('state',{type:'claim',kid:kid,goal:r2.goal});renderAll();toast(kidOf(kid).name+'의 새 스티커 판을 시작했어요.');
+  }else if(act==='paste-save'){
+    if(!state.draft||!state.draft.items.length)return;
+    var k2=state.modal.kid,when=state.draft.date;
+    commit('notices',{type:'notice',kid:k2,day:when,items:state.draft.items});
+    closeModal();renderAll();toast(fmtFull(fromYmd(when))+' 알림장으로 저장했어요.');
+  }else if(act==='gh-sync'){syncNow().then(function(){renderAll();toast(GH.status==='ok'?'새로 받았어요.':'받지 못했어요. 연결을 확인해 주세요.');});}
+  else if(act==='gh-off'){
+    if(state.delArm!=='gh'){state.delArm='gh';b.textContent='정말 끊기';return;}
+    disconnect();state.delArm=null;renderAll();toast('이 기기의 연결을 끊었어요.');
+  }
+});
+
+document.addEventListener('submit',function(e){
+  var id=e.target.id;
+  if(id==='pin-form'){
+    e.preventDefault();
+    if(pinHash($('#pin-input').value)===fam().pin){state.modal=null;$('#modal').hidden=true;state.pkid='both';state.view='home';setMode('parent');$('#who-both').focus();}
+    else{$('#pin-err').textContent='PIN이 맞지 않아요. 다시 넣어 주세요.';$('#pin-input').value='';$('#pin-input').focus();}
+  }else if(id==='gh-form'){
+    e.preventDefault();
+    var repo=$('#gh-repo').value.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\.git$/,'').replace(/\/+$/,''),token=$('#gh-token').value.trim(),err=$('#gh-err'),btn=$('#gh-connect');
+    if(!/^[\w.-]+\/[\w.-]+$/.test(repo)){err.textContent='저장소는 계정이름/저장소이름 꼴로 적어 주세요.';return;}
+    if(!token){err.textContent='접근 키를 넣어 주세요.';return;}
+    err.textContent='';btn.disabled=true;btn.textContent='연결하는 중';
+    connect(repo,token).then(function(){state.delArm=null;renderAll();toast(state.noFamily?'연결했어요. 이제 가족 데이터 파일을 넣어 주세요.':'연결했어요.');},
+      function(x){btn.disabled=false;btn.textContent='연결';err.textContent=connError(x);});
+  }else if(id==='pin-change'){
+    e.preventDefault();
+    var v=$('#pin-new').value;
+    if(!/^\d{4}$/.test(v)){$('#pin-new-err').textContent='숫자 네 자리로 넣어 주세요.';return;}
+    commit('family',{type:'pin',hash:pinHash(v)});renderAll();toast('PIN을 바꿨어요.');
+  }
+});
+
+document.addEventListener('change',function(e){
+  var el=e.target;armLock();
+  if(el.matches('input[type="checkbox"][data-key]')){
+    var group=el.closest('.checks'),kid=group.getAttribute('data-kid');
+    commit('state',{type:'check',key:el.getAttribute('data-key'),on:el.checked});
+    if(group.getAttribute('data-group')==='todo')syncSticker(kid);
+    renderAll(true);
+  }else if(el.id==='time-preview'){state.fakeMin=el.value===''?null:+el.value;renderAll();}
+  else if(el.id==='stage-preview'){state.fakeStage=el.value===''?null:+el.value;renderAll();}
+  else if(el.id==='paste-date'){if($('#paste-text').value.trim()){state.draft={date:el.value,items:parseNotice($('#paste-text').value,fromYmd(el.value)).items};drawDraft();}}
+  else if(el.matches('select[data-i]')&&state.draft){
+    var it=state.draft.items[+el.getAttribute('data-i')];
+    it.kind=el.value;
+    if((it.kind==='supply'||it.kind==='note')&&!it.date)it.date=ymd(nextSchool(fromYmd(state.draft.date)));
+    drawDraft();
+    var again=document.getElementById(el.id);if(again)again.focus();
+  }else if(el.hasAttribute('data-rw')){
+    var f=el.getAttribute('data-rw'),val=el.value;
+    if(f==='goal')val=Math.min(40,Math.max(5,+el.value||20));
+    else if(f==='benefit')val=el.value.trim()||'부모님과 정한 선물';
+    commit('family',{type:'reward',kid:el.getAttribute('data-kid'),field:f,value:val});renderAll(true);
+  }else if(el.id==='info-file'&&el.files&&el.files[0]){
+    var reader=new FileReader(),cid=state.editInfo;
+    reader.onload=function(){state.images[cid]=reader.result;toast('캡처를 붙였어요. 저장을 누르면 카드에 보여요.');};
+    reader.readAsDataURL(el.files[0]);
+  }else if(el.id==='gh-import'&&el.files&&el.files[0]){
+    var rd=new FileReader(),err=$('#gh-err');
+    rd.onload=function(){
+      var obj;
+      try{obj=JSON.parse(rd.result);}catch(x){err.textContent='파일을 읽지 못했어요. 받은 가족 데이터 파일이 맞는지 확인해 주세요.';return;}
+      err.textContent='넣는 중이에요.';
+      importData(obj).then(function(){renderAll();toast('가족 데이터를 넣었어요.');},function(x){err.textContent=x&&x.message==='shape'?'가족 데이터 파일이 아니에요. 받은 파일을 다시 골라 주세요.':connError(x);});
+    };
+    rd.readAsText(el.files[0]);
+  }
+});
+document.addEventListener('input',function(e){if(e.target.id==='paste-text')renderDraft();});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&state.modal)closeModal();});
+
+var resizeTimer,ticks=0;
+window.addEventListener('resize',function(){clearTimeout(resizeTimer);resizeTimer=setTimeout(function(){renderProto();syncWeekButtons();},120);});
+window.addEventListener('online',function(){syncNow();});
+document.addEventListener('visibilitychange',function(){if(!document.hidden)syncNow();});
+setInterval(function(){
+  ticks++;
+  if(GH.cfg&&!document.hidden&&ticks%2===0)syncNow();
+  if(state.modal||state.editInfo||typing())return;
+  if(state.dirty||(state.fakeMin==null&&(state.view==='home'||state.view==='week')))renderAll(true);
+},30000);
+
+renderAll();
+if(GH.cfg){GH.status='ok';syncNow();}
+})();

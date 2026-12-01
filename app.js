@@ -5,9 +5,17 @@
 'use strict';
 
 /* ---------- 고정 값 ---------- */
-var PALETTE={pink:['#C92F78','#FCE7F1','#8F1F54'],blue:['#2B6CD4','#E6EEFB','#1D4E9E'],orange:['#B8560A','#FBEDE0','#8A3F05'],green:['#2F7D4F','#E3F2E8','#1F5A37'],purple:['#7A4BC9','#EFE8FB','#553392']};
+/* 아이 색: 강조색, 옅은 바탕, 진한 글자, 오늘 판 바탕, 판 안 구분선, 판 테두리, 판 위 흐린 글자, 판 위 강조 글자 */
+var PALETTE={
+  pink:['#C92F78','#FCE7F1','#8F1F54','#B0276A','#D06A9C','#8F1F54','#FAD4E5','#FFE7A0'],
+  navy:['#2A3F8F','#E6EAF7','#1B2A66','#1F2E6B','#4A5A9C','#152052','#C5CEEC','#F3D46B'],
+  blue:['#2B6CD4','#E6EEFB','#1D4E9E','#1F4E9E','#5580C4','#173B78','#CFDDF5','#F3D46B'],
+  orange:['#B8560A','#FBEDE0','#8A3F05','#9A4708','#C4803F','#77360A','#F6DCC3','#FFE7A0'],
+  green:['#2F7D4F','#E3F2E8','#1F5A37','#1F4B3D','#3F6C5C','#163A2F','#B7CABF','#F3D46B'],
+  purple:['#7A4BC9','#EFE8FB','#553392','#55339A','#8A6CC4','#3F2575','#DDD0F4','#F3D46B']};
+var COLOR_NAME={pink:'분홍',navy:'남색',blue:'파랑',orange:'주황',green:'초록',purple:'보라'};
 var FILES={family:'family.json',notices:'notices.json',state:'state.json'};
-/* 날씨는 아직 예시 값입니다 */
+/* 동네를 정하기 전에 보이는 예시 날씨 */
 var WEATHER={
   0:{sky:'cloud',label:'흐림',low:0,high:6,tip:'바람이 차가워요. 목도리',umbrella:false},
   1:{sky:'sun',label:'맑음',low:-3,high:5,tip:'두꺼운 겉옷과 장갑',umbrella:false},
@@ -183,7 +191,7 @@ function demoDB(){
   var swim=[{t:'16:30',kind:'move',title:'수영장 가는 길',note:'셔틀버스'},{t:'16:40',end:'17:40',kind:'academy',title:'수영'}];
   var sa=['수학 문제집','독서 20분'],sb=['한글 쓰기','독서 15분'];
   var family={version:1,pin:pinHash('0000'),
-    kids:[{id:'a',name:'첫째',grade:'3학년',color:'pink'},{id:'b',name:'둘째',grade:'1학년',color:'blue'}],
+    kids:[{id:'a',name:'첫째',grade:'3학년',color:'pink'},{id:'b',name:'둘째',grade:'1학년',color:'navy'}],
     daily:{a:['물통','실내화'],b:['물통']},
     days:{
       a:{1:plan('13:50',[art].concat(eng),'17:50',['체육복'],{title:'미술',start:'14:00',place:'미술실'}),2:plan('14:40',piano,'16:40',['리코더']),3:plan('13:50',eng,'17:50'),4:plan('14:40',piano,'16:40'),5:plan('13:50',eng,'17:50')},
@@ -192,14 +200,18 @@ function demoDB(){
     study:{a:{1:sa,2:sa,3:sa,4:sa,5:sa,6:['일기'],0:['독서 20분']},b:{1:sb,2:sb,3:sb,4:sb,5:sb}},
     subjects:{'수학':'#E2C21F','독서':'#4BA3E3','한글':'#4CAF50','일기':'#E05252'},
     info:[{id:'d1',kind:'학교',who:'a',title:'초등학교',lines:'담임 선생님: \n교무실 전화: '},{id:'d2',kind:'학원',who:'',title:'학원',lines:'선생님: \n연락처: \n시간: '}],
-    rewards:{a:{pet:'dog',goal:20,benefit:'부모님과 정한 선물'},b:{pet:'tiger',goal:20,benefit:'부모님과 정한 선물'}},
+    rewards:{a:{pet:'dog'},b:{pet:'tiger'}},
     calendar:[{d:ymd(new Date(d.getFullYear(),d.getMonth(),12)),t:'가족 모임'},{d:ymd(new Date(d.getFullYear(),d.getMonth()+1,5)),end:ymd(new Date(d.getFullYear(),d.getMonth()+1,9)),t:'가족 여행'}]
   };
   var nd=isSchool(d)?d:prevSchool(d),notices={a:{},b:{}};
   notices.a[ymd(nd)]=parseNotice('1. 수학익힘 46~47쪽 풀기\n2.(금)받아쓰기 시험\n3. 내일 리코더 가져오기\n4. 계단에서 뛰지 않아요',nd).items;
-  var st={checks:{},rewards:{a:{points:12,stickers:{},care:{},claimed:0},b:{points:4,stickers:{},care:{},claimed:0}}};
-  var x=prevSchool(d);
-  for(var i=0;i<6;i++){st.rewards.a.stickers[ymd(x)]=1;if(i<2)st.rewards.b.stickers[ymd(x)]=1;x=prevSchool(x);}
+  var st={checks:{},rewards:{a:{points:12,stickers:{},care:{},ok:{}},b:{points:4,stickers:{},care:{},ok:{}}}};
+  /* 이번 달에 지나간 평일에는 스티커가 찍혀 있는 모습 */
+  for(var x=new Date(d.getFullYear(),d.getMonth(),1),i=0;ymd(x)<ymd(d);x=addDays(x,1)){
+    if(!isSchool(x))continue;
+    st.rewards.a.stickers[ymd(x)]=st.rewards.a.ok[ymd(x)]=1;
+    if(i++%2===0)st.rewards.b.stickers[ymd(x)]=st.rewards.b.ok[ymd(x)]=1;
+  }
   return {family:family,notices:notices,state:st};
 }
 function emptyFile(file){return file==='notices'?{}:{checks:{},rewards:{}};}
@@ -217,20 +229,25 @@ var state={mode:'kid',view:'home',kid:store.get('fb.kid','a'),pkid:'both',fakeMi
   draft:null,modal:null,editInfo:null,editCard:null,delArm:null,images:{},happy:null,justDone:null,noFamily:false,dirty:false,real:!!(GH.cfg&&store.get('fb.db',null))};
 function persist(){if(GH.cfg){store.set('fb.db',DB);store.set('fb.ops',OPS);}}
 
-function prog(d,kid){d.rewards=d.rewards||{};var r=d.rewards[kid]=d.rewards[kid]||{};r.points=r.points||0;r.stickers=r.stickers||{};r.care=r.care||{};r.claimed=r.claimed||0;return r;}
+function prog(d,kid){d.rewards=d.rewards||{};var r=d.rewards[kid]=d.rewards[kid]||{};r.points=r.points||0;r.stickers=r.stickers||{};r.care=r.care||{};r.ok=r.ok||{};return r;}
 function pruneChecks(d){var limit=ymd(addDays(today(),-21));Object.keys(d.checks).forEach(function(k){var m=k.match(/\d{4}-\d{2}-\d{2}/);if(m&&m[0]<limit)delete d.checks[k];});}
 /* 바꾼 내용 한 건을 어떤 바탕 위에든 다시 적용할 수 있게 적어 둡니다. 여러 기기가 동시에 써도 서로 덮어쓰지 않습니다 */
 function applyOp(d,op){
   var t=op.type,r,i;
   if(t==='check'){d.checks=d.checks||{};if(op.on)d.checks[op.key]=1;else delete d.checks[op.key];pruneChecks(d);}
-  else if(t==='sticker'){r=prog(d,op.kid);if(op.on)r.stickers[op.day]=1;else if(!r.care[op.day])delete r.stickers[op.day];}
-  else if(t==='care'){r=prog(d,op.kid);r.stickers[op.day]=1;r.care[op.day]=r.care[op.day]||{};if(!r.care[op.day][op.care]){r.care[op.day][op.care]=1;r.points++;}}
-  else if(t==='claim'){r=prog(d,op.kid);if(Object.keys(r.stickers).length-r.claimed*op.goal>=op.goal)r.claimed++;}
+  else if(t==='confirm'){
+    r=prog(d,op.kid);
+    if(op.on){r.ok[op.day]=1;r.stickers[op.day]=1;}
+    else if(!(r.care[op.day]&&r.care[op.day].food)){delete r.ok[op.day];delete r.stickers[op.day];}
+  }
+  else if(t==='care'){r=prog(d,op.kid);r.care[op.day]=r.care[op.day]||{};if(!r.care[op.day][op.care]){r.care[op.day][op.care]=1;r.points++;}}
   else if(t==='notice'){d[op.kid]=d[op.kid]||{};d[op.kid][op.day]=op.items;}
   else if(t==='info-save'){d.info=d.info||[];for(i=0;i<d.info.length;i++)if(d.info[i].id===op.card.id)break;d.info[i]=op.card;}
   else if(t==='info-del'){d.info=(d.info||[]).filter(function(c){return c.id!==op.id;});}
+  else if(t==='kid'){(d.kids||[]).forEach(function(k){if(k.id===op.id)k[op.field]=op.value;});}
   else if(t==='reward'){d.rewards=d.rewards||{};d.rewards[op.kid]=d.rewards[op.kid]||{};d.rewards[op.kid][op.field]=op.value;}
   else if(t==='pin'){d.pin=op.hash;}
+  else if(t==='place'){if(op.place)d.place=op.place;else delete d.place;}
 }
 function commit(file,op){
   applyOp(DB[file],op);
@@ -339,8 +356,84 @@ function importData(obj){
   });
 }
 function disconnect(){
-  store.del('fb.gh');store.del('fb.db');store.del('fb.ops');
+  store.del('fb.gh');store.del('fb.db');store.del('fb.ops');store.del('fb.wx');WX=null;
   GH.cfg=null;GH.sha={};GH.etag={};GH.status='';OPS=[];DB=demoDB();state.noFamily=false;state.real=false;
+}
+
+/* ---------- 날씨: 동네를 정하면 그 위치의 예보를 Open-Meteo에서 받아 옵니다 ---------- */
+var WMO={0:['sun','맑음'],1:['sun','대체로 맑음'],2:['cloud','구름 조금'],3:['cloud','흐림'],45:['cloud','안개'],48:['cloud','안개'],
+  51:['rain','약한 이슬비'],53:['rain','이슬비'],55:['rain','이슬비'],56:['rain','어는 이슬비'],57:['rain','어는 이슬비'],
+  61:['rain','약한 비'],63:['rain','비'],65:['rain','강한 비'],66:['rain','어는 비'],67:['rain','어는 비'],
+  71:['snow','약한 눈'],73:['snow','눈'],75:['snow','많은 눈'],77:['snow','싸락눈'],
+  80:['rain','소나기'],81:['rain','소나기'],82:['rain','강한 소나기'],85:['snow','눈'],86:['snow','많은 눈'],
+  95:['rain','천둥번개'],96:['rain','천둥번개와 우박'],97:['rain','강한 천둥번개'],99:['rain','천둥번개와 우박']};
+var WX=store.get('fb.wx',null),wxBusy=false,wxFail=false,wxNext=0;
+function place(){var p=DB.family.place;return p&&typeof p.lat==='number'&&typeof p.lon==='number'?p:null;}
+function wxKey(p){return p.lat.toFixed(2)+','+p.lon.toFixed(2);}
+function clothes(lo,hi){
+  if(hi>=28)return '더워요. 얇은 옷과 물';
+  if(hi>=23)return '반팔이 좋아요';
+  if(hi>=17)return '얇은 겉옷';
+  if(hi>=10)return '겉옷을 챙겨요';
+  if(lo<=-8)return '아주 추워요. 목도리와 장갑';
+  if(hi>=5)return '두꺼운 겉옷';
+  return '두꺼운 겉옷과 장갑';
+}
+function weatherFor(date){
+  var p=place();
+  if(!p){
+    if(state.real)return {none:'동네를 정하면 날씨가 나와요'};
+    var s=WEATHER[date.getDay()];
+    return {sky:s.sky,label:s.label,low:s.low,high:s.high,tip:s.tip,umbrella:s.umbrella,sample:true};
+  }
+  var ok=WX&&WX.key===wxKey(p),d=ok?WX.days[ymd(date)]:null;
+  if(!d)return {none:ok?'아직 예보가 없는 날이에요':(wxFail?'날씨를 받지 못했어요':'날씨를 받는 중이에요')};
+  var m=WMO[d.code]||['cloud','흐림'],wet=d.code>=51,snow=m[0]==='snow',maybe=!wet&&d.pop!=null&&d.pop>=60;
+  return {sky:maybe?'rain':m[0],label:m[1]+(maybe?', 비 올 수 있음':''),low:d.lo,high:d.hi,pop:d.pop,umbrella:wet||maybe,
+    tip:(snow?'눈이 와요. ':(wet||maybe?'우산을 챙겨요. ':''))+clothes(d.lo,d.hi)};
+}
+function wxLoad(force){
+  var p=place(),now=Date.now();
+  if(!p||wxBusy)return;
+  var key=wxKey(p),fresh=WX&&WX.key===key&&now-WX.at<3600000&&WX.days[ymd(today())];
+  if(!force&&(fresh||now<wxNext))return;
+  wxBusy=true;
+  fetch('https://api.open-meteo.com/v1/forecast?latitude='+p.lat.toFixed(2)+'&longitude='+p.lon.toFixed(2)
+    +'&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=10').then(function(r){
+    if(!r.ok)throw new Error('weather '+r.status);
+    return r.json();
+  }).then(function(j){
+    var d=j.daily||{},days={};
+    (d.time||[]).forEach(function(day,i){
+      function num(a){return a&&typeof a[i]==='number'?a[i]:null;}
+      var hi=num(d.temperature_2m_max),lo=num(d.temperature_2m_min),code=num(d.weather_code);
+      if(hi==null||lo==null||code==null)return;
+      days[day]={code:code,hi:Math.round(hi)||0,lo:Math.round(lo)||0,pop:num(d.precipitation_probability_max)};
+    });
+    if(!Object.keys(days).length)throw new Error('weather empty');
+    WX={key:key,at:Date.now(),days:days};store.set('fb.wx',WX);
+    wxBusy=false;wxFail=false;wxNext=0;softRender();
+  }).catch(function(){
+    wxBusy=false;wxFail=true;wxNext=Date.now()+300000;
+    if(!(WX&&WX.key===key))softRender();
+  });
+}
+function setPlace(pl){
+  commit('family',{type:'place',place:pl});
+  wxFail=false;wxNext=0;state.places=null;
+  renderAll();
+}
+function findPlace(q){
+  return fetch('https://geocoding-api.open-meteo.com/v1/search?name='+encodeURIComponent(q)+'&count=8&language=ko&countryCode=KR').then(function(r){
+    if(!r.ok)throw new Error('geocoding '+r.status);
+    return r.json();
+  }).then(function(j){
+    return (j.results||[]).filter(function(x){return typeof x.latitude==='number'&&typeof x.longitude==='number';}).map(function(x){
+      var parts=[];
+      [x.admin1,x.admin2,x.admin3,x.name].forEach(function(n){if(n&&parts.indexOf(n)<0)parts.push(n);});
+      return {full:parts.join(' '),name:parts.slice(-2).join(' '),lat:+x.latitude.toFixed(2),lon:+x.longitude.toFixed(2)};
+    });
+  });
 }
 
 /* ---------- 데이터 읽기 ---------- */
@@ -355,7 +448,7 @@ function subjColor(name){var S=fam().subjects||{};for(var k in S){if(name.indexO
 function checked(key){return !!(DB.state.checks||{})[key];}
 function rw(kid){
   var s=(fam().rewards||{})[kid]||{},p=prog(DB.state,kid);
-  return {pet:s.pet||'dog',goal:s.goal||20,benefit:s.benefit||'부모님과 정한 선물',points:p.points,stickers:p.stickers,care:p.care,claimed:p.claimed};
+  return {pet:s.pet||'dog',points:p.points,stickers:p.stickers,care:p.care,ok:p.ok};
 }
 function nowMin(){if(state.fakeMin!=null)return state.fakeMin;var d=new Date();return d.getHours()*60+d.getMinutes();}
 function kidsInView(){return state.mode==='parent'?(state.pkid==='both'?kids().map(function(k){return k.id;}):[state.pkid]):[state.kid];}
@@ -422,9 +515,9 @@ function todoItems(kid,d){
   studyList(kid,d.getDay()).forEach(function(s){list.push({text:s.t,src:s.opt?'선택':'계획표',study:true,opt:s.opt,key:kid+'|todo|'+t+'|study|'+s.t});});
   return uniq(list);
 }
-function todoState(kid){
-  var items=todoItems(kid,today()),need=items.filter(function(i){return !i.opt;});
-  return {items:items,need:need.length,done:need.filter(function(i){return checked(i.key);}).length};
+function todoState(kid,d){
+  var items=todoItems(kid,d||today()),need=items.filter(function(i){return !i.opt;}),done=need.filter(function(i){return checked(i.key);}).length;
+  return {items:items,need:need.length,done:done,all:need.length>0&&done===need.length};
 }
 function nowNext(kid){
   var d=today(),m=nowMin(),plan=dayPlan(kid,d),o={sub:''},np=nextPlan(kid,d);
@@ -440,7 +533,7 @@ function nowNext(kid){
   return o;
 }
 function prepInfo(kid){
-  var d=today(),m=nowMin(),morning=!!dayPlan(kid,d)&&m<540,np=nextPlan(kid,d),n=morning?d:(np?np.date:nextSchool(d)),t=ymd(n),w=WEATHER[n.getDay()];
+  var d=today(),m=nowMin(),morning=!!dayPlan(kid,d)&&m<540,np=nextPlan(kid,d),n=morning?d:(np?np.date:nextSchool(d)),t=ymd(n),w=weatherFor(n);
   var items=suppliesFor(kid,n);
   if(w.umbrella)items.unshift({text:'우산',src:'날씨',hot:true});
   items=uniq(items);
@@ -455,18 +548,27 @@ function prepInfo(kid){
     tag:morning?'나가기 전 확인':(m>=1080?'지금 챙길 시간':'')};
 }
 function stageOf(points){var s=0;for(var i=0;i<STAGE_AT.length;i++)if(points>=STAGE_AT[i])s=i;return s;}
-function stickerCount(r){return Math.max(0,Object.keys(r.stickers).length-r.claimed*r.goal);}
-function syncSticker(kid){
-  var r=rw(kid),t=ymd(today()),s=todoState(kid),all=s.need>0&&s.done===s.need;
-  if(all&&!r.stickers[t]){commit('state',{type:'sticker',kid:kid,day:t,on:true});state.justDone=kid;}
-  else if(!all&&r.stickers[t]&&!r.care[t])commit('state',{type:'sticker',kid:kid,day:t,on:false});
+/* 칭찬 스티커 판은 달마다 새로 시작하고, 목표는 그 달의 평일 수입니다 */
+function monthGoal(d){
+  var n=0;
+  for(var x=new Date(d.getFullYear(),d.getMonth(),1);x.getMonth()===d.getMonth();x=addDays(x,1))if(isSchool(x))n++;
+  return n;
+}
+function stickerCount(r,d){var pre=ymd(d).slice(0,7);return Object.keys(r.stickers).filter(function(k){return k.slice(0,7)===pre;}).length;}
+/* 하루의 순서: 아이가 다 체크하면 물, 부모가 확인하면 먹이와 스티커 */
+function dayReward(kid){
+  var r=rw(kid),t=ymd(today()),s=todoState(kid),care=r.care[t]||{},ok=!!r.ok[t];
+  return {r:r,day:t,all:s.all,ok:ok,care:care,canWater:(s.all||ok)&&!care.water,canFood:ok&&!care.food};
 }
 
 /* ---------- 그리기: 위쪽 ---------- */
 function kidStyle(){
-  $('#kid-style').textContent='[data-kid="both"]{--kid:#2F6B57;--kid-tint:#E4EFEA;--kid-ink:#1F4B3D}\n'+kids().map(function(k){
+  function vars(id,p,kid){
+    return '[data-kid="'+id+'"]{--kid:'+kid[0]+';--kid-tint:'+kid[1]+';--kid-ink:'+kid[2]+';--board:'+p[3]+';--board-line:'+p[4]+';--board-edge:'+p[5]+';--chalk-soft:'+p[6]+';--chalk-yellow:'+p[7]+'}';
+  }
+  $('#kid-style').textContent=vars('both',PALETTE.green,['#2F6B57','#E4EFEA','#1F4B3D'])+'\n'+kids().map(function(k){
     var p=PALETTE[k.color]||PALETTE.green;
-    return '[data-kid="'+k.id+'"]{--kid:'+p[0]+';--kid-tint:'+p[1]+';--kid-ink:'+p[2]+'}';
+    return vars(k.id,p,p);
   }).join('\n');
 }
 function renderTop(){
@@ -496,12 +598,16 @@ function renderSync(){
 }
 
 /* ---------- 그리기: 오늘·내일 ---------- */
+function tempsHTML(w){
+  return '<span class="temps">'+w.low+'° / '+w.high+'°</span>'+(w.pop!=null&&w.pop>=30?'<span class="temps">비·눈 확률 '+w.pop+'%</span>':'')+(w.sample?'<span class="sample">예시</span>':'');
+}
 function weatherHTML(w){
-  return '<div class="weather">'+icon(w.sky)+'<div>'+esc(w.label)+'<span class="temps">'+w.low+'° / '+w.high+'°</span><span class="sample">예시</span></div><div class="weather-tip">'+esc(w.tip)+'</div></div>';
+  if(w.none)return '<div class="weather"><div class="weather-tip">'+esc(w.none)+'</div></div>';
+  return '<div class="weather">'+icon(w.sky)+'<div>'+esc(w.label)+tempsHTML(w)+'</div><div class="weather-tip">'+esc(w.tip)+'</div></div>';
 }
 function stripHTML(kid){
   var d=today(),nn=nowNext(kid);
-  var h='<section class="board" aria-labelledby="board-title"><div class="board-in"><div class="b-block"><h1 class="board-date" id="board-title">'+fmtFull(d)+'</h1>'+weatherHTML(WEATHER[d.getDay()])+'</div>';
+  var h='<section class="board" aria-labelledby="board-title"><div class="board-in"><div class="b-block"><h1 class="board-date" id="board-title">'+fmtFull(d)+'</h1>'+weatherHTML(weatherFor(d))+'</div>';
   if(nn.rest)h+='<div class="b-block"><p class="rest-title">'+(holiday(d)?esc(holiday(d))+', ':'')+'오늘은 쉬는 날</p><p class="rest-text">다음: '+esc(nn.next)+'</p></div>';
   else h+='<div class="b-block"><div class="now"><div class="now-row"><span class="now-label">지금</span><span class="now-text">'+esc(nn.text)+(nn.sub?'<span class="now-sub">'+nn.sub+'</span>':'')+'</span></div>'
     +'<div class="now-row is-next"><span class="now-label">다음</span><span class="now-text">'+(nn.nextTime?'<span class="next-time">'+nn.nextTime+'</span>':'')+esc(nn.next)+'</span></div></div></div>';
@@ -533,37 +639,50 @@ function checkRow(id,item){
   var c=item.study?subjColor(item.text):'';
   return '<li><label class="check" for="'+id+'"><input type="checkbox" id="'+id+'" data-key="'+esc(item.key)+'"'+(checked(item.key)?' checked':'')+'><span class="box" aria-hidden="true"></span><span class="txt'+(item.hot?' is-hot-txt':'')+'">'+(c?'<span class="subj" style="background:'+c+'"></span>':'')+esc(item.text)+'</span><span class="src'+(item.hot?' is-hot':'')+'">'+esc(item.src)+'</span></label></li>';
 }
+function confirmHTML(kid){
+  var q=dayReward(kid),y=addDays(today(),-1),ty=ymd(y),h='<div class="confirm">';
+  if(q.ok)h+='<span class="confirm-ok">확인했어요. 오늘 스티커 1개</span>'+(q.care.food?'':'<button type="button" class="btn btn-sm" data-act="confirm" data-kid="'+kid+'" data-day="'+q.day+'" data-on="0" id="unconfirm-'+kid+'">확인 취소</button>');
+  else h+='<button type="button" class="btn btn-sm btn-primary" data-act="confirm" data-kid="'+kid+'" data-day="'+q.day+'" data-on="1" id="confirm-'+kid+'"'+(q.all?'':' disabled')+'>다 한 것 확인했어요</button>'+(q.all?'':'<span class="confirm-note">할 일이 모두 체크되면 누를 수 있어요</span>');
+  if(!q.r.ok[ty]&&todoState(kid,y).all)h+='<button type="button" class="btn btn-sm" data-act="confirm" data-kid="'+kid+'" data-day="'+ty+'" data-on="1" id="confirm-y-'+kid+'">어제 것도 확인 (스티커만)</button>';
+  return h+'</div>';
+}
 function todoPanel(kid){
-  var s=todoState(kid),all=s.need>0&&s.done===s.need;
+  var s=todoState(kid),q=dayReward(kid),parent=state.mode==='parent',line='';
+  if(q.ok)line='<div class="done-line'+(state.justDone===kid?' pop':'')+'"><span>부모님이 확인했어요. 칭찬 스티커를 받았어요.</span><span class="stamp" role="img" aria-label="참 잘했어요 도장">참<br>잘했어요</span></div>';
+  else if(s.all)line='<div class="done-line"><span>다 했어요. 물을 줄 수 있어요. 부모님이 확인하면 스티커를 받아요.</span></div>';
   return '<section class="sheet" aria-labelledby="todo-title-'+kid+'"><div class="sheet-head"><h2 id="todo-title-'+kid+'">오늘의 할 일</h2><span class="sheet-meta">'+(s.need?s.done+' / '+s.need+' 완료':'')+'</span></div>'
     +(s.items.length?'<ul class="checks" data-group="todo" data-kid="'+kid+'">'+s.items.map(function(it,i){return checkRow('chk-'+kid+'-todo-'+i,it);}).join('')+'</ul>':'<p class="empty">오늘 할 일이 아직 없어요.</p>')
-    +(all?'<div class="done-line'+(state.justDone===kid?' pop':'')+'"><span>다 했어요. 오늘 스티커를 받았어요.</span><span class="stamp" role="img" aria-label="참 잘했어요 도장">참<br>잘했어요</span></div>':'')
-    +'<div class="row-btns"><button type="button" class="btn btn-sm" data-act="note" data-kid="'+kid+'" id="note-btn-'+kid+'">'+(state.mode==='parent'?'알림장 보기, 붙여넣기':'알림장 보기')+'</button></div></section>';
+    +line+(parent?confirmHTML(kid):'')
+    +'<div class="row-btns"><button type="button" class="btn btn-sm" data-act="note" data-kid="'+kid+'" id="note-btn-'+kid+'">'+(parent?'알림장 보기, 붙여넣기':'알림장 보기')+'</button></div></section>';
 }
 function prepPanel(kid){
   var p=prepInfo(kid),w=p.weather;
   return '<section class="sheet is-accent" aria-labelledby="prep-title-'+kid+'"><div class="sheet-head"><h2 id="prep-title-'+kid+'">'+p.title+(p.tag?'<span class="tag-time">'+p.tag+'</span>':'')+'</h2><span class="sheet-meta">'+fmtFull(p.date)+'</span></div>'
-    +'<div class="prep-weather">'+icon(w.sky)+'<span>'+esc(w.label)+'<span class="temps">'+w.low+'° / '+w.high+'°</span><span class="sample">예시</span></span></div>'
+    +(w.none?'<p class="hint" style="margin:0 0 2px">'+esc(w.none)+'</p>':'<div class="prep-weather">'+icon(w.sky)+'<span>'+esc(w.label)+tempsHTML(w)+'</span></div>')
     +'<h3 class="sub">가방에 넣을 것 '+p.done+' / '+p.items.length+'</h3>'
     +'<ul class="checks cols" data-group="prep" data-kid="'+kid+'">'+p.items.map(function(it,i){return checkRow('chk-'+kid+'-prep-'+i,it);}).join('')+'</ul>'
     +'<h3 class="sub">알아둘 것</h3><ul class="notes">'+p.hot.map(function(x){return '<li class="is-hot">'+esc(x)+'</li>';}).join('')+p.plain.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul></section>';
 }
 function petPanel(kid){
-  var r=rw(kid),t=ymd(today()),real=stageOf(r.points),st=state.fakeStage!=null?state.fakeStage:real;
-  var earned=!!r.stickers[t],care=r.care[t]||{},count=stickerCount(r),full=count>=r.goal,egg=st<2;
-  var pct=real>=4?100:Math.round((r.points-STAGE_AT[real])/(STAGE_AT[real+1]-STAGE_AT[real])*100);
-  var say=!earned?(egg?'할 일을 다 하면 알을 돌봐 줄 수 있어요.':'할 일을 다 하면 밥을 줄 수 있어요.')
-    :(care.food&&care.water?'오늘도 고마워요!':(egg?'따뜻하게 돌봐 주세요.':'배고파요. 밥 주세요!'));
+  var q=dayReward(kid),r=q.r,d=today(),real=stageOf(r.points),st=state.fakeStage!=null?state.fakeStage:real,egg=st<2;
+  var goal=monthGoal(d),count=Math.min(goal,stickerCount(r,d));
+  var pct=real>=4?100:Math.round((r.points-STAGE_AT[real])/(STAGE_AT[real+1]-STAGE_AT[real])*100),say;
+  if(q.canWater)say=egg?'알을 쓰다듬어 주세요.':'목이 말라요. 물 주세요!';
+  else if(q.canFood)say=egg?'따뜻하게 품어 주세요.':'배고파요. 밥 주세요!';
+  else if(q.care.water&&q.care.food)say='오늘도 고마워요!';
+  else if(q.care.water)say=egg?'부모님이 확인해 주시면 품어 줄 수 있어요.':'부모님이 확인해 주시면 밥을 먹을 수 있어요.';
+  else say=egg?'할 일을 다 하면 알을 쓰다듬어 줄 수 있어요.':'할 일을 다 하면 물을 줄 수 있어요.';
   var slots='';
-  for(var i=0;i<r.goal;i++)slots+='<span class="slot'+(i<count?' on':'')+'">'+(i<count?stickerSVG(r.pet):'')+'</span>';
+  for(var i=0;i<goal;i++)slots+='<span class="slot'+(i<count?' on':'')+'">'+(i<count?stickerSVG(r.pet):'')+'</span>';
   return '<section class="sheet" id="pet-'+kid+'" aria-labelledby="pet-title-'+kid+'"><div class="sheet-head"><h2 id="pet-title-'+kid+'">내 친구</h2><span class="sheet-meta">'+(PET_NAME[r.pet]||'강아지')+', '+STAGE_NAME[st]+'</span></div>'
     +'<div class="pet-stage"><div class="pet-art'+(state.happy===kid?' is-happy':'')+'">'+petSVG(r.pet,st)+'</div><div><p class="pet-say">'+say+'</p>'
     +'<div class="bar" role="img" aria-label="다음 모습까지 '+pct+'퍼센트"><i style="width:'+pct+'%"></i></div>'
     +'<p class="pet-next">'+(real>=4?'다 자랐어요.':'다음 모습까지 '+(STAGE_AT[real+1]-r.points)+'번 더')+'</p></div></div>'
-    +'<div class="care"><button type="button" class="btn" data-act="care" data-care="food" data-kid="'+kid+'" id="care-food-'+kid+'"'+(earned&&!care.food?'':' disabled')+'>'+(egg?'따뜻하게 품어 주기':'먹이 주기')+'</button>'
-    +'<button type="button" class="btn" data-act="care" data-care="water" data-kid="'+kid+'" id="care-water-'+kid+'"'+(earned&&!care.water?'':' disabled')+'>'+(egg?'쓰다듬어 주기':'물 주기')+'</button></div>'
-    +'<h3 class="sub">칭찬 스티커 '+count+' / '+r.goal+'</h3><div class="stickers">'+slots+'</div>'
-    +(full?'<p class="gift">스티커를 다 모았어요. 부모님께 보여 주세요. 선물: '+esc(r.benefit)+'</p>':'<p class="hint">'+r.goal+'개를 모으면: '+esc(r.benefit)+'</p>')+'</section>';
+    +'<div class="care"><button type="button" class="btn" data-act="care" data-care="water" data-kid="'+kid+'" id="care-water-'+kid+'"'+(q.canWater?'':' disabled')+'>'+(egg?'쓰다듬어 주기':'물 주기')+'</button>'
+    +'<button type="button" class="btn" data-act="care" data-care="food" data-kid="'+kid+'" id="care-food-'+kid+'"'+(q.canFood?'':' disabled')+'>'+(egg?'따뜻하게 품어 주기':'먹이 주기')+'</button></div>'
+    +'<p class="hint">'+(egg?'쓰다듬기':'물')+'는 할 일을 다 하면, '+(egg?'품어 주기':'먹이')+'는 부모님이 확인하면 줄 수 있어요.</p>'
+    +'<h3 class="sub">'+(d.getMonth()+1)+'월 칭찬 스티커 '+count+' / '+goal+'</h3><div class="stickers">'+slots+'</div>'
+    +(count>=goal?'<p class="gift">이번 달 스티커를 다 모았어요!</p>':'')+'</section>';
 }
 function homeKid(kid){
   return '<div class="main" data-kid="'+kid+'">'+stripHTML(kid)+'<div class="panels">'+dayPanel(kid)+todoPanel(kid)+prepPanel(kid)+petPanel(kid)+'</div></div>';
@@ -579,7 +698,8 @@ function kidCard(kid){
     +'<h3 class="sub">'+p.title+', '+fmtFull(p.date)+' ('+p.done+' / '+p.items.length+' 챙김)</h3>'
     +'<p class="chips-light">'+psup.map(function(x){return '<span class="is-hot">'+esc(x.text)+'</span>';}).join('')+'<span>매일 '+daily(kid).length+'가지</span></p>'
     +(p.hot.length?'<ul class="notes">'+p.hot.map(function(x){return '<li class="is-hot">'+esc(x)+'</li>';}).join('')+'</ul>':'')
-    +'<p class="kc-reward">칭찬 스티커 '+stickerCount(r)+' / '+r.goal+', '+(PET_NAME[r.pet]||'강아지')+' '+STAGE_NAME[stageOf(r.points)]+'</p>'
+    +confirmHTML(kid)
+    +'<p class="kc-reward">'+(d.getMonth()+1)+'월 칭찬 스티커 '+Math.min(monthGoal(d),stickerCount(r,d))+' / '+monthGoal(d)+', '+(PET_NAME[r.pet]||'강아지')+' '+STAGE_NAME[stageOf(r.points)]+'</p>'
     +'<div class="row-btns"><button type="button" class="btn btn-sm" data-act="detail" data-kid="'+kid+'" id="detail-'+kid+'">자세히 보기</button><button type="button" class="btn btn-sm" data-act="note" data-kid="'+kid+'" id="note-btn-'+kid+'">알림장 보기, 붙여넣기</button></div></section>';
 }
 
@@ -709,6 +829,22 @@ function infoForm(c){
     +'<div class="row-btns end"><button type="button" class="btn btn-sm" data-act="info-del" data-id="'+c.id+'" id="info-del">'+(state.delArm===c.id?'정말 지우기':'지우기')+'</button>'
     +'<button type="button" class="btn btn-sm" data-act="info-cancel" id="info-cancel">취소</button><button type="button" class="btn btn-sm btn-primary" data-act="info-save" data-id="'+c.id+'" id="info-save">저장</button></div></section>';
 }
+function placeCard(){
+  var p=place(),w=p?weatherFor(today()):null;
+  var h='<section class="sheet" aria-labelledby="place-title"><div class="sheet-head"><h2 id="place-title">우리 동네 날씨</h2><span class="sheet-meta">'+(p?esc(p.name):'아직 안 정함')+'</span></div>';
+  h+=p?'<p class="conn-state">'+esc(p.name)+' 기준으로 받아요. 오늘: '+(w.none?esc(w.none):esc(w.label)+' '+w.low+'° / '+w.high+'°')+'</p>'
+    :'<p class="conn-state">동네를 정하면 그곳의 실제 날씨가 나와요.</p>';
+  h+='<form class="form" id="place-form"><div class="conn-grid"><div><label for="place-q">동네 이름으로 찾기</label><input type="text" id="place-q" autocomplete="off" placeholder="예: 역삼동, 분당구"></div>'
+    +'<div><button type="submit" class="btn" id="place-find">찾기</button></div>'
+    +'<div><button type="button" class="btn" data-act="place-here" id="place-here">지금 이 기기 위치로 정하기</button></div></div>'
+    +'<ul class="place-list" id="place-list">'+placeList()+'</ul><p class="err" id="place-err" role="alert"></p>'
+    +'<p class="hint">날씨 서비스에는 동네 위치만 약 1km 단위로 보내요. 이름이나 일정은 보내지 않아요.</p></form>';
+  if(p)h+='<div class="row-btns end"><button type="button" class="btn btn-sm" data-act="place-clear" id="place-clear">동네 지우기</button></div>';
+  return h+'</section>';
+}
+function placeList(){
+  return (state.places||[]).map(function(x,i){return '<li><button type="button" class="btn" data-act="place-pick" data-i="'+i+'" id="place-pick-'+i+'">'+esc(x.full)+'</button></li>';}).join('');
+}
 function connCard(){
   var h='<section class="sheet" aria-labelledby="conn-title"><div class="sheet-head"><h2 id="conn-title">기기 연결</h2><span class="sheet-meta">'+(GH.cfg?'연결됨':'연결 전')+'</span></div>';
   if(GH.cfg){
@@ -724,15 +860,16 @@ function connCard(){
 }
 function infoView(){
   var h='<div class="info-grid">'+(fam().info||[]).map(infoCard).join('')+(state.editCard&&state.editCard.fresh?infoForm(state.editCard):'')+'</div><div class="row-btns" style="margin-top:0"><button type="button" class="btn" data-act="info-add" id="info-add">새 정보 추가</button></div>';
-  h+='<section class="sheet" aria-labelledby="rw-title"><div class="sheet-head"><h2 id="rw-title">칭찬 스티커와 펫</h2><span class="sheet-meta">할 일을 다 한 날마다 스티커 1개</span></div>'
+  var now=today(),goal=monthGoal(now);
+  h+='<section class="sheet" aria-labelledby="rw-title"><div class="sheet-head"><h2 id="rw-title">아이별 색, 칭찬 스티커, 펫</h2><span class="sheet-meta">이번 달 목표 '+goal+'개 (평일 수)</span></div>'
     +kids().map(function(k){
-      var r=rw(k.id),count=stickerCount(r);
-      return '<div class="rw-row form" data-kid="'+k.id+'"><div class="rw-name">'+esc(k.name)+' '+count+' / '+r.goal+'</div>'
-        +'<div><label for="rw-pet-'+k.id+'">펫</label><select id="rw-pet-'+k.id+'" data-rw="pet" data-kid="'+k.id+'"><option value="dog"'+(r.pet==='dog'?' selected':'')+'>강아지</option><option value="tiger"'+(r.pet==='tiger'?' selected':'')+'>호랑이</option></select></div>'
-        +'<div><label for="rw-goal-'+k.id+'">모을 스티커 수</label><input type="number" id="rw-goal-'+k.id+'" data-rw="goal" data-kid="'+k.id+'" min="5" max="40" value="'+r.goal+'"></div>'
-        +'<div><label for="rw-benefit-'+k.id+'">다 모으면 줄 선물</label><input type="text" id="rw-benefit-'+k.id+'" data-rw="benefit" data-kid="'+k.id+'" value="'+esc(r.benefit)+'"></div>'
-        +'<div><button type="button" class="btn btn-sm" data-act="rw-claim" data-kid="'+k.id+'" id="rw-claim-'+k.id+'"'+(count>=r.goal?'':' disabled')+'>선물 주고 새 판 시작</button></div></div>';
-    }).join('')+'</section>';
+      var r=rw(k.id);
+      return '<div class="rw-row form" data-kid="'+k.id+'"><div class="rw-name">'+esc(k.name)+' '+Math.min(goal,stickerCount(r,now))+' / '+goal+'</div>'
+        +'<div><label for="kid-color-'+k.id+'">색</label><select id="kid-color-'+k.id+'" data-kidset="color" data-kid="'+k.id+'">'+Object.keys(COLOR_NAME).map(function(c){return '<option value="'+c+'"'+(c===k.color?' selected':'')+'>'+COLOR_NAME[c]+'</option>';}).join('')+'</select></div>'
+        +'<div><label for="rw-pet-'+k.id+'">펫</label><select id="rw-pet-'+k.id+'" data-rw="pet" data-kid="'+k.id+'"><option value="dog"'+(r.pet==='dog'?' selected':'')+'>강아지</option><option value="tiger"'+(r.pet==='tiger'?' selected':'')+'>호랑이</option></select></div></div>';
+    }).join('')
+    +'<p class="hint">아이가 할 일을 다 체크하면 물을 줄 수 있고, 부모가 확인하면 먹이를 줄 수 있으면서 스티커가 1개 찍혀요. 스티커 판은 달마다 새로 시작해요.</p></section>';
+  h+=placeCard();
   h+=connCard();
   if(GH.cfg&&!state.noFamily)h+='<section class="sheet" aria-labelledby="pinc-title"><div class="sheet-head"><h2 id="pinc-title">부모 PIN</h2></div><form class="form" id="pin-change"><div class="conn-grid"><div><label for="pin-new">새 PIN 네 자리</label><input type="password" id="pin-new" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off"></div><div><button type="submit" class="btn" id="pin-save">PIN 바꾸기</button></div></div><p class="err" id="pin-new-err" role="alert"></p></form></section>';
   h+='<section class="sheet" aria-labelledby="gcal-title"><div class="sheet-head"><h2 id="gcal-title">구글 캘린더</h2><span class="sheet-meta">아직 연결 전</span></div>'
@@ -753,7 +890,12 @@ function renderMain(){
   syncWeekButtons();
   state.justDone=null;state.dirty=false;
 }
-function renderProto(){$('#vp').textContent='화면 '+window.innerWidth+' × '+window.innerHeight;}
+function renderProto(){
+  $('#vp').textContent='화면 '+window.innerWidth+' × '+window.innerHeight;
+  var p=place(),c=$('#wx-credit');
+  c.hidden=!p;
+  if(p)c.textContent='날씨: '+p.name+' 기준, Open-Meteo 자료';
+}
 function syncWeekButtons(){
   var grid=window.matchMedia('(min-width:600px)').matches;
   document.querySelectorAll('.day').forEach(function(day){
@@ -764,7 +906,7 @@ function syncWeekButtons(){
 }
 function renderAll(keep){
   var id=keep&&document.activeElement&&document.activeElement.id;
-  kidStyle();renderTop();renderMain();renderProto();renderSync();
+  kidStyle();renderTop();renderMain();renderProto();renderSync();wxLoad();
   if(id){var el=document.getElementById(id);if(el)el.focus();}
 }
 function typing(){var a=document.activeElement;return !!(a&&a.matches&&a.matches('input:not([type="checkbox"]),select,textarea'));}
@@ -862,13 +1004,20 @@ document.addEventListener('click',function(e){
   else if(act==='note')openModal({type:'note',kid:kid});
   else if(act==='detail'){state.pkid=kid;renderAll();var again=document.getElementById('who-'+kid);if(again)again.focus();}
   else if(act==='care'){
-    var r=rw(kid),t=ymd(d),c=b.getAttribute('data-care');
-    if(!r.stickers[t]||(r.care[t]&&r.care[t][c]))return;
-    commit('state',{type:'care',kid:kid,day:t,care:c});
+    var q=dayReward(kid),c=b.getAttribute('data-care');
+    if(!(c==='water'?q.canWater:q.canFood))return;
+    commit('state',{type:'care',kid:kid,day:q.day,care:c});
     state.happy=kid;renderAll();
     var other=document.getElementById('care-'+(c==='food'?'water':'food')+'-'+kid);
     if(other&&!other.disabled)other.focus();
     setTimeout(function(){state.happy=null;},800);
+  }else if(act==='confirm'){
+    if(state.mode!=='parent')return;
+    var on=b.getAttribute('data-on')==='1',cday=b.getAttribute('data-day');
+    commit('state',{type:'confirm',kid:kid,day:cday,on:on});
+    if(on&&cday===ymd(d))state.justDone=kid;
+    renderAll(true);
+    toast(on?kidOf(kid).name+'에게 칭찬 스티커를 찍었어요.':'확인을 취소했어요.');
   }else if(act==='day'){
     if(window.matchMedia('(min-width:600px)').matches)return;
     var day=b.closest('.day'),open=!day.hasAttribute('data-open');
@@ -897,15 +1046,28 @@ document.addEventListener('click',function(e){
   }else if(act==='info-add'){
     state.editCard={id:'i'+Date.now(),kind:'학원',who:'',title:'',lines:'선생님: \n연락처: \n시간: ',fresh:true};
     state.editInfo=state.editCard.id;renderAll();$('#info-title').focus();
-  }else if(act==='rw-claim'){
-    var r2=rw(kid);
-    if(stickerCount(r2)<r2.goal)return;
-    commit('state',{type:'claim',kid:kid,goal:r2.goal});renderAll();toast(kidOf(kid).name+'의 새 스티커 판을 시작했어요.');
   }else if(act==='paste-save'){
     if(!state.draft||!state.draft.items.length)return;
     var k2=state.modal.kid,when=state.draft.date;
     commit('notices',{type:'notice',kid:k2,day:when,items:state.draft.items});
     closeModal();renderAll();toast(fmtFull(fromYmd(when))+' 알림장으로 저장했어요.');
+  }else if(act==='place-pick'){
+    var pl=(state.places||[])[+b.getAttribute('data-i')];
+    if(!pl)return;
+    setPlace({name:pl.name,lat:pl.lat,lon:pl.lon});toast(pl.name+'(으)로 정했어요.');
+  }else if(act==='place-here'){
+    var perr=$('#place-err'),label=$('#place-q').value.trim()||'우리 동네';
+    if(!navigator.geolocation){perr.textContent='이 기기에서는 위치를 쓸 수 없어요. 이름으로 찾아 주세요.';return;}
+    b.disabled=true;perr.textContent='위치를 확인하는 중이에요.';
+    navigator.geolocation.getCurrentPosition(function(pos){
+      setPlace({name:label,lat:+pos.coords.latitude.toFixed(2),lon:+pos.coords.longitude.toFixed(2)});toast('지금 위치로 정했어요.');
+    },function(x){
+      b.disabled=false;
+      perr.textContent=x&&x.code===1?'위치 사용이 허용되지 않았어요. 브라우저에서 위치를 허용하거나 이름으로 찾아 주세요.':'위치를 알아내지 못했어요. 이름으로 찾아 주세요.';
+    },{enableHighAccuracy:false,timeout:15000,maximumAge:600000});
+  }else if(act==='place-clear'){
+    if(state.delArm!=='place'){state.delArm='place';b.textContent='정말 지우기';return;}
+    state.delArm=null;setPlace(null);toast('동네를 지웠어요.');
   }else if(act==='gh-sync'){syncNow().then(function(){renderAll();toast(GH.status==='ok'?'새로 받았어요.':'받지 못했어요. 연결을 확인해 주세요.');});}
   else if(act==='gh-off'){
     if(state.delArm!=='gh'){state.delArm='gh';b.textContent='정말 끊기';return;}
@@ -927,6 +1089,16 @@ document.addEventListener('submit',function(e){
     err.textContent='';btn.disabled=true;btn.textContent='연결하는 중';
     connect(repo,token).then(function(){state.delArm=null;renderAll();toast(state.noFamily?'연결했어요. 이제 가족 데이터 파일을 넣어 주세요.':'연결했어요.');},
       function(x){btn.disabled=false;btn.textContent='연결';err.textContent=connError(x);});
+  }else if(id==='place-form'){
+    e.preventDefault();
+    var q=$('#place-q').value.trim(),pe=$('#place-err'),fb=$('#place-find');
+    if(!q){pe.textContent='동네 이름을 적어 주세요.';return;}
+    pe.textContent='찾는 중이에요.';fb.disabled=true;
+    findPlace(q).then(function(list){
+      fb.disabled=false;state.places=list;
+      $('#place-list').innerHTML=placeList();
+      pe.textContent=list.length?'':'찾지 못했어요. 구나 시 이름으로 다시 찾거나, 지금 이 기기 위치로 정해 주세요.';
+    },function(){fb.disabled=false;pe.textContent='찾지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.';});
   }else if(id==='pin-change'){
     e.preventDefault();
     var v=$('#pin-new').value;
@@ -940,7 +1112,6 @@ document.addEventListener('change',function(e){
   if(el.matches('input[type="checkbox"][data-key]')){
     var group=el.closest('.checks'),kid=group.getAttribute('data-kid');
     commit('state',{type:'check',key:el.getAttribute('data-key'),on:el.checked});
-    if(group.getAttribute('data-group')==='todo')syncSticker(kid);
     renderAll(true);
   }else if(el.id==='time-preview'){state.fakeMin=el.value===''?null:+el.value;renderAll();}
   else if(el.id==='stage-preview'){state.fakeStage=el.value===''?null:+el.value;renderAll();}
@@ -952,10 +1123,9 @@ document.addEventListener('change',function(e){
     drawDraft();
     var again=document.getElementById(el.id);if(again)again.focus();
   }else if(el.hasAttribute('data-rw')){
-    var f=el.getAttribute('data-rw'),val=el.value;
-    if(f==='goal')val=Math.min(40,Math.max(5,+el.value||20));
-    else if(f==='benefit')val=el.value.trim()||'부모님과 정한 선물';
-    commit('family',{type:'reward',kid:el.getAttribute('data-kid'),field:f,value:val});renderAll(true);
+    commit('family',{type:'reward',kid:el.getAttribute('data-kid'),field:el.getAttribute('data-rw'),value:el.value});renderAll(true);
+  }else if(el.hasAttribute('data-kidset')){
+    commit('family',{type:'kid',id:el.getAttribute('data-kid'),field:el.getAttribute('data-kidset'),value:el.value});renderAll(true);
   }else if(el.id==='info-file'&&el.files&&el.files[0]){
     var reader=new FileReader(),cid=state.editInfo;
     reader.onload=function(){state.images[cid]=reader.result;toast('캡처를 붙였어요. 저장을 누르면 카드에 보여요.');};

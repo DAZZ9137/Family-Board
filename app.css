@@ -6,6 +6,8 @@
   --ink-soft:#586860;
   --rule:#D3DCD6;
   --board:#1F4B3D;
+  --board-edge:#163A2F;
+  --cal:#1F4B3D;
   --board-line:#3F6C5C;
   --chalk:#F2F5EC;
   --chalk-soft:#B7CABF;
@@ -52,7 +54,7 @@ button,select,textarea,input{font:inherit;color:inherit}
 .main{display:grid;gap:var(--gap);grid-template-columns:minmax(0,1fr)}
 
 /* 칠판 띠: 오늘 요약 */
-.board{background:var(--board);color:var(--chalk);border-radius:12px;padding:10px 14px;border:1px solid #163A2F;box-shadow:inset 0 0 0 4px rgba(255,255,255,.035);overflow:hidden}
+.board{background:var(--board);color:var(--chalk);border-radius:12px;padding:10px 14px;border:1px solid var(--board-edge);box-shadow:inset 0 0 0 4px rgba(255,255,255,.05);overflow:hidden}
 .board-in{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:8px 0;margin-left:-15px}
 .b-block{min-width:0;padding:0 14px;border-left:1px dashed var(--board-line)}
 .board-date{font-family:var(--font-display);font-weight:700;font-size:1.65rem;line-height:1.1;margin:0 0 2px}
@@ -192,7 +194,7 @@ button,select,textarea,input{font:inherit;color:inherit}
 .row.is-cancel .row-text{text-decoration:line-through;color:var(--ink-soft)}
 .day-supply{margin:6px 0 0;font-size:.85rem;color:var(--kid-ink)}
 .day-note{margin:6px 0 0;padding-left:8px;border-left:3px solid var(--stamp);font-size:.85rem}
-.day-ev{margin:6px 0 0;padding-left:8px;border-left:3px solid var(--board);font-size:.85rem}
+.day-ev{margin:6px 0 0;padding-left:8px;border-left:3px solid var(--cal);font-size:.85rem}
 .day-study{margin:6px 0 0;font-size:.82rem;color:var(--ink-soft)}
 .week-end{list-style:none;margin:8px 0 0;padding:0;font-size:.85rem;color:var(--ink-soft)}
 
@@ -307,3 +309,12 @@ button,select,textarea,input{font:inherit;color:inherit}
 .sync.is-bad{color:var(--stamp)}
 .conn-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px 10px;align-items:end}
 .conn-state{margin:0 0 8px}
+
+.place-list{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}
+.place-list:empty{display:none}
+.place-list .btn{width:100%;text-align:left;white-space:normal;padding:8px 13px}
+.credit{color:inherit}
+.credit[hidden]{display:none}
+.confirm{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-top:8px}
+.confirm-ok{font-size:.9rem;color:var(--stamp);font-weight:700}
+.confirm-note{font-size:.78rem;color:var(--ink-soft)}

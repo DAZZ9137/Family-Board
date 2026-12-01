@@ -653,13 +653,25 @@ function wxLink(){
   if(WXLINK==='google')return 'https://www.google.com/search?q='+encodeURIComponent((p?p.name+' ':'')+'날씨');
   return /^https?:\/\//.test(WXLINK)?WXLINK:'';
 }
+/* 맨 위 날짜를 누르면 열 곳 (기기마다). 구글 캘린더는 휴대폰에서 앱으로 열리도록 기기에 맞는 주소를 씁니다 */
+var DATELINK=store.get('fb.datelink','');
+function dateLink(){
+  var d=today(),path='calendar.google.com/calendar/u/0/r/day/'+d.getFullYear()+'/'+(d.getMonth()+1)+'/'+d.getDate(),ua=navigator.userAgent;
+  if(DATELINK==='gcal'){
+    if(/Android/i.test(ua))return 'intent://'+path+'#Intent;scheme=https;package=com.google.android.calendar;S.browser_fallback_url='+encodeURIComponent('https://'+path)+';end';
+    if(/iPhone|iPad|iPod/i.test(ua))return 'googlecalendar://';
+    return 'https://'+path;
+  }
+  return /^https?:\/\//.test(DATELINK)?DATELINK:'';
+}
+function openLink(url){if(/^https?:/.test(url))window.open(url,'_blank','noopener');else window.location.href=url;}
 function renderNow(){
   var d=today(),m=nowMin(),w=weatherFor(d),p=place(),cur=p&&WX&&WX.key===wxKey(p)&&WX.now&&Date.now()-WX.at<5400000?WX.now:null,wx;
   if(w.none)wx=esc(p?w.none:'날씨 설정 전');
   else if(cur){var k=WMO[cur.code]||['cloud','흐림'];wx=icon(k[0])+'<b>지금 '+cur.t+'°</b> '+k[1]+'<span class="nb-range">'+w.low+'° / '+w.high+'°</span>';}
   else wx=icon(w.sky)+esc(w.label)+'<span class="nb-range">'+w.low+'° / '+w.high+'°</span>'+(w.sample?'<span class="sample">예시</span>':'');
   var h=Math.floor(m/60),link=wxLink();
-  $('#nowbar').innerHTML='<span class="nb-time"><small>'+(h<12?'오전':'오후')+'</small> '+(h%12||12)+':'+('0'+m%60).slice(-2)+'</span><span class="nb-date">'+d.getFullYear()+'년 '+fmtFull(d)+'</span>'
+  $('#nowbar').innerHTML='<span class="nb-time"><small>'+(h<12?'오전':'오후')+'</small> '+(h%12||12)+':'+('0'+m%60).slice(-2)+'</span>'+(dateLink()?'<button type="button" class="nb-date is-link" data-act="date-open" id="date-open" aria-label="캘린더 열기">'+d.getFullYear()+'년 '+fmtFull(d)+'</button>':'<span class="nb-date">'+d.getFullYear()+'년 '+fmtFull(d)+'</span>')
     +(link?'<button type="button" class="nb-wx is-link" data-act="wx-open" id="wx-open" aria-label="날씨 자세히 보기">'+wx+'</button>':'<span class="nb-wx">'+wx+'</span>');
 }
 function renderSync(){
@@ -1111,6 +1123,8 @@ function screenCard(){
     +'<div><label for="lock-set">부모 화면 자동 잠금</label><select id="lock-set">'+opts([[0,'잠그지 않음'],[5,'5분 동안 안 쓰면'],[15,'15분 동안 안 쓰면'],[60,'1시간 동안 안 쓰면']],lockMin())+'</select></div></div>'
     +'<div class="conn-grid"><div><label for="wx-link">맨 위 날씨를 누르면 열 곳</label><select id="wx-link">'+opts([['','열지 않음'],['naver','네이버 날씨'],['kma','기상청 날씨누리'],['google','구글 날씨 검색'],['custom','주소를 직접 정하기']],/^https?:/.test(WXLINK)?'custom':WXLINK)+'</select></div>'
     +(/^https?:/.test(WXLINK)||WXLINK==='custom'?'<div><label for="wx-url">열 주소</label><input type="text" id="wx-url" autocomplete="off" inputmode="url" placeholder="https://" value="'+esc(/^https?:/.test(WXLINK)?WXLINK:'')+'"></div>':'')+'</div>'
+    +'<div class="conn-grid"><div><label for="date-link">맨 위 날짜를 누르면 열 곳</label><select id="date-link">'+opts([['','열지 않음'],['gcal','구글 캘린더 앱'],['custom','주소를 직접 정하기']],/^https?:/.test(DATELINK)?'custom':DATELINK)+'</select></div>'
+    +(/^https?:/.test(DATELINK)||DATELINK==='custom'?'<div><label for="date-url">열 주소</label><input type="text" id="date-url" autocomplete="off" inputmode="url" placeholder="https://" value="'+esc(/^https?:/.test(DATELINK)?DATELINK:'')+'"></div>':'')+'</div>'
     +'<p class="hint">웹 화면이라 기기에 깔린 앱 목록을 볼 수는 없어요. 고른 곳의 주소를 열고, 그 주소를 맡는 앱이 깔려 있으면 기기가 앱으로 열어 줘요.</p>'
     +'<p class="hint">아이용은 아이 화면으로 열려요. 부모용은 자물쇠를 한 번 풀면 새로 고쳐도 그대로이고, 자물쇠 단추를 누르면 보기 전용으로 잠겨요. 보기용은 두 아이 내용을 한 번에 보거나 한 명씩 볼 수 있고 체크는 바뀌지 않아요.</p></div>';
   if(standalone())return h+'<p class="conn-state">앱으로 열려 있어서 주소창 없이 보여요.</p></section>';
@@ -1407,7 +1421,8 @@ document.addEventListener('click',function(e){
     state.acc[kid]=was===sec?(sec==='day'?'notice':'day'):sec;
     renderAll();var again=document.getElementById('acc-'+sec+'-'+kid);if(again)again.focus();
   }
-  else if(act==='wx-open'){var url=wxLink();if(url)window.open(url,'_blank','noopener');}
+  else if(act==='wx-open'){var url=wxLink();if(url)openLink(url);}
+  else if(act==='date-open'){var du=dateLink();if(du)openLink(du);}
   else if(act==='detail'){state.pkid=kid;renderAll();var again=document.getElementById('who-'+kid);if(again)again.focus();}
   else if(act==='care'){
     var q=dayReward(kid),c=b.getAttribute('data-care');
@@ -1537,6 +1552,10 @@ document.addEventListener('change',function(e){
     var group=el.closest('.checks'),kid=group.getAttribute('data-kid');
     commit('state',{type:'check',key:el.getAttribute('data-key'),on:el.checked});
     renderAll(true);
+  }else if(el.id==='date-link'){
+    DATELINK=el.value;if(DATELINK)store.set('fb.datelink',DATELINK);else store.del('fb.datelink');renderAll(true);
+  }else if(el.id==='date-url'){
+    var du2=el.value.trim();DATELINK=/^https?:\/\//.test(du2)?du2:'custom';store.set('fb.datelink',DATELINK);renderAll(true);
   }else if(el.id==='wx-link'){
     WXLINK=el.value;if(WXLINK)store.set('fb.wxlink',WXLINK);else store.del('fb.wxlink');renderAll(true);
   }else if(el.id==='wx-url'){

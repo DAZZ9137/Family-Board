@@ -513,3 +513,4 @@ span.wk-ap{border:0;padding:0 .1rem 0 .2rem;align-self:center}
 .ap-group .wk-row{border-left:0;padding-left:0}
 .ap-group .wk-row.is-now{padding:.3rem .45rem;border-radius:.45rem}
 .kc-sec .ap-group + .ap-group{margin-top:.25rem}
+button.nb-date{appearance:none;border:1px solid var(--board-line);background:transparent;color:inherit;border-radius:.6rem;padding:.15rem .5rem;min-height:max(2.2rem,32px);cursor:pointer}

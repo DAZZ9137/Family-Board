@@ -1110,10 +1110,11 @@ function renderProto(){
 /* 맨 윗줄이 한 줄에 안 들어가면 두 줄, 그래도 안 되면 세 줄로 */
 function topRows(){
   var app=$('#app'),nb=$('#nowbar'),tb=$('#tabs');
+  function tight(){return nb.scrollWidth>nb.clientWidth+1||tb.scrollWidth>tb.clientWidth+1;}
   app.classList.remove('top-two','top-three');
-  if(nb.scrollWidth>nb.clientWidth+1||tb.scrollWidth>tb.clientWidth+1){
+  if(tight()){
     app.classList.add('top-two');
-    if(nb.scrollWidth>nb.clientWidth+1)app.classList.add('top-three');
+    if(tight())app.classList.add('top-three');
   }
 }
 /* 글자 크기는 기기 화면에 맞는 일정한 크기로 정하고, 칸이 남는 높이를 나눠 가집니다.

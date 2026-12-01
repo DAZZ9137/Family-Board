@@ -62,8 +62,11 @@ button.nb-wx{appearance:none;border:1px solid var(--board-line);background:trans
 .parent-btn svg{width:1.133rem;height:1.133rem}
 /* 한 줄에 다 안 들어가면 두 줄(윗줄: 시각·날짜·날씨와 자물쇠·설정, 아랫줄: 아이 고르기와 메뉴), 휴대폰처럼 좁으면 세 줄. 스크립트가 정합니다 */
 .top-two .top{grid-template-columns:auto minmax(0,1fr) auto auto;grid-template-areas:"now now lock set" "who tabs tabs tabs"}
+.top-two .tabs{justify-self:start;max-width:100%}
+.top-two .tabs button{padding:0 1.15rem}
 .top-three .top{grid-template-areas:"who . lock set" "now now now now" "tabs tabs tabs tabs"}
 .top-three .nowbar{flex-wrap:wrap;white-space:normal;padding:.35rem .8rem}
+.top-three .tabs button{flex:1 1 auto;min-width:0;padding:0 .25rem;font-size:.95rem}
 .main{display:grid;gap:var(--gap);grid-template-columns:minmax(0,1fr)}
 
 /* 칠판 띠: 오늘 요약 */
@@ -479,3 +482,25 @@ span.wk-ap{border:0;padding:0 .1rem 0 .2rem;align-self:center}
 .is-sat{color:#2A5FBF}
 .wkend-none,.wkend-study{color:var(--ink-soft)}
 [data-week="rows"] li.wk-ap{display:none}
+
+/* 주간 이동, 그날 보기 */
+.wk-nav{display:inline-flex;align-items:center;gap:.3rem;margin-left:.7rem;vertical-align:middle;font-family:var(--font-body);font-weight:400}
+.wk-nav .icon-btn{width:max(2.2rem,32px);height:max(2.2rem,32px)}
+.wk-done{margin:.5rem 0 0;font-size:.82rem;color:var(--ink-soft)}
+.wk-done.is-got{color:var(--stamp)}
+.wk-open{margin-top:.4rem}
+.wk2-day .wk-open{margin-top:.2rem;padding:0 .4rem;min-height:max(1.8rem,28px)}
+.dayv{display:flex;flex-direction:column;gap:var(--gap)}
+.dayv-bar{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;padding:.4rem .7rem}
+.dayv-bar .cal-title{min-width:0;text-align:left;font-size:1.4rem}
+.dayv-bar .cal-title small{font-family:var(--font-body);font-weight:400;font-size:.85rem;color:var(--ink-soft);margin-left:.3rem}
+.dayv-bar #day-back{margin-left:auto}
+.app.is-fit .dayv > .panels,.app.is-fit .dayv > .duo{flex:1}
+[data-form="wide"] .dayv-panels{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:1fr}
+[data-form="tall"] .dayv-panels{grid-template-rows:auto auto}
+/* 아침: 오늘 준비 아래 지난 알림장 */
+.ynote{margin-top:.6rem;padding-top:.4rem;border-top:1px dashed var(--rule)}
+.ynote-title{font-family:var(--font-display);font-weight:700;font-size:1.15rem;line-height:1.1}
+.ynote-keys{margin:.1rem 0 0;display:flex;flex-wrap:wrap;gap:.25rem .35rem}
+.ynote-keys span{border:1px solid var(--rule);border-radius:.4rem;padding:0 .45rem;font-size:.9rem;line-height:1.5}
+.ynote-keys .is-hot{border-color:var(--kid);color:var(--kid-ink)}

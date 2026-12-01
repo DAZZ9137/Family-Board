@@ -242,11 +242,11 @@ function lockMin(){return LOCK_SET!=null?LOCK_SET:(ROLE==='parent'?0:5);}
 function stillOpen(){var at=store.get('fb.unlocked',0),m=lockMin();return !!at&&(m===0||Date.now()-at<m*60000);}
 var KEEP=(function(){try{return JSON.parse(sessionStorage.getItem('fb.keep'))||{};}catch(e){return {};}})();
 var state={mode:stillOpen()?'parent':baseMode(),view:KEEP.view||'home',kid:store.get('fb.kid','a'),pkid:KEEP.pkid||'both',fakeMin:null,fakeStage:null,open:{},month:null,year:null,selDay:null,
-  draft:null,modal:null,acc:{},editInfo:null,editCard:null,delArm:null,images:{},happy:null,justDone:null,noFamily:false,dirty:false,real:!!(GH.cfg&&store.get('fb.db',null))};
+  draft:null,modal:null,acc:{},ynote:{},weekOff:0,dayDate:KEEP.day||null,editInfo:null,editCard:null,delArm:null,images:{},happy:null,justDone:null,noFamily:false,dirty:false,real:!!(GH.cfg&&store.get('fb.db',null))};
 function persist(){if(GH.cfg){store.set('fb.db',DB);store.set('fb.ops',OPS);}}
 
 function prog(d,kid){d.rewards=d.rewards||{};var r=d.rewards[kid]=d.rewards[kid]||{};r.points=r.points||0;r.stickers=r.stickers||{};r.care=r.care||{};r.ok=r.ok||{};return r;}
-function pruneChecks(d){var limit=ymd(addDays(today(),-21));Object.keys(d.checks).forEach(function(k){var m=k.match(/\d{4}-\d{2}-\d{2}/);if(m&&m[0]<limit)delete d.checks[k];});}
+function pruneChecks(d){var limit=ymd(addDays(today(),-62));Object.keys(d.checks).forEach(function(k){var m=k.match(/\d{4}-\d{2}-\d{2}/);if(m&&m[0]<limit)delete d.checks[k];});}
 /* 바꾼 내용 한 건을 어떤 바탕 위에든 다시 적용할 수 있게 적어 둡니다. 여러 기기가 동시에 써도 서로 덮어쓰지 않습니다 */
 function applyOp(d,op){
   var t=op.type,r,i;
@@ -632,14 +632,17 @@ function renderTop(){
   $('#who').innerHTML=who.map(function(w){
     return '<button type="button" data-act="who" data-who="'+w[0]+'" id="who-'+w[0]+'" data-kid="'+w[0]+'" aria-pressed="'+(w[0]===cur)+'">'+(w[0]==='both'?'':'<span class="kid-dot"></span>')+'<span class="nm">'+esc(w[1])+'</span></button>';
   }).join('');
-  var tabs=[['home','오늘·내일'],['week','주간'],['month','월간'],['year','연간']];
-  $('#tabs').innerHTML=tabs.map(function(t){return '<button type="button" data-act="tab" data-view="'+t[0]+'" id="tab-'+t[0]+'" aria-pressed="'+(t[0]===state.view)+'">'+t[1]+'</button>';}).join('');
+  var tabs=[['yday','어제'],['home','오늘·내일'],['week','주간'],['month','월간'],['year','연간']],yd=ymd(addDays(today(),-1));
+  $('#tabs').innerHTML=tabs.map(function(t){
+    var on=t[0]==='yday'?(state.view==='day'&&state.dayDate===yd):(t[0]===state.view||(t[0]==='week'&&state.view==='day'&&state.dayDate!==yd));
+    return '<button type="button" data-act="tab" data-view="'+t[0]+'" id="tab-'+t[0]+'" aria-pressed="'+on+'">'+t[1]+'</button>';
+  }).join('');
   var lb=$('#lock-btn'),sb=$('#parent-btn');
   lb.innerHTML=icon(parent?'unlock':'lock')+'<span class="lock-role">'+{kid:'아이용',parent:'부모용',home:'보기용'}[ROLE]+'</span>';
   lb.setAttribute('aria-label',parent?'잠그기':'잠금 풀기');lb.setAttribute('title',parent?'잠그기':'잠금 풀기');
   sb.innerHTML=icon('gear')+'설정';sb.setAttribute('aria-pressed',String(state.view==='info'));
   renderNow();
-  try{sessionStorage.setItem('fb.keep',JSON.stringify({view:state.view==='info'?'home':state.view,pkid:state.pkid}));}catch(e){}
+  try{sessionStorage.setItem('fb.keep',JSON.stringify({view:state.view==='info'?'home':state.view,pkid:state.pkid,day:state.dayDate}));}catch(e){}
 }
 /* 맨 윗줄 가운데: 현재 시각, 날짜, 현재 날씨 */
 var WXLINK=store.get('fb.wxlink','');
@@ -652,7 +655,7 @@ function wxLink(){
 }
 function renderNow(){
   var d=today(),m=nowMin(),w=weatherFor(d),p=place(),cur=p&&WX&&WX.key===wxKey(p)&&WX.now&&Date.now()-WX.at<5400000?WX.now:null,wx;
-  if(w.none)wx=esc(w.none);
+  if(w.none)wx=esc(p?w.none:'날씨 설정 전');
   else if(cur){var k=WMO[cur.code]||['cloud','흐림'];wx=icon(k[0])+'<b>지금 '+cur.t+'°</b> '+k[1]+'<span class="nb-range">'+w.low+'° / '+w.high+'°</span>';}
   else wx=icon(w.sky)+esc(w.label)+'<span class="nb-range">'+w.low+'° / '+w.high+'°</span>'+(w.sample?'<span class="sample">예시</span>':'');
   var h=Math.floor(m/60),link=wxLink();
@@ -760,7 +763,18 @@ function secPrep(kid){
   return head('prep-title-'+kid,p.title,fmtMD(p.date)+' '+DOW[p.date.getDay()]+', '+p.done+' / '+p.items.length+' 챙김',p.tag)
     +(w.none?'<p class="hint wx-none">'+esc(w.none)+'</p>':'<div class="prep-weather">'+icon(w.sky)+'<span><b class="wx-day">'+when+' 날씨</b> '+esc(w.label)+tempsHTML(w)+'</span></div>')
     +'<ul class="checks cols" data-group="prep" data-kid="'+kid+'">'+p.items.map(function(it,i){return checkRow('chk-'+kid+'-prep-'+i,it);}).join('')+'</ul>'
-    +(p.hot.length?'<h3 class="sub">알아둘 것</h3><ul class="notes">'+p.hot.map(function(x){return '<li class="is-hot">'+esc(x)+'</li>';}).join('')+'</ul>':'');
+    +(p.hot.length?'<h3 class="sub">알아둘 것</h3><ul class="notes">'+p.hot.map(function(x){return '<li class="is-hot">'+esc(x)+'</li>';}).join('')+'</ul>':'')
+    +(ymd(p.date)===ymd(today())?prevNoticeHTML(kid):'');
+}
+function prevNoticeHTML(kid){
+  var d=today(),pd=prevSchool(d),items=(DB.notices[kid]||{})[ymd(pd)],open=!!state.ynote[kid];
+  if(!items||!items.length)return '';
+  var label=addDays(d,-1).getTime()===pd.getTime()?'어제':DOW[pd.getDay()]+'요일';
+  var h='<div class="ynote"><button type="button" class="acc-btn" data-act="ynote" data-kid="'+kid+'" id="ynote-'+kid+'" aria-expanded="'+open+'"><span class="ynote-title">'+label+' 알림장</span><span class="sheet-meta">'+fmtMD(pd)+', '+items.length+'줄</span>'+CHEV+'</button>';
+  if(open)return h+'<ol class="note-lines is-small">'+items.map(function(it){return '<li><span class="line">'+esc(it.raw)+'</span></li>';}).join('')+'</ol></div>';
+  return h+'<p class="ynote-keys">'+items.filter(function(it){return it.kind!=='info';}).map(function(it){
+    return '<span class="'+(it.kind==='supply'||it.kind==='note'?'is-hot':'')+'">'+esc(it.text.length>15?it.text.slice(0,14)+'…':it.text)+'</span>';
+  }).join('')+'</p></div>';
 }
 /* 보여 줄 알림장: 오늘(쉬는 날이면 가장 최근 등교일) 것. 없으면 비어 있다고 보고 붙여넣기를 먼저 권합니다 */
 function noticeDay(){var d=today();return ymd(isSchool(d)?d:prevSchool(d));}
@@ -832,12 +846,34 @@ function bothView(ks){
 }
 
 /* ---------- 그리기: 주간 ---------- */
+function weekMonday(){
+  var d=today(),w=d.getDay(),mon=w===0||w===6?addDays(d,w===6?2:1):addDays(d,1-w);
+  return addDays(mon,7*state.weekOff);
+}
+function weekTitle(mon){
+  var d=today(),w=d.getDay(),weekend=w===0||w===6,off=state.weekOff+(weekend?1:0);
+  return off===0?'이번 주':(off===1?'다음 주':(off===-1?'지난주':fmtMD(mon)+' 주'));
+}
+function weekNav(){
+  return '<span class="wk-nav"><button type="button" class="icon-btn" data-act="week-move" data-step="-1" id="week-prev" aria-label="이전 주">'+icon('left')+'</button>'
+    +'<button type="button" class="btn btn-sm" data-act="week-move" data-step="0" id="week-now"'+(state.weekOff===0?' disabled':'')+'>이번 주로</button>'
+    +'<button type="button" class="icon-btn" data-act="week-move" data-step="1" id="week-next" aria-label="다음 주">'+icon('right')+'</button></span>';
+}
+/* 지난 날과 오늘: 할 일을 얼마나 했는지, 스티커를 받았는지 */
+function doneLine(kid,day){
+  var t=ymd(day),t0=ymd(today());
+  if(t>t0||t<ymd(addDays(today(),-60)))return '';
+  var s=todoState(kid,day),got=!!rw(kid).stickers[t];
+  if(!s.need&&!got)return '';
+  return '<p class="wk-done'+(got?' is-got':'')+'">할 일 '+s.done+' / '+s.need+(got?' · 스티커':'')+'</p>';
+}
+function openDayBtn(day,label){return '<button type="button" class="btn btn-sm wk-open" data-act="open-day" data-day="'+ymd(day)+'" id="open-'+ymd(day)+'">'+(label||'이 날 보기')+'</button>';}
 function weekSheet(kid){
-  var d=today(),w=d.getDay(),weekend=w===0||w===6,m=nowMin(),both=kidsInView().length>1;
-  var mon=weekend?addDays(d,w===6?2:1):addDays(d,1-w),t0=ymd(d),cols=[],body='';
+  var d=today(),m=nowMin(),both=kidsInView().length>1;
+  var mon=weekMonday(),t0=ymd(d),cols=[],body='',weekend=d.getDay()===0||d.getDay()===6;
   for(var i=0;i<5;i++){
     var day=addDays(mon,i),plan=dayPlan(kid,day),isToday=ymd(day)===t0,key=kid+i;
-    var open=state.open[key]!=null?state.open[key]:(isToday||(weekend&&i===0));
+    var open=state.open[key]!=null?state.open[key]:(isToday||((weekend||state.weekOff!==0)&&i===0));
     var tm=isToday&&plan?timing(plan.items,m):null,evs=eventsOn(day,[kid]),sup=extraSupplies(kid,day),study=plan?studyList(kid,day.getDay()):[];
     cols.push(isToday?'minmax(0,1.5fr)':'minmax(0,1fr)');
     var half='';
@@ -864,10 +900,10 @@ function weekSheet(kid){
       +(sup.length?'<div class="wk-sec"><h4>준비물</h4><p class="chips-light">'+sup.map(function(s){return '<span class="is-hot">'+esc(s.text)+'</span>';}).join('')+'</p></div>':'')
       +(notes.length?'<div class="wk-sec"><h4>알아둘 것</h4><ul class="wk-notes">'+notes.map(function(e){return '<li class="'+(e.kind==='cal'?'is-cal':'')+'">'+esc(e.text)+'</li>';}).join('')+'</ul></div>':'')
       +(study.length?'<div class="wk-sec"><h4>공부</h4><p class="wk-study">'+study.map(function(s){var c=subjColor(s.t);return '<span'+(s.opt?' class="is-opt"':'')+'>'+(c?'<i class="subj" style="background:'+c+'"></i>':'')+esc(s.t)+'</span>';}).join('')+'</p></div>':'')
-      +'</div></div></article>';
+      +doneLine(kid,day)+openDayBtn(day)+'</div></div></article>';
   }
   var wk=weekendHTML([kid],mon);
-  return '<section class="sheet week" data-kid="'+kid+'" aria-labelledby="week-title-'+kid+'"><div class="sheet-head"><h2 id="week-title-'+kid+'">'+(both?esc(kidOf(kid).name)+' ':'')+(weekend?'다음 주':'이번 주')+'</h2><span class="sheet-meta">'+fmtMD(mon)+' ~ '+fmtMD(addDays(mon,4))+', 매일 챙기는 것: '+esc(daily(kid).join(', '))+'</span></div>'
+  return '<section class="sheet week" data-kid="'+kid+'" aria-labelledby="week-title-'+kid+'"><div class="sheet-head"><h2 id="week-title-'+kid+'">'+(both?esc(kidOf(kid).name)+' ':'')+weekTitle(mon)+weekNav()+'</h2><span class="sheet-meta">'+fmtMD(mon)+' ~ '+fmtMD(addDays(mon,4))+', 매일 챙기는 것: '+esc(daily(kid).join(', '))+'</span></div>'
     +'<div class="week-grid" style="--cols:'+cols.join(' ')+'">'+body+'</div>'+wk+'</section>';
 }
 /* 주말: 캘린더에 적은 약속과 일정, 공부 */
@@ -880,22 +916,52 @@ function weekendHTML(ks,mon){
   }).join('')+'</div>';
 }
 function weekBoth(ks){
-  var d=today(),w=d.getDay(),weekend=w===0||w===6,m=nowMin(),mon=weekend?addDays(d,w===6?2:1):addDays(d,1-w),t0=ymd(d);
+  var d=today(),m=nowMin(),mon=weekMonday(),t0=ymd(d);
   var h='<div class="wk2-h"></div>'+ks.map(function(kid){return '<div class="wk2-h" data-kid="'+kid+'">'+esc(kidOf(kid).name)+'</div>';}).join('');
   for(var i=0;i<5;i++){
     var day=addDays(mon,i),isToday=ymd(day)===t0;
-    h+='<div class="wk2-day'+(isToday?' is-today':'')+'"><span class="dow'+(holiday(day)?' is-red':'')+'">'+DOW[day.getDay()]+'</span><span class="dom">'+(day.getMonth()+1)+'/'+day.getDate()+'</span>'+(isToday?'<span class="today-tag">오늘</span>':'')+'</div>';
+    h+='<div class="wk2-day'+(isToday?' is-today':'')+'"><span class="dow'+(holiday(day)?' is-red':'')+'">'+DOW[day.getDay()]+'</span><span class="dom">'+(day.getMonth()+1)+'/'+day.getDate()+'</span>'+(isToday?'<span class="today-tag">오늘</span>':'')+openDayBtn(day,'보기')+'</div>';
     h+=ks.map(function(kid){
       var plan=dayPlan(kid,day),tm=isToday&&plan?timing(plan.items,m):null,sup=extraSupplies(kid,day),notes=eventsOn(day,[kid]).filter(function(e){return e.kind!=='hol';}),study=plan?studyList(kid,day.getDay()):[];
       var c='<div class="wk2-cell'+(isToday?' is-today':'')+'" data-kid="'+kid+'" data-name="'+esc(kidOf(kid).name)+'">';
       c+=plan?chips(plan.items,tm):'<p class="empty">'+esc(holiday(day)||'일정 없음')+'</p>';
       if(sup.length||notes.length)c+='<p class="wk2-line">'+sup.map(function(x){return '<span class="wk2-sup">'+esc(x.text)+'</span>';}).join('')+notes.map(function(e){return '<span class="wk2-note'+(e.kind==='cal'?' is-cal':'')+'">'+esc(e.text)+'</span>';}).join('')+'</p>';
       if(study.length)c+='<p class="wk-study">'+study.map(function(x){var col=subjColor(x.t);return '<span'+(x.opt?' class="is-opt"':'')+'>'+(col?'<i class="subj" style="background:'+col+'"></i>':'')+esc(x.t)+'</span>';}).join('')+'</p>';
-      return c+'</div>';
+      return c+doneLine(kid,day)+'</div>';
     }).join('');
   }
-  return '<section class="sheet week wk2" aria-labelledby="week-title-both"><div class="sheet-head"><h2 id="week-title-both">'+(weekend?'다음 주':'이번 주')+'</h2><span class="sheet-meta">'+fmtMD(mon)+' ~ '+fmtMD(addDays(mon,4))+'</span></div>'
+  return '<section class="sheet week wk2" aria-labelledby="week-title-both"><div class="sheet-head"><h2 id="week-title-both">'+weekTitle(mon)+weekNav()+'</h2><span class="sheet-meta">'+fmtMD(mon)+' ~ '+fmtMD(addDays(mon,4))+'</span></div>'
     +'<div class="wk2-grid" style="--n:'+ks.length+'">'+h+'</div>'+weekendHTML(ks,mon)+'</section>';
+}
+/* 하루 보기: 어제 메뉴와, 주간에서 고른 날. 그날의 일정, 할 일, 준비물, 알림장 */
+function daySecs(kid,date){
+  var t=ymd(date),plan=dayPlan(kid,date),off=readOnly(),parent=state.mode==='parent';
+  var todo=todoItems(kid,date),need=todo.filter(function(i){return !i.opt;}),done=need.filter(function(i){return checked(i.key);}).length;
+  var sup=suppliesFor(kid,date).map(function(it){it.key=kid+'|prep|'+t+'|'+it.text;return it;}),notes=notesFor(kid,date),n=(DB.notices[kid]||{})[t],r=rw(kid);
+  return [
+    head('d-day-'+kid,'일정',plan?span12(plan):(holiday(date)||'쉬는 날'))+(notes.length?'<ul class="notes is-today">'+notes.map(function(x){return '<li class="is-hot">'+esc(x)+'</li>';}).join('')+'</ul>':'')
+      +(plan?tlRows(plan.items,null,0):'<p class="empty">정해진 일정이 없는 날이에요.</p>'),
+    head('d-todo-'+kid,'할 일',need.length?done+' / '+need.length+' 완료'+(r.stickers[t]?' · 스티커':''):'')
+      +(todo.length?'<ul class="checks" data-group="day" data-kid="'+kid+'">'+todo.map(function(it,i){return checkRow('chk-'+kid+'-dtodo-'+i,it);}).join('')+'</ul>':'<p class="empty">할 일이 없는 날이에요.</p>'),
+    head('d-prep-'+kid,'준비물',sup.filter(function(i){return checked(i.key);}).length+' / '+sup.length+' 챙김')
+      +'<ul class="checks cols" data-group="day" data-kid="'+kid+'">'+sup.map(function(it,i){return checkRow('chk-'+kid+'-dprep-'+i,it);}).join('')+'</ul>',
+    head('d-note-'+kid,'알림장',n&&n.length?n.length+'줄':'없음')
+      +(n&&n.length?'<ol class="note-lines is-small">'+n.map(function(it){return '<li><span class="line">'+esc(it.raw)+'</span></li>';}).join('')+'</ol>':'<p class="empty">이 날 알림장은 없어요.</p>')
+      +(parent&&isSchool(date)&&t<=ymd(today())?'<div class="row-btns"><button type="button" class="btn btn-sm" data-act="note" data-kid="'+kid+'" data-day="'+t+'" id="note-btn-'+kid+'">'+(n&&n.length?'알림장 고치기':'알림장 붙여넣기')+'</button></div>':'')
+  ];
+}
+function dayView(ks){
+  var date=fromYmd(state.dayDate),d=today(),diff=Math.round((date-new Date(d.getFullYear(),d.getMonth(),d.getDate()))/86400000);
+  var rel=diff===0?'오늘':(diff===-1?'어제':(diff===1?'내일':(diff<0?-diff+'일 전':diff+'일 뒤')));
+  var h='<div class="dayv"><div class="sheet dayv-bar"><button type="button" class="icon-btn" data-act="day-move" data-step="-1" id="day-prev" aria-label="전날">'+icon('left')+'</button>'
+    +'<h2 class="cal-title" id="dayv-title">'+fmtFull(date)+' <small>'+rel+'</small></h2>'
+    +'<button type="button" class="icon-btn" data-act="day-move" data-step="1" id="day-next" aria-label="다음 날">'+icon('right')+'</button>'
+    +'<button type="button" class="btn btn-sm" data-act="day-back" id="day-back">주간으로</button></div>';
+  if(ks.length===1)h+='<div class="panels dayv-panels" data-kid="'+ks[0]+'">'+daySecs(ks[0],date).map(function(x){return '<section class="sheet">'+x+'</section>';}).join('')+'</div>';
+  else h+='<div class="duo">'+ks.map(function(kid){
+    return '<section class="sheet is-accent kc" data-kid="'+kid+'"><div class="sheet-head kc-head"><h2 class="kc-name">'+esc(kidOf(kid).name)+'</h2></div><div class="kc-body">'+daySecs(kid,date).map(function(x){return '<div class="kc-sec">'+x+'</div>';}).join('')+'</div></section>';
+  }).join('')+'</div>';
+  return h+'</div>';
 }
 
 /* ---------- 그리기: 월간, 연간 ---------- */
@@ -1091,8 +1157,10 @@ function infoView(){
 function renderMain(){
   var ks=kidsInView(),v=state.view,h;
   if(v==='info'&&state.mode!=='parent')v=state.view='home';
+  if(v==='day'&&!state.dayDate)v=state.view='home';
   if(v==='home')h=ks.length===1?homeKid(ks[0]):bothView(ks);
   else if(v==='week')h=ks.length>1?weekBoth(ks):weekSheet(ks[0]);
+  else if(v==='day')h=dayView(ks);
   else if(v==='month')h=monthView(ks);
   else if(v==='year')h=yearView(ks);
   else h=infoView();
@@ -1161,13 +1229,13 @@ function toast(msg){var t=$('#toast');t.textContent=msg;t.classList.add('show');
 /* ---------- 창: 알림장, PIN ---------- */
 function pasteDates(){var out=[],x=today();if(!isSchool(x))x=prevSchool(x);for(var i=0;i<5;i++){out.push(x);x=prevSchool(x);}return out;}
 function noteModal(kid){
-  var t=ymd(today()),all=DB.notices[kid]||{},n=noticeNow(kid),parent=state.mode==='parent',cur=n?n.day:null,edit=parent&&(!n||state.modal.edit);
+  var t=ymd(today()),all=DB.notices[kid]||{},target=state.modal.day||noticeDay(),n=all[target]&&all[target].length?{day:target,items:all[target]}:null,parent=state.mode==='parent',cur=n?n.day:null,edit=parent&&(!n||state.modal.edit);
   if(!n&&!parent){var keys=Object.keys(all).filter(function(k){return k<=t;}).sort();cur=keys.length?keys[keys.length-1]:null;}
-  var h='<div class="sheet-head"><h2 id="modal-title">'+esc(kidOf(kid).name)+' 알림장</h2><span class="sheet-meta">'+(cur?fmtFull(fromYmd(cur)):fmtFull(fromYmd(noticeDay()))+', 아직 없음')+'</span></div>';
+  var h='<div class="sheet-head"><h2 id="modal-title">'+esc(kidOf(kid).name)+' 알림장</h2><span class="sheet-meta">'+(cur?fmtFull(fromYmd(cur)):fmtFull(fromYmd(target))+', 아직 없음')+'</span></div>';
   if(cur&&!edit)h+='<ol class="note-lines">'+all[cur].map(function(it){return '<li><span class="line">'+esc(it.raw)+'<span class="line-tag">'+esc(kindLabel(it))+'</span></span></li>';}).join('')+'</ol>';
   else if(!cur&&!parent)h+='<p class="empty">아직 알림장이 없어요.</p>';
   if(edit){
-    var day=cur||noticeDay(),dates=pasteDates().map(ymd);
+    var day=cur||target,dates=pasteDates().map(ymd);
     if(dates.indexOf(day)<0)dates.unshift(day);
     h+='<div class="paste form is-first"><label for="paste-text">'+(n?'알림장을 고쳐 주세요':'하이클래스에서 복사한 글을 여기에 붙여넣으세요')+'</label><textarea id="paste-text" placeholder="1. 받아쓰기 연습&#10;2.(수)받아쓰기 시험&#10;3.독서록 목요일까지 써 오기">'+(n?esc(n.items.map(function(it,i){return (i+1)+'. '+it.raw;}).join('\n')):'')+'</textarea>'
       +'<label for="paste-date">어느 날 알림장인가요</label><select id="paste-date">'+dates.map(function(x){return '<option value="'+x+'"'+(x===day?' selected':'')+'>'+fmtFull(fromYmd(x))+(x===t?' (오늘)':'')+'</option>';}).join('')+'</select>'
@@ -1310,12 +1378,26 @@ document.addEventListener('click',function(e){
     var w=b.getAttribute('data-who');
     if(state.mode!=='kid')state.pkid=w;else{state.kid=w;store.set('fb.kid',w);}
     state.open={};renderAll(true);
-  }else if(act==='tab'){state.view=b.getAttribute('data-view');state.editInfo=null;state.editCard=null;renderAll(true);}
+  }else if(act==='tab'){
+    var tv=b.getAttribute('data-view');
+    if(tv==='yday'){state.view='day';state.dayDate=ymd(addDays(d,-1));}else{state.view=tv;if(tv==='week')state.weekOff=0;}
+    state.editInfo=null;state.editCard=null;renderAll(true);
+  }else if(act==='week-move'){
+    var ws=+b.getAttribute('data-step');state.weekOff=ws===0?0:state.weekOff+ws;renderAll(true);
+  }else if(act==='open-day'){
+    state.view='day';state.dayDate=b.getAttribute('data-day');renderAll();var dt=document.getElementById('day-back');if(dt)dt.focus();
+  }else if(act==='day-move'){
+    state.dayDate=ymd(addDays(fromYmd(state.dayDate),+b.getAttribute('data-step')));renderAll(true);
+  }else if(act==='day-back'){
+    state.view='week';renderAll();
+  }else if(act==='ynote'){
+    state.ynote[kid]=!state.ynote[kid];renderAll(true);
+  }
   else if(act==='lock'){if(state.mode==='parent')setMode(baseMode());else openModal({type:'pin'});}
   else if(act==='settings'){if(state.mode==='parent'){state.view='info';renderAll();}else openModal({type:'pin',go:'info'});}
   else if(act==='pat-set'){openModal({type:'pat-set'});}
   else if(act==='modal-close')closeModal();
-  else if(act==='note')openModal({type:'note',kid:kid});
+  else if(act==='note')openModal({type:'note',kid:kid,day:b.getAttribute('data-day')||null});
   else if(act==='note-edit'){state.modal.edit=true;$('#modal-box').innerHTML=noteModal(state.modal.kid);renderDraft();$('#paste-text').focus();}
   else if(act==='acc'){
     var sec=b.getAttribute('data-sec'),was=accOpen(kid);

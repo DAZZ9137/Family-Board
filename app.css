@@ -546,7 +546,7 @@ button.nb-date{appearance:none;border:1px solid var(--board-line);background:tra
 .wkend-day .wk-open{margin-left:auto}
 /* 앱 바로가기 */
 .quick{display:inline-flex;align-items:center;gap:.3rem}
-.btn.quick-btn{min-width:max(1.9rem,28px);min-height:max(1.9rem,28px);padding:0 .5rem;border-radius:999px;font-family:var(--font-body);font-weight:700;font-size:.85rem;line-height:1;color:var(--ink)}
+.btn.quick-btn{min-width:max(2.15rem,32px);min-height:max(2.15rem,32px);padding:0 .5rem;border-radius:999px;font-family:var(--font-body);font-weight:700;font-size:.85rem;line-height:1;color:var(--ink)}
 .quick-row{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem .45rem;margin:.1rem 0 .5rem}
 .quick-row .hint{margin:0}
 .lk-row{display:grid;grid-template-columns:minmax(6rem,1fr) auto auto auto;gap:.3rem .4rem;align-items:center}
@@ -571,3 +571,35 @@ button.nb-date{appearance:none;border:1px solid var(--board-line);background:tra
 .top-slim .parent-btn{padding:0 .65rem}
 .top-slimmer .lock-role{display:none}
 .top-slimmer .icon-btn.lock-btn{padding:0 .65rem}
+/* 정보 카드 순서 바꾸기 */
+.head-end{display:inline-flex;align-items:center;gap:.45rem}
+.drag-h{appearance:none;flex:none;width:max(2.2rem,34px);height:max(2.2rem,34px);border:1px solid var(--rule);border-radius:.55rem;background:var(--paper);color:var(--ink-soft);display:grid;place-items:center;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none}
+.drag-h svg{width:1.1rem;height:1.1rem}
+.is-dragging{-webkit-user-select:none;user-select:none}
+.is-dragging .drag-h{cursor:grabbing}
+.is-dragging .info-grid .sheet:not(.is-drag){opacity:.7}
+.sheet.is-drag{position:relative;z-index:2;outline:2px solid var(--kid-ink,var(--ink));outline-offset:2px;box-shadow:0 .6rem 1.5rem rgba(0,0,0,.2);transform:scale(1.012)}
+/* 매주 반복 편집: 아이와 요일 고르기 */
+.ed-pick{display:flex;flex-wrap:wrap;gap:.5rem .7rem;align-items:center}
+.ed-pick .seg{flex:0 1 auto}
+.ed-kids button{padding:0 .9rem;font-family:var(--font-display);font-weight:700;font-size:1.1rem}
+.ed-kids button[aria-pressed="true"]{background:var(--kid);color:#fff}
+.ed-kids button[aria-pressed="true"] .kid-dot{background:#fff}
+.ed-days button{min-width:max(2.5rem,36px);padding:0 .5rem;font-weight:600}
+.ed-days button.is-sat{color:#2B5FB8}
+.ed-days button.is-sun{color:var(--stamp)}
+.ed-days button[aria-pressed="true"]{background:var(--kid);color:#fff}
+[data-form="phone"] .ed-days{flex:1 1 100%}
+[data-form="phone"] .ed-days button{flex:1 1 0;min-width:0;padding:0}
+/* 정보 카드: 주소, 홈페이지, 앱 단추 */
+.addr-link{appearance:none;border:0;background:transparent;padding:0;font:inherit;color:inherit;text-align:left;text-decoration:underline;text-underline-offset:.15em;font-weight:600;cursor:pointer}
+.kv a.tel{white-space:normal;word-break:break-all}
+.kv a.tel[href^="tel:"]{white-space:nowrap}
+.info-foot{justify-content:flex-end;align-items:center}
+.info-foot .quick{margin-right:auto}
+.addr-row{display:flex;gap:.4rem;align-items:center}
+.addr-row input{flex:1 1 auto;min-width:0}
+.addr-row .btn{flex:none;white-space:nowrap}
+.addr-layer{height:26rem;max-height:70vh;border:1px solid var(--rule);border-radius:.6rem;overflow:hidden;background:#fff;padding:0}
+.addr-layer > p{margin:.7rem}
+.wk-study.is-chore span{color:var(--ink-soft)}

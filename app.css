@@ -604,7 +604,8 @@ button.nb-date{appearance:none;border:1px solid var(--board-line);background:tra
 .addr-layer > p{margin:.7rem}
 .wk-study.is-chore span{color:var(--ink-soft)}
 /* 타이머 */
-button.nb-time{appearance:none;border:0;background:transparent;color:inherit;padding:0 .1rem;cursor:pointer;white-space:nowrap}
+button.nb-time{appearance:none;display:inline-flex;align-items:center;gap:.35rem;min-height:max(2.2rem,32px);padding:.1rem .5rem;border:1px solid var(--board-line);border-radius:.6rem;background:transparent;color:inherit;cursor:pointer;white-space:nowrap}
+.nb-time svg{width:1.2rem;height:1.2rem;flex:none}
 .nb-timer{appearance:none;display:inline-flex;align-items:center;gap:.25rem;min-height:max(2.2rem,32px);padding:.1rem .55rem;border:1px solid var(--board-line);border-radius:999px;background:rgba(255,255,255,.14);color:inherit;font-family:var(--font-display);font-weight:700;font-size:1.05rem;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer}
 .nb-timer svg{width:1.05rem;height:1.05rem;flex:none}
 .nb-timer.is-done{background:var(--stamp);border-color:var(--stamp);color:#fff}

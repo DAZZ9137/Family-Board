@@ -732,6 +732,7 @@ function dateLink(){
 }
 /* ---------- 타이머: 맨 위 시계를 누르면 이 기기에서 도는 타이머. 화면이 켜져 있는 동안 끝나면 소리와 진동 ---------- */
 var TIMER=store.get('fb.timer',null),tmTick=null,tmRing=null,tmCtx=null,tmWake=null;
+var CLOCK_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
 var TM_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="14" r="7"/><path d="M12 14V10M10 3h4M12 3v4"/></svg>';
 function tmLeft(){return !TIMER?0:(TIMER.paused?TIMER.left:Math.max(0,TIMER.end-Date.now()));}
 function tmFmt(ms){var x=Math.ceil(ms/1000),hh=Math.floor(x/3600),mm=Math.floor(x%3600/60),ss=x%60;return (hh?hh+':'+('0'+mm).slice(-2):mm)+':'+('0'+ss).slice(-2);}
@@ -870,7 +871,7 @@ function renderNow(){
   var h=Math.floor(m/60),link=wxLink();
   var dfull=d.getFullYear()+'년 '+fmtFull(d);
   $('#nowbar').innerHTML=(dateLink()?'<button type="button" class="nb-date is-link" data-act="date-open" id="date-open" aria-label="'+dfull+', 캘린더 열기">'+fmtDot(d)+'</button>':'<span class="nb-date" aria-label="'+dfull+'">'+fmtDot(d)+'</span>')
-    +'<button type="button" class="nb-time" data-act="timer-open" id="timer-open" aria-label="'+(h<12?'오전':'오후')+' '+(h%12||12)+'시 '+(m%60)+'분. 타이머 열기"><small>'+(h<12?'오전':'오후')+'</small> '+(h%12||12)+':'+('0'+m%60).slice(-2)+'</button>'
+    +'<button type="button" class="nb-time" data-act="timer-open" id="timer-open" aria-label="'+(h<12?'오전':'오후')+' '+(h%12||12)+'시 '+(m%60)+'분. 타이머 열기" title="타이머">'+CLOCK_ICON+'<span class="nb-clock"><small>'+(h<12?'오전':'오후')+'</small> '+(h%12||12)+':'+('0'+m%60).slice(-2)+'</span></button>'
     +(TIMER?'<button type="button" class="nb-timer'+(TIMER.done?' is-done':'')+'" data-act="timer-open" id="timer-chip" aria-label="타이머">'+TM_ICON+'<span id="timer-chip-t">'+tmText()+'</span></button>':'')
     +(link?'<button type="button" class="nb-wx is-link" data-act="wx-open" id="wx-open" aria-label="날씨 자세히 보기">'+wx+'</button>':'<span class="nb-wx">'+wx+'</span>');
 }

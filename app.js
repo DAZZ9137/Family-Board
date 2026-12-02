@@ -769,9 +769,44 @@ function panelOrder(ph){return ph==='morning'?['prep','day','todo','next']:['day
 function head(id,title,meta,tag){
   return '<div class="sheet-head"><h2 id="'+id+'">'+title+(tag?'<span class="tag-time">'+tag+'</span>':'')+'</h2><span class="sheet-meta">'+(meta||'')+'</span></div>';
 }
+/* 준비물 그림: 이름에 든 낱말로 그림 글자를 고름. 위에서부터 먼저 맞는 것을 쓰고, 맞는 것이 없으면 작은 점 */
+/*SUPPLY-ICONS*/
+var SUPPLY_ICONS=[
+  [/우산|우비|우의/,'☂️'],[/장화/,'🥾'],
+  [/우유갑|우유팩|페트병|재활용|빈병|요구르트병|휴지심/,'♻️'],[/상자|박스/,'📦'],
+  [/도시락/,'🍱'],[/식판/,'🍽️'],[/수저|숟가락|젓가락|포크/,'🥄'],[/물통|물병|텀블러|컵/,'🥤'],
+  [/간식|과자/,'🍪'],[/우유/,'🥛'],[/음료|주스/,'🧃'],
+  [/양치|칫솔|치약/,'🪥'],[/손수건|휴지|물티슈|티슈/,'🧻'],[/수건|비누|손세정/,'🧼'],[/선크림|로션|핸드크림/,'🧴'],
+  [/마스크/,'😷'],[/상비약|감기약|약봉투|^약$|밴드|연고/,'💊'],[/체온|온도계/,'🌡️'],
+  [/실내화|운동화|신발|슬리퍼/,'👟'],[/양말/,'🧦'],
+  [/수영|수모|수경/,'🩱'],[/도복/,'🥋'],
+  [/외투|잠바|점퍼|겉옷|패딩/,'🧥'],[/장갑/,'🧤'],[/목도리/,'🧣'],[/모자/,'🧢'],[/선글라스/,'🕶️'],[/안경/,'👓'],[/이름표|명찰/,'🏷️'],[/바지/,'👖'],
+  [/체육복|여벌|티셔츠|조끼|옷/,'👕'],[/앞치마/,'🍳'],
+  [/버스|교통카드/,'🚌'],[/지갑/,'👛'],[/카드/,'💳'],[/돈|현금|용돈|회비|참가비/,'💰'],[/열쇠/,'🔑'],
+  [/가방|에코백|주머니/,'🎒'],
+  [/신청서|동의서|안내장|통신문|회신|서류|설문|확인서|서명/,'📝'],
+  [/색연필|크레파스|사인펜|네임펜|매직|형광펜/,'🖍️'],[/물감|팔레트|붓|클레이|찰흙|점토/,'🎨'],
+  [/색종이|도화지|스케치북|신문지|골판지|한지|종이/,'📄'],[/가위/,'✂️'],[/딱풀|물풀|목공풀|^풀$|테이프/,'📎'],
+  [/줄자|삼각자|각도기|컴퍼스|^자$/,'📏'],
+  [/노트북|크롬북/,'💻'],[/공책|노트|일기|알림장|수첩|독서록|받아쓰기/,'📓'],
+  [/필통|연필|지우개|샤프/,'✏️'],[/볼펜|펜$/,'🖊️'],
+  [/교과서|익힘|문제집|학습지|프린트|도서|책/,'📚'],
+  [/리코더|단소|오카리나|실로폰|멜로디언|캐스터네츠|탬버린|소고|악기|우쿨렐레|바이올린/,'🎵'],
+  [/줄넘기/,'🏃'],[/배드민턴|라켓|셔틀콕/,'🏸'],[/야구|글러브/,'⚾'],[/축구|농구|피구|배구|탱탱볼|공$/,'⚽'],
+  [/이어폰|헤드셋|헤드폰/,'🎧'],[/충전기|보조배터리/,'🔌'],[/태블릿|패드/,'📱'],[/휴대폰|핸드폰/,'📱'],
+  [/돗자리/,'🧺'],[/이불|낮잠|베개/,'🛏️'],[/화분|씨앗|모종|식물/,'🌱'],[/사진/,'🖼️'],[/장난감|인형|보드게임/,'🧸'],
+  [/비닐|봉지|봉투/,'🛍️'],[/머리끈|머리띠|빗$/,'🎀'],[/시계/,'⌚']
+];
+function supplyIcon(text){
+  var t=String(text||'').replace(/\s+/g,'');
+  for(var i=0;i<SUPPLY_ICONS.length;i++)if(SUPPLY_ICONS[i][0].test(t))return SUPPLY_ICONS[i][1];
+  return '';
+}
+/*END-SUPPLY-ICONS*/
+function supplyIco(text){var e=supplyIcon(text);return '<span class="ico'+(e?'':' is-none')+'" aria-hidden="true">'+e+'</span>';}
 function checkRow(id,item){
-  var c=item.study?subjColor(item.text):'';
-  return '<li><label class="check" for="'+id+'"><input type="checkbox" id="'+id+'" data-key="'+esc(item.key)+'"'+(checked(item.key)?' checked':'')+(readOnly()?' disabled':'')+'><span class="box" aria-hidden="true"></span><span class="txt'+(item.hot?' is-hot-txt':'')+'">'+(c?'<span class="subj" style="background:'+c+'"></span>':'')+esc(item.text)+'</span><span class="src'+(item.hot?' is-hot':'')+'">'+esc(item.src)+'</span></label></li>';
+  var c=item.study?subjColor(item.text):'',ico=/\|prep\|/.test(item.key||'')?supplyIco(item.text):'';
+  return '<li><label class="check" for="'+id+'"><input type="checkbox" id="'+id+'" data-key="'+esc(item.key)+'"'+(checked(item.key)?' checked':'')+(readOnly()?' disabled':'')+'><span class="box" aria-hidden="true"></span><span class="txt'+(item.hot?' is-hot-txt':'')+'">'+(c?'<span class="subj" style="background:'+c+'"></span>':'')+ico+esc(item.text)+'</span><span class="src'+(item.hot?' is-hot':'')+'">'+esc(item.src)+'</span></label></li>';
 }
 /* 칸 속 내용: 아이 화면의 칸과 "둘 다" 카드가 같이 씁니다 */
 function apGroups(parts,tag,cls){
@@ -980,7 +1015,7 @@ function weekSheet(kid){
       +'<span class="dow'+(holiday(day)?' is-red':'')+'">'+DOW[day.getDay()]+'</span><span class="dom">'+(day.getMonth()+1)+'/'+day.getDate()+'</span>'+(isToday?'<span class="today-tag">오늘</span>':'')
       +'<span class="span">'+(plan?span12(plan):'쉬는 날')+'</span>'+CHEV+'</button></h3>'
       +'<div class="day-body" id="day-body-'+key+'"><div class="wk-main">'+rows+'</div><div class="wk-side">'
-      +(sup.length?'<div class="wk-sec"><h4>준비물</h4><p class="chips-light">'+sup.map(function(s){return '<span class="is-hot">'+esc(s.text)+'</span>';}).join('')+'</p></div>':'')
+      +(sup.length?'<div class="wk-sec"><h4>준비물</h4><p class="chips-light">'+sup.map(function(s){return '<span class="is-hot">'+supplyIco(s.text)+esc(s.text)+'</span>';}).join('')+'</p></div>':'')
       +(notes.length?'<div class="wk-sec"><h4>알아둘 것</h4><ul class="wk-notes">'+notes.map(function(e){return '<li class="'+(e.kind==='cal'?'is-cal':'')+'">'+esc(e.text)+'</li>';}).join('')+'</ul></div>':'')
       +(study.length?'<div class="wk-sec"><h4>공부</h4><p class="wk-study">'+study.map(function(s){var c=subjColor(s.t);return '<span'+(s.opt?' class="is-opt"':'')+'>'+(c?'<i class="subj" style="background:'+c+'"></i>':'')+esc(s.t)+'</span>';}).join('')+'</p></div>':'')
       +doneLine(kid,day)+openDayBtn(day)+'</div></div></article>';
@@ -1063,7 +1098,7 @@ function dayDetail(date,ks){
     var plan=dayPlan(kid,date),sup=extraSupplies(kid,date),st=studyNames(kid,date.getDay());
     h+='<div class="kid-block" data-kid="'+kid+'"><h3>'+esc(kidOf(kid).name)+'</h3>';
     h+=plan?chips(plan.items,null):'<p class="empty">정해진 일정이 없는 날</p>';
-    if(sup.length)h+='<p class="day-supply">준비물: '+esc(sup.map(function(s){return s.text;}).join(', '))+'</p>';
+    if(sup.length)h+='<p class="day-supply">준비물: '+sup.map(function(s){return supplyIco(s.text)+esc(s.text);}).join(', ')+'</p>';
     if(st)h+='<p class="day-study">공부: '+esc(st)+'</p>';
     h+='</div>';
   });

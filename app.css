@@ -547,3 +547,9 @@ button.nb-date{appearance:none;border:1px solid var(--board-line);background:tra
 .lk-row select{min-height:max(2.667rem,36px)}
 [data-form="phone"] .lk-row,[data-form="phone"] .lk-row.is-url{grid-template-columns:repeat(3,minmax(0,1fr));padding:.4rem 0;border-top:1px dashed var(--rule)}
 [data-form="phone"] .lk-row .lk-name,[data-form="phone"] .lk-row input{grid-column:1 / -1}
+/* 준비물 그림 글자 */
+.ico{display:inline-block;width:1.45em;margin-right:.2em;text-align:center;font-size:1.1em;line-height:1;vertical-align:-.08em;text-decoration:none;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.ico.is-none::before{content:"";display:inline-block;width:.42em;height:.42em;border-radius:50%;background:var(--rule);vertical-align:.18em}
+.check input:checked ~ .txt .ico{opacity:.5}
+.chips-light .ico,.day-supply .ico{width:auto;margin-right:.15em;font-size:1em}
+.chips-light .ico.is-none,.day-supply .ico.is-none{display:none}

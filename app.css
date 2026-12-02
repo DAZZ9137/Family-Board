@@ -603,3 +603,26 @@ button.nb-date{appearance:none;border:1px solid var(--board-line);background:tra
 .addr-layer{height:26rem;max-height:70vh;border:1px solid var(--rule);border-radius:.6rem;overflow:hidden;background:#fff;padding:0}
 .addr-layer > p{margin:.7rem}
 .wk-study.is-chore span{color:var(--ink-soft)}
+/* 타이머 */
+button.nb-time{appearance:none;border:0;background:transparent;color:inherit;padding:0 .1rem;cursor:pointer;white-space:nowrap}
+.nb-timer{appearance:none;display:inline-flex;align-items:center;gap:.25rem;min-height:max(2.2rem,32px);padding:.1rem .55rem;border:1px solid var(--board-line);border-radius:999px;background:rgba(255,255,255,.14);color:inherit;font-family:var(--font-display);font-weight:700;font-size:1.05rem;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer}
+.nb-timer svg{width:1.05rem;height:1.05rem;flex:none}
+.nb-timer.is-done{background:var(--stamp);border-color:var(--stamp);color:#fff}
+.tm-presets{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.4rem;margin:.3rem 0 .7rem}
+.tm-presets .btn{padding:0 .2rem;white-space:nowrap;font-weight:600}
+[data-form="phone"] .tm-presets{grid-template-columns:repeat(3,minmax(0,1fr))}
+.tm-custom{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem .4rem}
+.tm-custom .tm-lab{flex:1 1 100%;font-size:.85rem;color:var(--ink-soft)}
+.form .tm-custom input{width:4.4rem;flex:none;text-align:center;font-variant-numeric:tabular-nums}
+.tm-custom .btn{margin-left:auto;white-space:nowrap}
+.tm-big{margin:.4rem 0 0;text-align:center;font-family:var(--font-display);font-weight:700;font-size:4.2rem;line-height:1.05;font-variant-numeric:tabular-nums;color:var(--ink)}
+.tm-big.is-paused{color:var(--ink-soft)}
+.tm-big.is-done{color:var(--stamp)}
+.tm-msg{margin:.1rem 0 .7rem;text-align:center;color:var(--ink-soft)}
+.tm-btns{justify-content:center}
+.tm-btns .btn{white-space:nowrap}
+@media (prefers-reduced-motion:no-preference){
+  .nb-timer.is-done,.tm-big.is-done{animation:tm-blink 1s steps(2,jump-none) infinite}
+  @keyframes tm-blink{50%{opacity:.45}}
+}
+.nb-compact .nb-range,.nb-compact .sample{display:none}

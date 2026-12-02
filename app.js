@@ -730,6 +730,79 @@ function dateLink(){
   }
   return /^https?:\/\//.test(DATELINK)?DATELINK:'';
 }
+/* ---------- 타이머: 맨 위 시계를 누르면 이 기기에서 도는 타이머. 화면이 켜져 있는 동안 끝나면 소리와 진동 ---------- */
+var TIMER=store.get('fb.timer',null),tmTick=null,tmRing=null,tmCtx=null,tmWake=null;
+var TM_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="14" r="7"/><path d="M12 14V10M10 3h4M12 3v4"/></svg>';
+function tmLeft(){return !TIMER?0:(TIMER.paused?TIMER.left:Math.max(0,TIMER.end-Date.now()));}
+function tmFmt(ms){var x=Math.ceil(ms/1000),hh=Math.floor(x/3600),mm=Math.floor(x%3600/60),ss=x%60;return (hh?hh+':'+('0'+mm).slice(-2):mm)+':'+('0'+ss).slice(-2);}
+function tmName(ms){var x=Math.round(ms/1000),mm=Math.floor(x/60),ss=x%60;return (mm?mm+'분':'')+(ss||!mm?(mm?' ':'')+ss+'초':'');}
+function tmText(){return !TIMER?'':(TIMER.done?'끝':tmFmt(tmLeft())+(TIMER.paused?' 멈춤':''));}
+function tmSave(){if(TIMER)store.set('fb.timer',TIMER);else store.del('fb.timer');}
+function tmAudio(){
+  try{var A=window.AudioContext||window.webkitAudioContext;if(!A)return null;if(!tmCtx)tmCtx=new A();if(tmCtx.state==='suspended')tmCtx.resume();return tmCtx;}catch(e){return null;}
+}
+function tmBeep(){
+  var c=tmAudio();if(!c)return;
+  try{
+    var t0=c.currentTime;
+    [0,0.2,0.4].forEach(function(d){
+      var o=c.createOscillator(),g=c.createGain();
+      o.type='sine';o.frequency.value=880;
+      g.gain.setValueAtTime(0.0001,t0+d);g.gain.exponentialRampToValueAtTime(0.4,t0+d+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t0+d+0.16);
+      o.connect(g);g.connect(c.destination);o.start(t0+d);o.stop(t0+d+0.18);
+    });
+  }catch(e){}
+}
+function tmRingOn(){
+  var n=0;
+  tmBeep();
+  try{if(navigator.vibrate)navigator.vibrate([300,150,300,150,300]);}catch(e){}
+  clearInterval(tmRing);
+  tmRing=setInterval(function(){n++;if(!TIMER||!TIMER.done||n>20){clearInterval(tmRing);return;}tmBeep();},1500);
+}
+function tmWakeOn(){
+  try{if(navigator.wakeLock&&!tmWake&&!document.hidden)navigator.wakeLock.request('screen').then(function(w){tmWake=w;w.addEventListener('release',function(){tmWake=null;});}).catch(function(){});}catch(e){}
+}
+function tmWakeOff(){try{if(tmWake)tmWake.release();}catch(e){}tmWake=null;}
+function tmShow(){
+  /* 창이 열려 있으면 창을, 아니면 맨 위를 다시 그림. 창이 닫힐 때 맨 위 줄 배치를 다시 맞춤 */
+  if(state.modal&&state.modal.type==='timer'){$('#modal-box').innerHTML=timerModal();state.dirty=true;renderNow();topRows();}
+  else if(state.modal){state.dirty=true;renderNow();topRows();}
+  else renderAll(true);
+}
+function tmUpdate(){
+  if(!TIMER){clearInterval(tmTick);tmTick=null;return;}
+  if(!TIMER.paused&&!TIMER.done&&tmLeft()<=0){
+    TIMER.done=true;tmSave();tmRingOn();tmWakeOff();
+    if(!state.modal)openModal({type:'timer'});
+    tmShow();return;
+  }
+  var a=document.getElementById('timer-chip-t'),b2=document.getElementById('timer-big');
+  if(a)a.textContent=tmText();
+  if(b2)b2.textContent=TIMER.done?'0:00':tmFmt(tmLeft());
+}
+function tmRun(){clearInterval(tmTick);tmTick=setInterval(tmUpdate,250);if(TIMER&&!TIMER.done&&!TIMER.paused)tmWakeOn();}
+function tmStart(ms){
+  ms=Math.max(1000,Math.min(86400000,Math.round(ms)));
+  tmAudio();clearInterval(tmRing);
+  TIMER={total:ms,end:Date.now()+ms,left:ms,paused:false,done:false};tmSave();store.set('fb.timer.last',ms);
+  tmRun();tmShow();
+}
+function tmStop(){TIMER=null;tmSave();clearInterval(tmRing);clearInterval(tmTick);tmTick=null;tmWakeOff();}
+function timerModal(){
+  var h='<div class="sheet-head"><h2 id="modal-title">타이머</h2><span class="sheet-meta">이 기기에서만 돌아요</span></div>';
+  if(TIMER&&TIMER.done)return h+'<p class="tm-big is-done" id="timer-big">0:00</p><p class="tm-msg">'+tmName(TIMER.total)+' 타이머가 끝났어요.</p>'
+    +'<div class="row-btns end"><button type="button" class="btn" data-act="tm-again" id="tm-again">'+tmName(TIMER.total)+' 한 번 더</button><button type="button" class="btn btn-primary" data-act="tm-ok" id="tm-ok">확인</button></div>';
+  if(TIMER)return h+'<p class="tm-big'+(TIMER.paused?' is-paused':'')+'" id="timer-big" aria-live="off">'+tmFmt(tmLeft())+'</p><p class="tm-msg">'+tmName(TIMER.total)+' 타이머'+(TIMER.paused?', 멈춰 있어요':'')+'</p>'
+    +'<div class="row-btns tm-btns"><button type="button" class="btn" data-act="tm-add" id="tm-add">1분 더</button><button type="button" class="btn" data-act="tm-pause" id="tm-pause">'+(TIMER.paused?'계속':'잠깐 멈춤')+'</button><button type="button" class="btn" data-act="tm-stop" id="tm-stop">그만두기</button></div>'
+    +'<div class="row-btns end"><button type="button" class="btn btn-primary" data-act="modal-close" id="modal-close">닫기</button></div><p class="hint">닫아도 계속 돌아가고, 맨 위 시계 옆에 남은 시간이 보여요.</p>';
+  var last=store.get('fb.timer.last',600000),lm=Math.floor(last/60000),ls=Math.round(last%60000/1000);
+  return h+'<div class="tm-presets">'+[3,5,10,15,20,30].map(function(n){return '<button type="button" class="btn" data-act="tm-preset" data-min="'+n+'" id="tm-p-'+n+'">'+n+'분</button>';}).join('')+'</div>'
+    +'<div class="form"><div class="tm-custom"><span class="tm-lab">원하는 시간</span><input type="number" id="tm-min" inputmode="numeric" min="0" max="600" value="'+lm+'" aria-label="분"><span>분</span><input type="number" id="tm-sec" inputmode="numeric" min="0" max="59" value="'+ls+'" aria-label="초"><span>초</span><button type="button" class="btn btn-primary" data-act="tm-start" id="tm-start">시작</button></div>'
+    +'<p class="err" id="tm-err" role="alert"></p></div>'
+    +'<div class="row-btns end"><button type="button" class="btn" data-act="modal-close" id="modal-close">닫기</button></div><p class="hint">끝나면 소리와 진동으로 알려요. 화면이 켜져 있고 패밀리보드가 떠 있을 때만 알릴 수 있어요.</p>';
+}
+
 /* ---------- 앱 바로가기 ----------
    안드로이드: 앱이 그 웹 주소를 받도록 되어 있으면 앱이 바로 열리고, 아니면 브라우저가 Play 스토어의 앱 화면으로 보냄(거기서 "열기").
    아이폰: 앱마다 다른 전용 주소를 알 수 없어 App Store의 앱 화면을 엶(거기서 "열기"). 그 밖의 기기: 웹 사이트. */
@@ -797,7 +870,8 @@ function renderNow(){
   var h=Math.floor(m/60),link=wxLink();
   var dfull=d.getFullYear()+'년 '+fmtFull(d);
   $('#nowbar').innerHTML=(dateLink()?'<button type="button" class="nb-date is-link" data-act="date-open" id="date-open" aria-label="'+dfull+', 캘린더 열기">'+fmtDot(d)+'</button>':'<span class="nb-date" aria-label="'+dfull+'">'+fmtDot(d)+'</span>')
-    +'<span class="nb-time"><small>'+(h<12?'오전':'오후')+'</small> '+(h%12||12)+':'+('0'+m%60).slice(-2)+'</span>'
+    +'<button type="button" class="nb-time" data-act="timer-open" id="timer-open" aria-label="'+(h<12?'오전':'오후')+' '+(h%12||12)+'시 '+(m%60)+'분. 타이머 열기"><small>'+(h<12?'오전':'오후')+'</small> '+(h%12||12)+':'+('0'+m%60).slice(-2)+'</button>'
+    +(TIMER?'<button type="button" class="nb-timer'+(TIMER.done?' is-done':'')+'" data-act="timer-open" id="timer-chip" aria-label="타이머">'+TM_ICON+'<span id="timer-chip-t">'+tmText()+'</span></button>':'')
     +(link?'<button type="button" class="nb-wx is-link" data-act="wx-open" id="wx-open" aria-label="날씨 자세히 보기">'+wx+'</button>':'<span class="nb-wx">'+wx+'</span>');
 }
 function renderSync(){
@@ -1512,7 +1586,9 @@ function topRows(){
     var a=who.getBoundingClientRect(),b=lb.getBoundingClientRect();
     return (Math.abs(a.top-b.top)<a.height&&a.right>b.left-4)||top.scrollWidth>top.clientWidth+1;
   }
-  app.classList.remove('top-two','top-three','top-slim','top-slimmer');
+  app.classList.remove('top-two','top-three','top-slim','top-slimmer','nb-compact');
+  /* 타이머가 돌아 칸이 모자라면 줄을 늘리기 전에 날씨의 최저·최고 기온부터 숨김 */
+  if(tight()&&TIMER){app.classList.add('nb-compact');if(tight())app.classList.remove('nb-compact');}
   if(tight()){
     app.classList.add('top-two');
     if(tight())app.classList.add('top-three');
@@ -1628,7 +1704,7 @@ function patSetModal(){
 function openModal(m){
   state.modal=m;state.draft=null;
   if(m.type==='tweak')m.buf=clone(tweakOf(m.kid,fromYmd(m.day),m.kind));
-  $('#modal-box').innerHTML=m.type==='pin'?pinModal():(m.type==='pat-set'?patSetModal():(m.type==='tweak'?tweakModal(m):(m.type==='ed-ask'?edAskModal():noteModal(m.kid))));
+  $('#modal-box').innerHTML=m.type==='pin'?pinModal():(m.type==='pat-set'?patSetModal():(m.type==='tweak'?tweakModal(m):(m.type==='ed-ask'?edAskModal():(m.type==='timer'?timerModal():noteModal(m.kid)))));
   $('#modal-box').setAttribute('data-kid',m.kid||'both');
   $('#modal').hidden=false;
   var f=$('#paste-text')||$('#modal-box input, #modal-box textarea, #modal-box button');if(f)f.focus();
@@ -1636,7 +1712,7 @@ function openModal(m){
 function closeModal(){
   var m=state.modal;state.modal=null;state.draft=null;$('#modal').hidden=true;$('#modal-box').innerHTML='';
   if(state.dirty)renderAll();
-  var back=m&&(m.type==='pin'?$('#lock-btn'):(m.type==='pat-set'?document.getElementById('pat-set'):document.getElementById('note-btn-'+m.kid)));if(back)back.focus();
+  var back=m&&(m.type==='pin'?$('#lock-btn'):(m.type==='pat-set'?document.getElementById('pat-set'):(m.type==='timer'?document.getElementById('timer-open'):document.getElementById('note-btn-'+m.kid))));if(back)back.focus();
 }
 function renderDraft(){
   var text=$('#paste-text').value,sel=$('#paste-date');
@@ -1796,6 +1872,24 @@ document.addEventListener('click',function(e){
     var bt=$('#base-title');if(bt)bt.scrollIntoView({block:'start'});
   }
   else if(act==='ed-reset'){edLoad();renderAll();}
+  else if(act==='timer-open'){openModal({type:'timer'});}
+  else if(act==='tm-preset'){tmStart(+b.getAttribute('data-min')*60000);}
+  else if(act==='tm-start'){
+    var tmm=parseInt($('#tm-min').value,10)||0,tss=parseInt($('#tm-sec').value,10)||0,tot=tmm*60+tss;
+    if(tmm<0||tss<0||tot<1||tot>86400){$('#tm-err').textContent='1초부터 24시간까지 정할 수 있어요.';return;}
+    tmStart(tot*1000);
+  }
+  else if(act==='tm-pause'){
+    if(TIMER&&!TIMER.done){
+      if(TIMER.paused){TIMER.end=Date.now()+TIMER.left;TIMER.paused=false;tmAudio();}
+      else{TIMER.left=tmLeft();TIMER.paused=true;tmWakeOff();}
+      tmSave();tmRun();tmShow();
+    }
+  }
+  else if(act==='tm-add'){if(TIMER&&!TIMER.done){if(TIMER.paused)TIMER.left+=60000;else TIMER.end+=60000;TIMER.total+=60000;tmSave();tmShow();}}
+  else if(act==='tm-stop'){tmStop();tmShow();}
+  else if(act==='tm-ok'){tmStop();closeModal();renderAll();}
+  else if(act==='tm-again'){var again2=TIMER?TIMER.total:600000;tmStart(again2);}
   else if(act==='map-open'){openLink(mapLink(b.getAttribute('data-q')));}
   else if(act==='addr-find'){addrFind();}
   else if(act==='app-open'){var al=links()[+b.getAttribute('data-i')],au=al?linkUrl(al):'';if(au)openLink(au);else toast('여는 주소가 올바르지 않아요.');}
@@ -2090,7 +2184,8 @@ document.addEventListener('keydown',function(e){
 var resizeTimer,ticks=0;
 window.addEventListener('resize',function(){clearTimeout(resizeTimer);resizeTimer=setTimeout(function(){renderProto();syncWeekButtons();fit();},120);});
 window.addEventListener('online',function(){syncNow();});
-document.addEventListener('visibilitychange',function(){if(!document.hidden)syncNow();});
+document.addEventListener('visibilitychange',function(){if(!document.hidden){syncNow();if(TIMER&&!TIMER.done&&!TIMER.paused)tmWakeOn();tmUpdate();}});
+if(TIMER)tmRun();
 setInterval(function(){
   ticks++;
   renderNow();

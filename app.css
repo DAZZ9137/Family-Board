@@ -170,7 +170,7 @@ button.nb-wx{appearance:none;border:1px solid var(--board-line);background:trans
 .kv dd{margin:0}
 .kv .none{color:var(--ink-soft);opacity:.7}
 .info-img{display:block;max-width:100%;max-height:10rem;border-radius:0.533rem;border:1px solid var(--rule);margin-top:0.533rem}
-.form{display:grid;gap:0.4rem}
+.form{display:grid;grid-template-columns:minmax(0,1fr);gap:0.4rem}
 .form label{font-size:.82rem;color:var(--ink-soft)}
 .form input[type="text"],.form input[type="number"],.form input[type="password"],.form select,.form textarea{width:100%;min-height:2.667rem;border:1px solid var(--rule);border-radius:0.533rem;padding:0.4rem 0.6rem;background:#fff}
 .form textarea{min-height:7.5rem;resize:vertical;line-height:1.5}
@@ -597,8 +597,8 @@ button.nb-date{appearance:none;border:1px solid var(--board-line);background:tra
 .kv a.tel[href^="tel:"]{white-space:nowrap}
 .info-foot{justify-content:flex-end;align-items:center}
 .info-foot .quick{margin-right:auto}
-.addr-row{display:flex;gap:.4rem;align-items:center}
-.addr-row input{flex:1 1 auto;min-width:0}
+.addr-row{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;min-width:0}
+.form .addr-row input{flex:1 1 9rem;width:auto;min-width:0}
 .addr-row .btn{flex:none;white-space:nowrap}
 .addr-layer{height:26rem;max-height:70vh;border:1px solid var(--rule);border-radius:.6rem;overflow:hidden;background:#fff;padding:0}
 .addr-layer > p{margin:.7rem}
@@ -626,3 +626,9 @@ button.nb-time{appearance:none;border:0;background:transparent;color:inherit;pad
   @keyframes tm-blink{50%{opacity:.45}}
 }
 .nb-compact .nb-range,.nb-compact .sample{display:none}
+/* 정보: 넓은 화면에서는 아이별, 공통 묶음을 나란히 */
+.info-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(14.5rem,1fr));gap:var(--gap);align-items:start}
+.info-col{min-width:0;display:grid;gap:.5rem;align-content:start}
+.info-col-h{margin:0;padding:0 .25rem;display:flex;align-items:center;gap:.4rem;font-family:var(--font-display);font-weight:700;font-size:1.3rem;line-height:1.2;color:var(--kid-ink)}
+.info-col-n{margin-left:auto;font-family:var(--font-body);font-weight:400;font-size:.85rem;color:var(--ink-soft)}
+.info-grid.is-col{grid-template-columns:minmax(0,1fr)}

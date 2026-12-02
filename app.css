@@ -553,3 +553,5 @@ button.nb-date{appearance:none;border:1px solid var(--board-line);background:tra
 .check input:checked ~ .txt .ico{opacity:.5}
 .chips-light .ico,.day-supply .ico{width:auto;margin-right:.15em;font-size:1em}
 .chips-light .ico.is-none,.day-supply .ico.is-none{display:none}
+/* 누르면 전화가 걸리는 번호 */
+.tel{color:inherit;font-weight:600;text-decoration:underline;text-underline-offset:.15em;white-space:nowrap}

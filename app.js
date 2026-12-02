@@ -1171,11 +1171,25 @@ function yearView(ks){
 
 /* ---------- 그리기: 부모 정보 ---------- */
 function whoName(w){return w?kidOf(w).name:'공통';}
+/* 글 속 전화번호를 누르면 전화가 걸리게: 0으로 시작하는 번호(휴대폰, 지역번호), +82, 15xx·16xx·18xx 대표번호 */
+/*TEL*/
+var TEL_RE=/(^|[^\d+\-])(\+82[-\s]?\d{1,2}[-\s]?\d{3,4}[-\s]?\d{4}|\(?0\d{1,2}\)?[-.\s]?\d{3,4}[-.\s]?\d{4}|1[5-9]\d{2}[-\s]?\d{4})(?![\d\-])/g;
+function linkTel(text){
+  var out='',last=0,m;
+  text=String(text);TEL_RE.lastIndex=0;
+  while((m=TEL_RE.exec(text))){
+    var at=m.index+m[1].length;
+    out+=esc(text.slice(last,at))+'<a class="tel" href="tel:'+m[2].replace(/[^\d+]/g,'')+'">'+esc(m[2])+'</a>';
+    last=at+m[2].length;
+  }
+  return out+esc(text.slice(last));
+}
+/*END-TEL*/
 function infoCard(c){
   if(state.editInfo===c.id)return infoForm(state.editCard||c);
   var rows=(c.lines||'').split('\n').filter(function(l){return l.trim();}).map(function(l){
     var i=l.indexOf(':'),k=i<0?'':l.slice(0,i).trim(),v=i<0?l.trim():l.slice(i+1).trim();
-    return '<dt>'+esc(k)+'</dt><dd'+(v?'':' class="none"')+'>'+(v?esc(v):'아직 안 적음')+'</dd>';
+    return '<dt>'+esc(k)+'</dt><dd'+(v?'':' class="none"')+'>'+(v?linkTel(v):'아직 안 적음')+'</dd>';
   }).join('');
   return '<section class="sheet is-accent" data-kid="'+(c.who||'both')+'" aria-labelledby="info-h-'+c.id+'"><div class="sheet-head"><h2 id="info-h-'+c.id+'">'+esc(c.title)+'</h2><span class="sheet-meta">'+esc(c.kind)+', '+esc(whoName(c.who))+'</span></div>'
     +'<dl class="kv">'+rows+'</dl>'+(state.images[c.id]?'<img class="info-img" src="'+state.images[c.id]+'" alt="올려 둔 캡처">':'')

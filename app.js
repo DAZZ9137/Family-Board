@@ -271,6 +271,7 @@ function applyOp(d,op){
     if(!Object.keys(td).length)delete tk[op.day];
     Object.keys(tk).forEach(function(k){if(k<lim)delete tk[k];});
   }
+  else if(t==='links'){d.links=op.list;}
   else if(t==='base-day'){d.days=d.days||{};d.days[op.kid]=d.days[op.kid]||{};if(op.def)d.days[op.kid][op.w]=op.def;else delete d.days[op.kid][op.w];}
   else if(t==='base-study'){d.study=d.study||{};d.study[op.kid]=d.study[op.kid]||{};if(op.list.length)d.study[op.kid][op.w]=op.list;else delete d.study[op.kid][op.w];}
   else if(t==='base-daily'){d.daily=d.daily||{};d.daily[op.kid]=op.list;}
@@ -693,6 +694,33 @@ function dateLink(){
   }
   return /^https?:\/\//.test(DATELINK)?DATELINK:'';
 }
+/* ---------- 앱 바로가기 ----------
+   안드로이드: 앱이 그 웹 주소를 받도록 되어 있으면 앱이 바로 열리고, 아니면 브라우저가 Play 스토어의 앱 화면으로 보냄(거기서 "열기").
+   아이폰: 앱마다 다른 전용 주소를 알 수 없어 App Store의 앱 화면을 엶(거기서 "열기"). 그 밖의 기기: 웹 사이트. */
+var APPS={
+  hiclass:{name:'하이클래스',pkg:'com.iscreammedia.app.hiclass.android',ios:'1472488819',web:'https://www.hiclass.net/'},
+  ealimi:{name:'e알리미',pkg:'com.ewut.allealimi',ios:'899929551',web:'https://www.ealimi.com/'}
+};
+function links(){var l=fam().links;return Array.isArray(l)?l:[{app:'hiclass'},{app:'ealimi'}];}
+function linkName(l){return l.app&&APPS[l.app]?APPS[l.app].name:(l.name||'바로가기');}
+function safeLink(u){
+  u=String(u||'').trim();
+  var m=u.match(/^([a-z][a-z0-9+.\-]*):\/\//i);
+  return !m||/^(javascript|data|vbscript|file|blob|about)$/i.test(m[1])?'':u;
+}
+function linkUrl(l){
+  var a=l.app&&APPS[l.app];
+  if(!a)return safeLink(l.url);
+  if(isAndroid())return 'intent://'+a.web.replace(/^https:\/\//,'')+'#Intent;scheme=https;package='+a.pkg+';end';
+  if(isIOS())return 'itms-apps://apps.apple.com/app/id'+a.ios;
+  return a.web;
+}
+function linkChips(kid){
+  if(state.mode!=='parent')return '';
+  return links().map(function(l,i){
+    return l.kid&&l.kid!==kid?'':'<button type="button" class="btn btn-sm quick-btn" data-act="app-open" data-i="'+i+'">'+esc(linkName(l))+' 열기</button>';
+  }).join('');
+}
 function openLink(url){if(/^https?:/.test(url))window.open(url,'_blank','noopener');else window.location.href=url;}
 function renderNow(){
   var d=today(),m=nowMin(),w=weatherFor(d),p=place(),cur=p&&WX&&WX.key===wxKey(p)&&WX.now&&Date.now()-WX.at<5400000?WX.now:null,wx;
@@ -837,9 +865,9 @@ function secNotice(kid){
   var h=accHead(kid,'notice','알림장',n?fmtMD(fromYmd(n.day))+', '+n.items.length+'줄':'아직 없음',open);
   if(!open)return h;
   if(n)return h+'<ol class="note-lines is-small">'+n.items.map(function(it){return '<li><span class="line">'+esc(it.raw)+'</span></li>';}).join('')+'</ol>'
-    +'<div class="row-btns"><button type="button" class="btn btn-sm" data-act="note" data-kid="'+kid+'" id="note-btn-'+kid+'">'+(parent?'알림장 고치기':'크게 보기')+'</button></div>';
+    +'<div class="row-btns"><button type="button" class="btn btn-sm" data-act="note" data-kid="'+kid+'" id="note-btn-'+kid+'">'+(parent?'알림장 고치기':'크게 보기')+'</button>'+linkChips(kid)+'</div>';
   return h+'<p class="empty">'+fmtMD(fromYmd(noticeDay()))+' 알림장이 아직 없어요.</p>'
-    +'<div class="row-btns"><button type="button" class="btn btn-sm'+(parent?' btn-primary':'')+'" data-act="note" data-kid="'+kid+'" id="note-btn-'+kid+'">'+(parent?'알림장 붙여넣기':'지난 알림장 보기')+'</button></div>';
+    +'<div class="row-btns"><button type="button" class="btn btn-sm'+(parent?' btn-primary':'')+'" data-act="note" data-kid="'+kid+'" id="note-btn-'+kid+'">'+(parent?'알림장 붙여넣기':'지난 알림장 보기')+'</button>'+linkChips(kid)+'</div>';
 }
 function panel(kid,name,cls){
   var body={day:function(k){return secDay(k)+secNotice(k);},todo:secTodo,prep:secPrep,next:secNext}[name](kid);
@@ -1136,6 +1164,7 @@ function edLoad(){
 }
 function baseCard(){
   if(!state.ed||!kids().some(function(k){return k.id===state.ed.kid;})){state.ed={kid:kids()[0].id,w:1};edLoad();}
+  else if(!state.ed.dirty)edLoad();
   var e=state.ed;
   function opts(list,cur){return list.map(function(o){return '<option value="'+o[0]+'"'+(String(o[0])===String(cur)?' selected':'')+'>'+esc(o[1])+'</option>';}).join('');}
   var h='<section class="sheet" aria-labelledby="base-title"><div class="sheet-head"><h2 id="base-title">매주 반복되는 일정, 준비물, 공부</h2><span class="sheet-meta">하루만 바꿀 때는 그 칸 제목 옆의 "고치기"</span></div><div class="form">'
@@ -1154,6 +1183,25 @@ function baseCard(){
     +'<label for="ed-daily">매일 챙기는 준비물 (모든 요일 공통)</label><input type="text" id="ed-daily" autocomplete="off" value="'+esc(e.daily)+'">'
     +'<p class="err" id="ed-err" role="alert"></p><div class="row-btns end" style="margin-top:0"><button type="button" class="btn" data-act="ed-reset" id="ed-reset">고친 것 버리기</button><button type="button" class="btn btn-primary" data-act="ed-save" id="ed-save">'+esc(kidOf(e.kid).name)+' '+DOW[e.w]+'요일 저장</button></div>'
     +'<p class="hint">저장하면 모든 주에 적용돼요(지난 주 화면에도 새 내용으로 보여요). 주말에 적은 일정은 그 날 화면과 주간의 주말 칸에 나와요.</p></div></section>';
+  return h;
+}
+function lkLoad(){state.lk={items:clone(links()),dirty:false};}
+function linksCard(){
+  if(!state.lk||!state.lk.dirty)lkLoad();
+  var e=state.lk,ks=kids();
+  function opts(list,cur){return list.map(function(o){return '<option value="'+o[0]+'"'+(String(o[0])===String(cur)?' selected':'')+'>'+esc(o[1])+'</option>';}).join('');}
+  var h='<section class="sheet" aria-labelledby="lk-title"><div class="sheet-head"><h2 id="lk-title">앱 바로가기</h2><span class="sheet-meta">부모 화면의 알림장 칸에 단추로 나와요</span></div><div class="form">';
+  h+=e.items.map(function(l,i){
+    var who='<select data-lk="kid" data-i="'+i+'" aria-label="누구 칸에 보일지">'+opts([['','모두']].concat(ks.map(function(k){return [k.id,k.name+'만'];})),l.kid||'')+'</select>';
+    var tail=who+'<button type="button" class="btn btn-sm" data-act="lk-test" data-i="'+i+'">열어 보기</button><button type="button" class="btn btn-sm" data-act="lk-del" data-i="'+i+'" aria-label="'+esc(linkName(l))+' 지우기">지우기</button>';
+    if(l.app&&APPS[l.app])return '<div class="lk-row"><b class="lk-name">'+esc(APPS[l.app].name)+'</b>'+tail+'</div>';
+    return '<div class="lk-row is-url"><input type="text" data-lk="name" data-i="'+i+'" value="'+esc(l.name||'')+'" placeholder="이름" aria-label="바로가기 이름" autocomplete="off"><input type="url" data-lk="url" data-i="'+i+'" value="'+esc(l.url||'')+'" placeholder="https://" aria-label="여는 주소" autocomplete="off">'+tail+'</div>';
+  }).join('')+(e.items.length?'':'<p class="empty">바로가기가 없어요.</p>');
+  h+='<div class="row-btns" style="margin-top:0">'+Object.keys(APPS).filter(function(k){return !e.items.some(function(l){return l.app===k;});}).map(function(k){
+    return '<button type="button" class="btn btn-sm" data-act="lk-add" data-app="'+k+'">'+esc(APPS[k].name)+' 추가</button>';
+  }).join('')+'<button type="button" class="btn btn-sm" data-act="lk-add" data-app="" id="lk-add-url">주소로 직접 추가</button></div>'
+    +'<p class="err" id="lk-err" role="alert"></p><div class="row-btns end" style="margin-top:0"><button type="button" class="btn" data-act="lk-reset" id="lk-reset">고친 것 버리기</button><button type="button" class="btn btn-primary" data-act="lk-save" id="lk-save">바로가기 저장</button></div>'
+    +'<p class="hint">'+(isAndroid()?'이 기기에서는 앱을 바로 열어 보고, 앱이 웹에서 여는 것을 받지 않으면 Play 스토어의 그 앱 화면이 떠요. 거기서 "열기"를 누르면 앱이 열려요.':(isIOS()?'이 기기에서는 App Store의 그 앱 화면이 떠요. 거기서 "열기"를 누르면 앱이 열려요.':'컴퓨터에서는 웹 사이트가 열려요. 휴대폰과 태블릿에서는 앱이나 스토어의 그 앱 화면이 열려요.'))+' 아이 화면에는 나오지 않아요.</p></div></section>';
   return h;
 }
 function placeCard(){
@@ -1227,6 +1275,7 @@ function infoView(){
         +'<div><label for="rw-pet-'+k.id+'">펫</label><select id="rw-pet-'+k.id+'" data-rw="pet" data-kid="'+k.id+'"><option value="dog"'+(r.pet==='dog'?' selected':'')+'>강아지</option><option value="tiger"'+(r.pet==='tiger'?' selected':'')+'>호랑이</option></select></div></div>';
     }).join('')
     +'<p class="hint">아이가 할 일을 다 체크하면 물을 줄 수 있고, 부모가 확인하면 먹이를 줄 수 있으면서 스티커가 1개 찍혀요. 스티커 판은 달마다 새로 시작해요.</p></section>';
+  h+=linksCard();
   h+=placeCard();
   h+=connCard();
   h+=screenCard();
@@ -1325,6 +1374,8 @@ function noteModal(kid){
   if(edit){
     var day=cur||target,dates=pasteDates().map(ymd);
     if(dates.indexOf(day)<0)dates.unshift(day);
+    var chips=linkChips(kid);
+    if(chips)h+='<div class="quick-row"><span class="hint">복사해 올 앱</span>'+chips+'</div>';
     h+='<div class="paste form is-first"><label for="paste-text">'+(n?'알림장을 고쳐 주세요':'하이클래스에서 복사한 글을 여기에 붙여넣으세요')+'</label><textarea id="paste-text" placeholder="1. 받아쓰기 연습&#10;2.(수)받아쓰기 시험&#10;3.독서록 목요일까지 써 오기">'+(n?esc(n.items.map(function(it,i){return (i+1)+'. '+it.raw;}).join('\n')):'')+'</textarea>'
       +'<label for="paste-date">어느 날 알림장인가요</label><select id="paste-date">'+dates.map(function(x){return '<option value="'+x+'"'+(x===day?' selected':'')+'>'+fmtFull(fromYmd(x))+(x===t?' (오늘)':'')+'</option>';}).join('')+'</select>'
       +'<ul class="paste-preview" id="paste-preview"></ul>'
@@ -1378,7 +1429,7 @@ function openModal(m){
   var f=$('#modal-box input, #modal-box textarea, #modal-box button');if(f)f.focus();
 }
 function closeModal(){
-  var m=state.modal;state.modal=null;state.draft=null;$('#modal').hidden=true;
+  var m=state.modal;state.modal=null;state.draft=null;$('#modal').hidden=true;$('#modal-box').innerHTML='';
   if(state.dirty)renderAll();
   var back=m&&(m.type==='pin'?$('#lock-btn'):(m.type==='pat-set'?document.getElementById('pat-set'):document.getElementById('note-btn-'+m.kid)));if(back)back.focus();
 }
@@ -1532,6 +1583,29 @@ document.addEventListener('click',function(e){
     var bt=$('#base-title');if(bt)bt.scrollIntoView({block:'start'});
   }
   else if(act==='ed-reset'){edLoad();renderAll();}
+  else if(act==='app-open'){var al=links()[+b.getAttribute('data-i')],au=al?linkUrl(al):'';if(au)openLink(au);else toast('여는 주소가 올바르지 않아요.');}
+  else if(act==='lk-add'){var ak=b.getAttribute('data-app');state.lk.items.push(ak?{app:ak}:{name:'',url:''});state.lk.dirty=true;renderAll();if(!ak){var ni=document.querySelector('[data-lk="name"][data-i="'+(state.lk.items.length-1)+'"]');if(ni)ni.focus();}}
+  else if(act==='lk-del'){state.lk.items.splice(+b.getAttribute('data-i'),1);state.lk.dirty=true;renderAll();}
+  else if(act==='lk-reset'){lkLoad();renderAll();}
+  else if(act==='lk-test'){var tu=linkUrl(state.lk.items[+b.getAttribute('data-i')]);if(tu)openLink(tu);else $('#lk-err').textContent='주소는 https:// 처럼 "://"가 들어간 모양으로 적어 주세요.';}
+  else if(act==='lk-save'){
+    var bad2='',out=[];
+    state.lk.items.forEach(function(l){
+      var o={};
+      if(l.app&&APPS[l.app])o.app=l.app;
+      else{
+        var nm=String(l.name||'').trim(),lu=safeLink(l.url);
+        if(!nm&&!String(l.url||'').trim())return;
+        if(!nm){bad2='바로가기 이름을 적어 주세요.';return;}
+        if(!lu){bad2='주소는 https:// 처럼 "://"가 들어간 모양으로 적어 주세요: '+nm;return;}
+        o.name=nm;o.url=lu;
+      }
+      if(l.kid&&kids().some(function(k){return k.id===l.kid;}))o.kid=l.kid;
+      out.push(o);
+    });
+    if(bad2){$('#lk-err').textContent=bad2;return;}
+    commit('family',{type:'links',list:out});lkLoad();renderAll();toast('바로가기를 저장했어요.');
+  }
   else if(act==='ed-add'){state.ed.dirty=true;state.ed.items.push({t:'',end:'',title:'',note:'',move:false,orig:null});renderAll();var nr=document.querySelector('[data-ed="t"][data-i="'+(state.ed.items.length-1)+'"]');if(nr)nr.focus();}
   else if(act==='ed-del'){state.ed.dirty=true;state.ed.items.splice(+b.getAttribute('data-i'),1);renderAll();}
   else if(act==='ed-save'){
@@ -1703,6 +1777,8 @@ document.addEventListener('change',function(e){
   }else if(el.hasAttribute('data-skip')&&state.modal&&state.modal.buf){
     var sk=state.modal.buf.skip,kv=el.getAttribute('data-skip'),ix=sk.indexOf(kv);
     if(el.checked&&ix<0)sk.push(kv);else if(!el.checked&&ix>=0)sk.splice(ix,1);
+  }else if(el.getAttribute('data-lk')==='kid'){
+    state.lk.items[+el.getAttribute('data-i')].kid=el.value;state.lk.dirty=true;
   }else if(el.id==='ed-kid'||el.id==='ed-w'){
     if(state.ed.dirty){
       el.value=el.id==='ed-kid'?state.ed.kid:String(state.ed.w);
@@ -1760,8 +1836,9 @@ document.addEventListener('change',function(e){
   }
 });
 document.addEventListener('input',function(e){
-  var el=e.target,f=el.getAttribute&&el.getAttribute('data-ed');
+  var el=e.target,f=el.getAttribute&&el.getAttribute('data-ed'),lf=el.getAttribute&&el.getAttribute('data-lk');
   if(el.id==='paste-text')renderDraft();
+  else if((lf==='name'||lf==='url')&&state.lk){state.lk.items[+el.getAttribute('data-i')][lf]=el.value;state.lk.dirty=true;}
   else if(f&&f!=='move'&&state.ed){state.ed.items[+el.getAttribute('data-i')][f]=el.value;state.ed.dirty=true;}
   else if(state.ed&&(el.id==='ed-supplies'||el.id==='ed-study'||el.id==='ed-daily')){state.ed[el.id.slice(3)]=el.value;state.ed.dirty=true;}
 });

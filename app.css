@@ -536,3 +536,12 @@ button.nb-date{appearance:none;border:1px solid var(--board-line);background:tra
 .tw-go{margin-right:auto}
 .wk2-note.is-plan{font-weight:600}
 .wkend-day .wk-open{margin-left:auto}
+/* 앱 바로가기 */
+.quick-btn{color:var(--ink-soft);border-style:dashed}
+.quick-row{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem .45rem;margin:.1rem 0 .5rem}
+.quick-row .hint{margin:0}
+.lk-row{display:grid;grid-template-columns:minmax(6rem,1fr) auto auto auto;gap:.3rem .4rem;align-items:center}
+.lk-row.is-url{grid-template-columns:minmax(5rem,.7fr) minmax(8rem,1.3fr) auto auto auto}
+.lk-row select{min-height:max(2.667rem,36px)}
+[data-form="phone"] .lk-row,[data-form="phone"] .lk-row.is-url{grid-template-columns:repeat(3,minmax(0,1fr));padding:.4rem 0;border-top:1px dashed var(--rule)}
+[data-form="phone"] .lk-row .lk-name,[data-form="phone"] .lk-row input{grid-column:1 / -1}

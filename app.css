@@ -52,7 +52,7 @@ button,select,textarea,input{font:inherit;color:inherit}
 [data-mode="parent"] .lock-btn{background:var(--ink);border-color:var(--ink);color:#fff}
 .nowbar{grid-area:now;display:flex;align-items:center;gap:.1rem .6rem;min-width:0;min-height:max(2.667rem,36px);padding:.2rem .55rem;border-radius:.8rem;background:var(--board);color:var(--chalk);border:1px solid var(--board-edge);white-space:nowrap;overflow:hidden}
 .nb-time{font-family:var(--font-display);font-weight:700;font-size:1.55rem;line-height:1;font-variant-numeric:tabular-nums}
-.nb-date{font-family:var(--font-display);font-weight:700;font-size:1.1rem;line-height:1}
+.nb-date{font-family:var(--font-display);font-weight:700;font-size:1.2rem;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:.01em;white-space:nowrap}
 .nb-time small{font-family:var(--font-body);font-weight:400;font-size:.85rem}
 .nb-wx{display:flex;align-items:center;gap:.3rem;margin-left:auto;padding-left:.4rem;font-size:.95rem}
 button.nb-wx{appearance:none;border:1px solid var(--board-line);background:transparent;color:inherit;border-radius:.6rem;padding:.15rem .5rem;min-height:max(2.2rem,32px);cursor:pointer}
@@ -464,15 +464,16 @@ button.nb-wx{appearance:none;border:1px solid var(--board-line);background:trans
 
 /* 오늘 일정과 알림장: 하나를 펼치면 다른 하나가 접힘 */
 .sheet h2.acc-h,.acc-h{margin:0;font-family:var(--font-body);font-weight:400;font-size:1rem;line-height:1.45}
-.acc-h + .notes{margin-top:.2rem}
-.acc-btn{appearance:none;border:0;background:transparent;width:100%;min-height:max(2.4rem,34px);padding:0;display:flex;flex-wrap:wrap;align-items:center;gap:.1rem .5rem;text-align:left;cursor:pointer}
+.acc-row + .notes{margin-top:.2rem}
+.acc-row{display:flex;flex-wrap:wrap;align-items:center;gap:.1rem .5rem;min-height:max(2.4rem,34px);cursor:pointer}
+.acc-btn{appearance:none;border:0;background:transparent;color:inherit;font:inherit;min-height:max(2.4rem,34px);padding:0;display:flex;align-items:center;text-align:left;cursor:pointer}
 .acc-title{font-family:var(--font-display);font-weight:700;font-size:1.45rem;line-height:1.1;white-space:nowrap}
-.acc-btn .sheet-meta{margin-left:auto}
-.acc-btn[aria-expanded="true"] .chev{transform:rotate(180deg)}
+.acc-row > .sheet-meta{margin-left:auto}
+.acc-row.is-open > .chev{transform:rotate(180deg)}
 .acc-sum{margin:0 0 .2rem;font-size:.9rem;color:var(--ink-soft)}
-.acc-h ~ .acc-h{margin-top:.5rem;padding-top:.4rem;border-top:1px dashed var(--rule)}
+.acc-row ~ .acc-row{margin-top:.5rem;padding-top:.4rem;border-top:1px dashed var(--rule)}
 .kc-sec .acc-title{font-size:1.2rem}
-.is-focus > .acc-h .acc-title{color:var(--kid-ink)}
+.is-focus > .acc-row .acc-title{color:var(--kid-ink)}
 .paste.is-first{margin-top:0;padding-top:0;border-top:0}
 /* 주간: 오전과 오후 구분, 주말 약속 */
 .wk-ap{list-style:none;font-size:.75rem;color:var(--ink-soft);border-bottom:1px dashed var(--rule);padding-bottom:.05rem}
@@ -537,7 +538,8 @@ button.nb-date{appearance:none;border:1px solid var(--board-line);background:tra
 .wk2-note.is-plan{font-weight:600}
 .wkend-day .wk-open{margin-left:auto}
 /* 앱 바로가기 */
-.quick-btn{color:var(--ink-soft);border-style:dashed}
+.quick{display:inline-flex;align-items:center;gap:.3rem}
+.btn.quick-btn{min-width:max(1.9rem,28px);min-height:max(1.9rem,28px);padding:0 .5rem;border-radius:999px;font-family:var(--font-body);font-weight:700;font-size:.85rem;line-height:1;color:var(--ink)}
 .quick-row{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem .45rem;margin:.1rem 0 .5rem}
 .quick-row .hint{margin:0}
 .lk-row{display:grid;grid-template-columns:minmax(6rem,1fr) auto auto auto;gap:.3rem .4rem;align-items:center}

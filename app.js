@@ -44,6 +44,7 @@ function ymd(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+
 function fromYmd(s){var p=s.split('-');return new Date(+p[0],+p[1]-1,+p[2]);}
 function fmtMD(d){return (d.getMonth()+1)+'월 '+d.getDate()+'일';}
 function fmtFull(d){return fmtMD(d)+' '+DOW[d.getDay()]+'요일';}
+function fmtDot(d){return d.getFullYear()+'.'+('0'+(d.getMonth()+1)).slice(-2)+'.'+('0'+d.getDate()).slice(-2)+'.('+DOW[d.getDay()]+')';}
 function hhmm(d){return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);}
 function today(){return new Date();}
 function holiday(d){return HOLIDAYS[ymd(d).slice(5)]||'';}
@@ -698,8 +699,8 @@ function dateLink(){
    안드로이드: 앱이 그 웹 주소를 받도록 되어 있으면 앱이 바로 열리고, 아니면 브라우저가 Play 스토어의 앱 화면으로 보냄(거기서 "열기").
    아이폰: 앱마다 다른 전용 주소를 알 수 없어 App Store의 앱 화면을 엶(거기서 "열기"). 그 밖의 기기: 웹 사이트. */
 var APPS={
-  hiclass:{name:'하이클래스',pkg:'com.iscreammedia.app.hiclass.android',ios:'1472488819',web:'https://www.hiclass.net/'},
-  ealimi:{name:'e알리미',pkg:'com.ewut.allealimi',ios:'899929551',web:'https://www.ealimi.com/'}
+  hiclass:{name:'하이클래스',short:'Hi',pkg:'com.iscreammedia.app.hiclass.android',ios:'1472488819',web:'https://www.hiclass.net/'},
+  ealimi:{name:'e알리미',short:'e',pkg:'com.ewut.allealimi',ios:'899929551',web:'https://www.ealimi.com/'}
 };
 function links(){var l=fam().links;return Array.isArray(l)?l:[{app:'hiclass'},{app:'ealimi'}];}
 function linkName(l){return l.app&&APPS[l.app]?APPS[l.app].name:(l.name||'바로가기');}
@@ -715,11 +716,13 @@ function linkUrl(l){
   if(isIOS())return 'itms-apps://apps.apple.com/app/id'+a.ios;
   return a.web;
 }
+function linkShort(l){return l.app&&APPS[l.app]?APPS[l.app].short:String(l.name||'').trim().slice(0,2)||'앱';}
 function linkChips(kid){
   if(state.mode!=='parent')return '';
-  return links().map(function(l,i){
-    return l.kid&&l.kid!==kid?'':'<button type="button" class="btn btn-sm quick-btn" data-act="app-open" data-i="'+i+'">'+esc(linkName(l))+' 열기</button>';
+  var h=links().map(function(l,i){
+    return l.kid&&l.kid!==kid?'':'<button type="button" class="btn quick-btn" data-act="app-open" data-i="'+i+'" aria-label="'+esc(linkName(l))+' 열기" title="'+esc(linkName(l))+' 열기">'+esc(linkShort(l))+'</button>';
   }).join('');
+  return h?'<span class="quick">'+h+'</span>':'';
 }
 function openLink(url){if(/^https?:/.test(url))window.open(url,'_blank','noopener');else window.location.href=url;}
 function renderNow(){
@@ -728,7 +731,7 @@ function renderNow(){
   else if(cur){var k=WMO[cur.code]||['cloud','흐림'];wx=icon(k[0])+'<b>지금 '+cur.t+'°</b> '+k[1]+'<span class="nb-range">'+w.low+'° / '+w.high+'°</span>';}
   else wx=icon(w.sky)+esc(w.label)+'<span class="nb-range">'+w.low+'° / '+w.high+'°</span>'+(w.sample?'<span class="sample">예시</span>':'');
   var h=Math.floor(m/60),link=wxLink();
-  $('#nowbar').innerHTML='<span class="nb-time"><small>'+(h<12?'오전':'오후')+'</small> '+(h%12||12)+':'+('0'+m%60).slice(-2)+'</span>'+(dateLink()?'<button type="button" class="nb-date is-link" data-act="date-open" id="date-open" aria-label="캘린더 열기">'+d.getFullYear()+'년 '+fmtFull(d)+'</button>':'<span class="nb-date">'+d.getFullYear()+'년 '+fmtFull(d)+'</span>')
+  $('#nowbar').innerHTML='<span class="nb-time"><small>'+(h<12?'오전':'오후')+'</small> '+(h%12||12)+':'+('0'+m%60).slice(-2)+'</span>'+(dateLink()?'<button type="button" class="nb-date is-link" data-act="date-open" id="date-open" aria-label="'+d.getFullYear()+'년 '+fmtFull(d)+', 캘린더 열기">'+fmtDot(d)+'</button>':'<span class="nb-date" aria-label="'+d.getFullYear()+'년 '+fmtFull(d)+'">'+fmtDot(d)+'</span>')
     +(link?'<button type="button" class="nb-wx is-link" data-act="wx-open" id="wx-open" aria-label="날씨 자세히 보기">'+wx+'</button>':'<span class="nb-wx">'+wx+'</span>');
 }
 function renderSync(){
@@ -800,8 +803,9 @@ function accOpen(kid){
   var plan=dayPlan(kid,today());
   return plan&&nowMin()<toMin(plan.last)?'day':'notice';
 }
-function accHead(kid,sec,title,meta,open){
-  return '<h2 class="acc-h"><button type="button" class="acc-btn" data-act="acc" data-kid="'+kid+'" data-sec="'+sec+'" id="acc-'+sec+'-'+kid+'" aria-expanded="'+open+'"><span class="acc-title" id="'+sec+'-title-'+kid+'">'+title+'</span><span class="sheet-meta">'+meta+'</span>'+CHEV+'</button></h2>';
+function accHead(kid,sec,title,meta,open,extra){
+  return '<div class="acc-row'+(open?' is-open':'')+'" data-act="acc" data-kid="'+kid+'" data-sec="'+sec+'"><h2 class="acc-h"><button type="button" class="acc-btn" data-act="acc" data-kid="'+kid+'" data-sec="'+sec+'" id="acc-'+sec+'-'+kid+'" aria-expanded="'+open+'"><span class="acc-title" id="'+sec+'-title-'+kid+'">'+title+'</span></button></h2>'
+    +(extra||'')+'<span class="sheet-meta">'+meta+'</span>'+CHEV+'</div>';
 }
 /* 부모 화면의 "고치기": 칸 제목 줄 오른쪽에 작게 붙여 칸 높이를 늘리지 않음. row는 접히는 칸(오늘 일정)처럼 제목 줄에 못 넣을 때 */
 function tweakBtn(kid,date,kind,row){
@@ -862,12 +866,12 @@ function noticeDay(){var d=today();return ymd(isSchool(d)?d:prevSchool(d));}
 function noticeNow(kid){var day=noticeDay(),items=(DB.notices[kid]||{})[day];return items&&items.length?{day:day,items:items}:null;}
 function secNotice(kid){
   var n=noticeNow(kid),open=accOpen(kid)==='notice',parent=state.mode==='parent';
-  var h=accHead(kid,'notice','알림장',n?fmtMD(fromYmd(n.day))+', '+n.items.length+'줄':'아직 없음',open);
+  var h=accHead(kid,'notice','알림장',n?fmtMD(fromYmd(n.day))+', '+n.items.length+'줄':'아직 없음',open,linkChips(kid));
   if(!open)return h;
   if(n)return h+'<ol class="note-lines is-small">'+n.items.map(function(it){return '<li><span class="line">'+esc(it.raw)+'</span></li>';}).join('')+'</ol>'
-    +'<div class="row-btns"><button type="button" class="btn btn-sm" data-act="note" data-kid="'+kid+'" id="note-btn-'+kid+'">'+(parent?'알림장 고치기':'크게 보기')+'</button>'+linkChips(kid)+'</div>';
+    +'<div class="row-btns"><button type="button" class="btn btn-sm" data-act="note" data-kid="'+kid+'" id="note-btn-'+kid+'">'+(parent?'알림장 고치기':'크게 보기')+'</button></div>';
   return h+'<p class="empty">'+fmtMD(fromYmd(noticeDay()))+' 알림장이 아직 없어요.</p>'
-    +'<div class="row-btns"><button type="button" class="btn btn-sm'+(parent?' btn-primary':'')+'" data-act="note" data-kid="'+kid+'" id="note-btn-'+kid+'">'+(parent?'알림장 붙여넣기':'지난 알림장 보기')+'</button>'+linkChips(kid)+'</div>';
+    +'<div class="row-btns"><button type="button" class="btn btn-sm'+(parent?' btn-primary':'')+'" data-act="note" data-kid="'+kid+'" id="note-btn-'+kid+'">'+(parent?'알림장 붙여넣기':'지난 알림장 보기')+'</button></div>';
 }
 function panel(kid,name,cls){
   var body={day:function(k){return secDay(k)+secNotice(k);},todo:secTodo,prep:secPrep,next:secNext}[name](kid);
@@ -1190,7 +1194,7 @@ function linksCard(){
   if(!state.lk||!state.lk.dirty)lkLoad();
   var e=state.lk,ks=kids();
   function opts(list,cur){return list.map(function(o){return '<option value="'+o[0]+'"'+(String(o[0])===String(cur)?' selected':'')+'>'+esc(o[1])+'</option>';}).join('');}
-  var h='<section class="sheet" aria-labelledby="lk-title"><div class="sheet-head"><h2 id="lk-title">앱 바로가기</h2><span class="sheet-meta">부모 화면의 알림장 칸에 단추로 나와요</span></div><div class="form">';
+  var h='<section class="sheet" aria-labelledby="lk-title"><div class="sheet-head"><h2 id="lk-title">앱 바로가기</h2><span class="sheet-meta">부모 화면의 알림장 제목 옆에 작은 단추로 나와요</span></div><div class="form">';
   h+=e.items.map(function(l,i){
     var who='<select data-lk="kid" data-i="'+i+'" aria-label="누구 칸에 보일지">'+opts([['','모두']].concat(ks.map(function(k){return [k.id,k.name+'만'];})),l.kid||'')+'</select>';
     var tail=who+'<button type="button" class="btn btn-sm" data-act="lk-test" data-i="'+i+'">열어 보기</button><button type="button" class="btn btn-sm" data-act="lk-del" data-i="'+i+'" aria-label="'+esc(linkName(l))+' 지우기">지우기</button>';
@@ -1426,7 +1430,7 @@ function openModal(m){
   $('#modal-box').innerHTML=m.type==='pin'?pinModal():(m.type==='pat-set'?patSetModal():(m.type==='tweak'?tweakModal(m):noteModal(m.kid)));
   $('#modal-box').setAttribute('data-kid',m.kid||'both');
   $('#modal').hidden=false;
-  var f=$('#modal-box input, #modal-box textarea, #modal-box button');if(f)f.focus();
+  var f=$('#paste-text')||$('#modal-box input, #modal-box textarea, #modal-box button');if(f)f.focus();
 }
 function closeModal(){
   var m=state.modal;state.modal=null;state.draft=null;$('#modal').hidden=true;$('#modal-box').innerHTML='';

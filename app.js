@@ -650,13 +650,26 @@ function kidStyle(){
     return vars(k.id,p,p);
   }).join('\n');
 }
+/* 설정 화면: 정보(학교·학원 정보), 일정(매주 반복되는 내용), 설정(기기와 가족 설정) 세 갈래 */
+var INFO_TABS=[['info','정보'],['plan','일정'],['set','설정']];
+function enterInfo(tab){
+  if(state.view!=='info')state.backView=state.view;
+  state.view='info';
+  /* 연결 전에는 기기 연결이 있는 설정 갈래부터, 연결한 뒤에는 정보부터 */
+  state.infoTab=tab||(GH.cfg?'info':'set');
+}
+function leaveInfo(){state.view=state.backView&&state.backView!=='info'?state.backView:'home';}
 function renderTop(){
   if(!kids().some(function(k){return k.id===state.kid;}))state.kid=kids()[0].id;
   if(state.pkid!=='both'&&!kids().some(function(k){return k.id===state.pkid;}))state.pkid='both';
   var app=$('#app'),parent=state.mode==='parent',multi=state.mode!=='kid',cur=multi?state.pkid:state.kid;
   app.setAttribute('data-kid',cur);app.setAttribute('data-mode',state.mode);
   var who=(multi?[['both','둘 다']]:[]).concat(kids().map(function(k){return [k.id,k.name];}));
-  $('#who').innerHTML=who.map(function(w){
+  $('#who').setAttribute('aria-label',state.view==='info'?'설정 갈래':'누구 것을 볼까요');
+  if(state.view==='info')$('#who').innerHTML=INFO_TABS.map(function(w){
+    return '<button type="button" data-act="info-tab" data-tab="'+w[0]+'" id="info-tab-'+w[0]+'" data-kid="both" aria-pressed="'+(w[0]===(state.infoTab||'info'))+'"><span class="nm">'+w[1]+'</span></button>';
+  }).join('');
+  else $('#who').innerHTML=who.map(function(w){
     return '<button type="button" data-act="who" data-who="'+w[0]+'" id="who-'+w[0]+'" data-kid="'+w[0]+'" aria-pressed="'+(w[0]===cur)+'">'+(w[0]==='both'?'':'<span class="kid-dot"></span>')+'<span class="nm">'+esc(w[1])+'</span></button>';
   }).join('');
   var tabs=[['yday','어제'],['home','오늘·내일'],['week','주간'],['month','월간'],['year','연간']],yd=ymd(addDays(today(),-1));
@@ -667,7 +680,7 @@ function renderTop(){
   var lb=$('#lock-btn'),sb=$('#parent-btn');
   lb.innerHTML=icon(parent?'unlock':'lock')+'<span class="lock-role">'+{kid:'아이용',parent:'부모용',home:'보기용'}[ROLE]+'</span>';
   lb.setAttribute('aria-label',parent?'잠그기':'잠금 풀기');lb.setAttribute('title',parent?'잠그기':'잠금 풀기');
-  sb.innerHTML=icon('gear')+'설정';sb.setAttribute('aria-pressed',String(state.view==='info'));
+  sb.innerHTML=icon('gear')+'<span class="set-txt">설정</span>';sb.setAttribute('aria-label',state.view==='info'?'설정 닫기':'설정');sb.setAttribute('aria-pressed',String(state.view==='info'));
   renderNow();
   try{sessionStorage.setItem('fb.keep',JSON.stringify({view:state.view==='info'?'home':state.view,pkid:state.pkid,day:state.dayDate}));}catch(e){}
 }
@@ -1106,7 +1119,7 @@ function dayDetail(date,ks){
     +'<div><label for="ev-title">일정 이름</label><input type="text" id="ev-title" autocomplete="off" placeholder="예: 겨울방학"></div>'
     +'<div><label for="ev-end">끝나는 날 (하루면 비워 두기)</label><input type="date" id="ev-end" min="'+t+'"></div>'
     +'<div><label for="ev-who">누구</label><select id="ev-who"><option value="">공통</option>'+kids().map(function(k){return '<option value="'+k.id+'">'+esc(k.name)+'</option>';}).join('')+'</select></div>'
-    +'<div><button type="submit" class="btn btn-primary" id="ev-add">추가</button></div></div><p class="err" id="ev-err" role="alert"></p></form>';
+    +'<div class="cg-btn"><button type="submit" class="btn btn-primary" id="ev-add">추가</button></div></div><p class="err" id="ev-err" role="alert"></p></form>';
   return h+'</section>';
 }
 var LEGEND='<div class="legend"><span><i style="background:#DCEBE4"></i>일정</span><span><i style="background:#FBE3E1"></i>공휴일</span><span><i style="background:var(--kid-tint)"></i>알림장</span></div>';
@@ -1221,7 +1234,7 @@ function baseCard(){
   var e=state.ed;
   function opts(list,cur){return list.map(function(o){return '<option value="'+o[0]+'"'+(String(o[0])===String(cur)?' selected':'')+'>'+esc(o[1])+'</option>';}).join('');}
   var h='<section class="sheet" aria-labelledby="base-title"><div class="sheet-head"><h2 id="base-title">매주 반복되는 일정, 준비물, 공부</h2><span class="sheet-meta">하루만 바꿀 때는 그 칸 제목 옆의 "고치기"</span></div><div class="form">'
-    +'<div class="conn-grid"><div><label for="ed-kid">누구</label><select id="ed-kid">'+opts(kids().map(function(k){return [k.id,k.name];}),e.kid)+'</select></div>'
+    +'<div class="conn-grid is-pair"><div><label for="ed-kid">누구</label><select id="ed-kid">'+opts(kids().map(function(k){return [k.id,k.name];}),e.kid)+'</select></div>'
     +'<div><label for="ed-w">요일</label><select id="ed-w">'+opts([1,2,3,4,5,6,0].map(function(w){return [w,DOW[w]+'요일'];}),e.w)+'</select></div></div>'
     +'<h3 class="sub">'+DOW[e.w]+'요일 일정 (시작, 끝, 이름, 설명)</h3>'
     +e.items.map(function(r,i){
@@ -1264,8 +1277,8 @@ function placeCard(){
       +'<p class="conn-state">오늘 날씨: '+(w.none?esc(w.none):esc(w.label)+' '+w.low+'° / '+w.high+'°')+'. 연결된 모든 기기가 이곳 날씨를 받아요.</p>'
     :'<p class="conn-state">동네를 정하면 그곳의 실제 날씨가 나와요.</p>';
   h+='<form class="form" id="place-form"><div class="conn-grid"><div><label for="place-q">동네 이름으로 찾기</label><input type="text" id="place-q" autocomplete="off" placeholder="예: 강남구 역삼동"></div>'
-    +'<div><button type="submit" class="btn" id="place-find">찾기</button></div>'
-    +'<div><button type="button" class="btn" data-act="place-here" id="place-here">지금 이 기기 위치로 정하기</button></div></div>'
+    +'<div class="cg-btn"><button type="submit" class="btn" id="place-find">찾기</button></div>'
+    +'<div class="cg-btn"><button type="button" class="btn" data-act="place-here" id="place-here">지금 이 기기 위치로 정하기</button></div></div>'
     +'<ul class="place-list" id="place-list">'+placeList()+'</ul><p class="err" id="place-err" role="alert"></p>'
     +'<p class="hint">찾을 때는 적은 동네 이름이나 위치만 지도 서비스(OpenStreetMap)에 보내고, 날씨 서비스에는 동네 위치만 약 1km 단위로 보내요. 아이 이름이나 일정은 보내지 않아요.</p></form>';
   if(p)h+='<div class="row-btns end"><button type="button" class="btn btn-sm" data-act="place-clear" id="place-clear">동네 지우기</button></div>';
@@ -1312,14 +1325,17 @@ function connCard(){
     h+='<div class="row-btns"><button type="button" class="btn btn-sm" data-act="gh-sync" id="gh-sync">지금 새로 받기</button><button type="button" class="btn btn-sm" data-act="gh-off" id="gh-off">'+(state.delArm==='gh'?'정말 끊기':'이 기기 연결 끊기')+'</button></div>';
   }else{
     h+='<form class="form" id="gh-form"><div class="conn-grid"><div><label for="gh-repo">데이터 저장소 (계정이름/저장소이름)</label><input type="text" id="gh-repo" autocomplete="off" autocapitalize="off" spellcheck="false"></div>'
-      +'<div><label for="gh-token">접근 키</label><input type="password" id="gh-token" autocomplete="off"></div><div><button type="submit" class="btn btn-primary" id="gh-connect">연결</button></div></div>'
+      +'<div><label for="gh-token">접근 키</label><input type="password" id="gh-token" autocomplete="off"></div><div class="cg-btn"><button type="submit" class="btn btn-primary" id="gh-connect">연결</button></div></div>'
       +'<p class="err" id="gh-err" role="alert"></p><p class="hint">비공개 데이터 저장소의 이름과, 그 저장소만 읽고 쓸 수 있는 접근 키를 넣어요. 키는 이 기기에만 저장돼요.</p></form>';
   }
   return h+'</section>';
 }
 function infoView(){
-  var h=baseCard()+'<div class="info-grid">'+(fam().info||[]).map(infoCard).join('')+(state.editCard&&state.editCard.fresh?infoForm(state.editCard):'')+'</div><div class="row-btns" style="margin-top:0"><button type="button" class="btn" data-act="info-add" id="info-add">새 정보 추가</button></div>';
-  var now=today(),goal=monthGoal(now);
+  var tab=state.infoTab||'info',cards=fam().info||[];
+  if(tab==='plan')return baseCard();
+  if(tab==='info')return (cards.length||state.editCard?'':'<p class="empty">아직 적어 둔 정보가 없어요. 학교, 학원, 연락처를 적어 두면 여기서 바로 볼 수 있어요.</p>')
+    +'<div class="info-grid">'+cards.map(infoCard).join('')+(state.editCard&&state.editCard.fresh?infoForm(state.editCard):'')+'</div><div class="row-btns" style="margin-top:0"><button type="button" class="btn" data-act="info-add" id="info-add">새 정보 추가</button></div>';
+  var h='',now=today(),goal=monthGoal(now);
   h+='<section class="sheet" aria-labelledby="rw-title"><div class="sheet-head"><h2 id="rw-title">아이별 색, 칭찬 스티커, 펫</h2><span class="sheet-meta">이번 달 목표 '+goal+'개 (평일 수)</span></div>'
     +kids().map(function(k){
       var r=rw(k.id);
@@ -1334,7 +1350,7 @@ function infoView(){
   h+=screenCard();
   h+='<section class="sheet" aria-labelledby="pinc-title"><div class="sheet-head"><h2 id="pinc-title">부모 잠금 방식</h2><span class="sheet-meta">지금: '+(lockType()==='pattern'?'패턴':'PIN 네 자리')+'</span></div>'
     +'<form class="form" id="pin-change"><div class="conn-grid"><div><label for="pin-new">PIN으로 정하기 (숫자 네 자리)</label><input type="password" id="pin-new" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off"></div>'
-    +'<div><button type="submit" class="btn" id="pin-save">이 PIN으로 바꾸기</button></div><div><button type="button" class="btn" data-act="pat-set" id="pat-set">패턴으로 정하기</button></div></div>'
+    +'<div class="cg-btn"><button type="submit" class="btn" id="pin-save">이 PIN으로 바꾸기</button></div><div class="cg-btn"><button type="button" class="btn" data-act="pat-set" id="pat-set">패턴으로 정하기</button></div></div>'
     +'<p class="err" id="pin-new-err" role="alert"></p><p class="hint">'+(GH.cfg&&!state.noFamily?'바꾸면 연결된 모든 기기에 똑같이 적용돼요.':'예시 화면에서는 새로 고치면 처음 PIN(0000)으로 돌아가요.')+'</p></form></section>';
   h+='<section class="sheet" aria-labelledby="gcal-title"><div class="sheet-head"><h2 id="gcal-title">구글 캘린더</h2><span class="sheet-meta">아직 연결 전</span></div>'
     +'<p style="margin:0">연결하면 두 분이 구글 캘린더의 아이들 분류에 적은 일정이 주간, 월간, 연간에 나옵니다.</p></section>';
@@ -1365,12 +1381,22 @@ function renderProto(){
 }
 /* 맨 윗줄이 한 줄에 안 들어가면 두 줄, 그래도 안 되면 세 줄로 */
 function topRows(){
-  var app=$('#app'),nb=$('#nowbar'),tb=$('#tabs');
+  var app=$('#app'),top=document.querySelector('.top'),nb=$('#nowbar'),tb=$('#tabs'),who=$('#who'),lb=$('#lock-btn');
   function tight(){return nb.scrollWidth>nb.clientWidth+1||tb.scrollWidth>tb.clientWidth+1;}
-  app.classList.remove('top-two','top-three');
+  /* 아이 고르기와 자물쇠가 같은 줄에서 겹치거나 맨 윗줄이 화면 폭을 넘는지 */
+  function hit(){
+    var a=who.getBoundingClientRect(),b=lb.getBoundingClientRect();
+    return (Math.abs(a.top-b.top)<a.height&&a.right>b.left-4)||top.scrollWidth>top.clientWidth+1;
+  }
+  app.classList.remove('top-two','top-three','top-slim','top-slimmer');
   if(tight()){
     app.classList.add('top-two');
     if(tight())app.classList.add('top-three');
+  }
+  /* 좁으면 "설정" 글자를, 그래도 좁으면 자물쇠 옆 글자도 숨기고 그림만 */
+  if(hit()){
+    app.classList.add('top-slim');
+    if(hit())app.classList.add('top-slimmer');
   }
 }
 /* 글자 크기는 기기 화면에 맞는 일정한 크기로 정하고, 칸이 남는 높이를 나눠 가집니다.
@@ -1526,7 +1552,7 @@ function secretOK(v){return lockType()==='pattern'?pinHash('pt:'+v)===fam().lock
 function unlocked(){
   var go=state.modal&&state.modal.go;
   state.modal=null;$('#modal').hidden=true;
-  if(go==='info')state.view='info';
+  if(go==='info')enterInfo();
   setMode('parent');
   var f=go==='info'?$('#parent-btn'):$('#lock-btn');if(f)f.focus();
 }
@@ -1608,7 +1634,15 @@ document.addEventListener('click',function(e){
     state.ynote[kid]=!state.ynote[kid];renderAll(true);
   }
   else if(act==='lock'){if(state.mode==='parent')setMode(baseMode());else openModal({type:'pin'});}
-  else if(act==='settings'){if(state.mode==='parent'){state.view='info';renderAll();}else openModal({type:'pin',go:'info'});}
+  else if(act==='settings'){
+    if(state.view==='info'){leaveInfo();renderAll();}
+    else if(state.mode==='parent'){enterInfo();renderAll();window.scrollTo(0,0);}
+    else openModal({type:'pin',go:'info'});
+  }
+  else if(act==='info-tab'){
+    state.infoTab=b.getAttribute('data-tab');renderAll();window.scrollTo(0,0);
+    var tb2=document.getElementById('info-tab-'+state.infoTab);if(tb2)tb2.focus();
+  }
   else if(act==='pat-set'){openModal({type:'pat-set'});}
   else if(act==='modal-close')closeModal();
   else if(act==='note')openModal({type:'note',kid:kid,day:b.getAttribute('data-day')||null});
@@ -1632,7 +1666,7 @@ document.addEventListener('click',function(e){
     b.textContent=on?'모두 풀기':'모두 빼기';
   }
   else if(act==='ed-open'){
-    state.ed={kid:kid,w:+b.getAttribute('data-w')};edLoad();closeModal();state.view='info';renderAll();
+    state.ed={kid:kid,w:+b.getAttribute('data-w')};edLoad();closeModal();enterInfo('plan');renderAll();
     var bt=$('#base-title');if(bt)bt.scrollIntoView({block:'start'});
   }
   else if(act==='ed-reset'){edLoad();renderAll();}

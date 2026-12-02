@@ -175,7 +175,7 @@ button.nb-wx{appearance:none;border:1px solid var(--board-line);background:trans
 .form input[type="text"],.form input[type="number"],.form input[type="password"],.form select,.form textarea{width:100%;min-height:2.667rem;border:1px solid var(--rule);border-radius:0.533rem;padding:0.4rem 0.6rem;background:#fff}
 .form textarea{min-height:7.5rem;resize:vertical;line-height:1.5}
 .form .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0.533rem}
-.rw-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:0.4rem 0.667rem;align-items:end;padding:0.533rem 0;border-top:1px dashed var(--rule)}
+.rw-row{display:grid;grid-template-columns:minmax(5.5rem,auto) minmax(0,1fr) minmax(0,1fr);gap:0.4rem 0.667rem;align-items:end;padding:0.533rem 0;border-top:1px dashed var(--rule)}
 .rw-row:first-of-type{border-top:0}
 .rw-name{font-family:var(--font-display);font-weight:700;font-size:1.3rem;color:var(--kid-ink)}
 .err{color:var(--stamp);font-size:.85rem;margin:0;min-height:1.3em}
@@ -208,7 +208,12 @@ button.nb-wx{appearance:none;border:1px solid var(--board-line);background:trans
 .banner[hidden]{display:none}
 .sync{min-width:0}
 .sync.is-bad{color:var(--stamp)}
-.conn-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(14.667rem,1fr));gap:0.533rem 0.667rem;align-items:end}
+.conn-grid{display:flex;flex-wrap:wrap;gap:0.533rem 0.667rem;align-items:flex-end}
+.conn-grid > div{flex:1 1 14.667rem;min-width:0}
+.conn-grid > .cg-btn{flex:0 0 auto}
+.conn-grid.is-pair > div{flex:1 1 7rem}
+.conn-grid .btn{white-space:nowrap}
+[data-form="phone"] .conn-grid:not(.is-pair) > div:not(.cg-btn){flex-basis:100%}
 .conn-state{margin:0 0 0.533rem}
 
 .place-list{list-style:none;margin:0.533rem 0 0;padding:0;display:grid;gap:0.4rem}
@@ -394,7 +399,9 @@ button.nb-wx{appearance:none;border:1px solid var(--board-line);background:trans
 .day-study{margin:.25rem 0 0;font-size:.85rem;color:var(--ink-soft)}
 .ev-form{margin-top:.7rem;padding-top:.5rem;border-top:1px dashed var(--rule)}
 .ev-form .sub{margin:0}
-.ev-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:.4rem .6rem;align-items:end}
+.ev-grid{display:flex;flex-wrap:wrap;gap:.4rem .6rem;align-items:flex-end}
+.ev-grid > div{flex:1 1 9rem;min-width:0}
+.ev-grid > .cg-btn{flex:0 0 auto}
 .form input[type="date"]{width:100%;min-height:max(2.667rem,36px);border:1px solid var(--rule);border-radius:.5rem;padding:.3rem .5rem;background:#fff}
 [data-form="phone"] .cal{grid-auto-rows:minmax(3rem,auto)}
 [data-form="phone"] .cal-cell{align-items:center;padding:.2rem .05rem}
@@ -465,7 +472,7 @@ button.nb-wx{appearance:none;border:1px solid var(--board-line);background:trans
 /* 오늘 일정과 알림장: 하나를 펼치면 다른 하나가 접힘 */
 .sheet h2.acc-h,.acc-h{margin:0;font-family:var(--font-body);font-weight:400;font-size:1rem;line-height:1.45}
 .acc-row + .notes{margin-top:.2rem}
-.acc-row{display:flex;flex-wrap:wrap;align-items:center;gap:.1rem .5rem;min-height:max(2.4rem,34px);cursor:pointer}
+.acc-row{display:flex;flex-wrap:wrap;align-items:center;gap:.1rem .3rem;min-height:max(2.4rem,34px);cursor:pointer}
 .acc-btn{appearance:none;border:0;background:transparent;color:inherit;font:inherit;min-height:max(2.4rem,34px);padding:0;display:flex;align-items:center;text-align:left;cursor:pointer}
 .acc-title{font-family:var(--font-display);font-weight:700;font-size:1.45rem;line-height:1.1;white-space:nowrap}
 .acc-row > .sheet-meta{margin-left:auto}
@@ -545,8 +552,12 @@ button.nb-date{appearance:none;border:1px solid var(--board-line);background:tra
 .lk-row{display:grid;grid-template-columns:minmax(6rem,1fr) auto auto auto;gap:.3rem .4rem;align-items:center}
 .lk-row.is-url{grid-template-columns:minmax(5rem,.7fr) minmax(8rem,1.3fr) auto auto auto}
 .lk-row select{min-height:max(2.667rem,36px)}
-[data-form="phone"] .lk-row,[data-form="phone"] .lk-row.is-url{grid-template-columns:repeat(3,minmax(0,1fr));padding:.4rem 0;border-top:1px dashed var(--rule)}
-[data-form="phone"] .lk-row .lk-name,[data-form="phone"] .lk-row input{grid-column:1 / -1}
+.lk-row .btn{white-space:nowrap}
+[data-form="phone"] .lk-row{grid-template-columns:minmax(0,1fr) auto auto auto;gap:.3rem;padding:.4rem 0;border-top:1px dashed var(--rule)}
+[data-form="phone"] .lk-row .btn-sm{padding-left:.5rem;padding-right:.5rem}
+[data-form="phone"] .lk-row.is-url{grid-template-columns:repeat(6,minmax(0,1fr))}
+[data-form="phone"] .lk-row.is-url > *{grid-column:span 2}
+[data-form="phone"] .lk-row.is-url > input[data-lk="url"]{grid-column:span 4}
 /* 준비물 그림 글자 */
 .ico{display:inline-block;width:1.45em;margin-right:.2em;text-align:center;font-size:1.1em;line-height:1;vertical-align:-.08em;text-decoration:none;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
 .ico.is-none::before{content:"";display:inline-block;width:.42em;height:.42em;border-radius:50%;background:var(--rule);vertical-align:.18em}
@@ -555,3 +566,8 @@ button.nb-date{appearance:none;border:1px solid var(--board-line);background:tra
 .chips-light .ico.is-none,.day-supply .ico.is-none{display:none}
 /* 누르면 전화가 걸리는 번호 */
 .tel{color:inherit;font-weight:600;text-decoration:underline;text-underline-offset:.15em;white-space:nowrap}
+/* 맨 윗줄이 좁을 때: 글자를 숨기고 그림만 */
+.top-slim .set-txt{display:none}
+.top-slim .parent-btn{padding:0 .65rem}
+.top-slimmer .lock-role{display:none}
+.top-slimmer .icon-btn.lock-btn{padding:0 .65rem}

@@ -285,7 +285,7 @@ var store={
   del:function(k){try{localStorage.removeItem(k);}catch(e){}}
 };
 /* 화면 아래에 보이는 버전. index.html의 app.js?v= 숫자와 같게 올려요 */
-var APP_VER='51';
+var APP_VER='52';
 var GH={cfg:store.get('fb.gh',null),sha:{},etag:{},busy:false,status:'',last:null};
 var OPS=GH.cfg?store.get('fb.ops',[]):[];
 var DB=(GH.cfg&&store.get('fb.db',null))||demoDB();
@@ -547,7 +547,7 @@ function gPick(fileId){
       var P=google.picker;
       var view=new P.DocsView(P.ViewId.DOCS).setMimeTypes('application/json').setIncludeFolders(false).setMode(P.DocsViewMode.LIST);
       if(fileId&&view.setFileIds)view.setFileIds(fileId);else view.setQuery('같이체크 가족 데이터');
-      new P.PickerBuilder().addView(view).setOAuthToken(tok).setDeveloperKey(G_KEY).setAppId(G_APPID).setLocale('ko')
+      new P.PickerBuilder().addView(view).setOAuthToken(tok).setDeveloperKey(G_KEY).setAppId(G_APPID).setOrigin(location.protocol+'//'+location.host).setLocale('ko')
         .enableFeature(P.Feature.NAV_HIDDEN).setTitle('같이체크 가족 파일을 눌러 고른 뒤 "선택"을 눌러 주세요')
         .setCallback(function(d){
           if(d.action===P.Action.PICKED&&d.docs&&d.docs[0])ok(d.docs[0].id);

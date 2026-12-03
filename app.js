@@ -832,8 +832,8 @@ function prepInfo(kid){
     if(plan.def.program)plain.push('방과후 '+plan.def.program.title+' '+plan.def.program.start+', '+plan.def.program.place);
   }
   return {date:n,items:items,done:items.filter(function(i){return checked(i.key);}).length,hot:notesFor(kid,n),plain:plain,weather:w,
-    title:morning?'오늘 준비':(addDays(d,1).getTime()===n.getTime()?'내일 준비':DOW[n.getDay()]+'요일 준비'),
-    tag:morning?'나가기 전 확인':(m>=1080?'지금 챙길 시간':'')};
+    title:morning?'나가기 전 준비':(addDays(d,1).getTime()===n.getTime()?'내일 준비':DOW[n.getDay()]+'요일 준비'),
+    tag:morning?'':(m>=1080?'지금 챙길 시간':'')};
 }
 function stageOf(points){var s=0;for(var i=0;i<STAGE_AT.length;i++)if(points>=STAGE_AT[i])s=i;return s;}
 /* 칭찬 스티커 판은 달마다 새로 시작하고, 목표는 그 달의 평일 수입니다 */
@@ -1205,13 +1205,12 @@ function accHead(kid,sec,title,meta,open,extra){
 function tweakBtn(kid,date,kind,row){
   if(state.mode!=='parent')return '';
   var name={day:'일정',todo:'할 일',prep:'준비물'}[kind];
-  var b='<button type="button" class="btn btn-sm tw-btn" data-act="tweak" data-kid="'+kid+'" data-day="'+ymd(date)+'" data-kind="'+kind+'" id="tw-'+kind+'-'+kid+'-'+ymd(date)+'" aria-label="'+fmtMD(date)+' '+name+', 이 날만 내용수정">'+(row?'이 날만 내용수정':'내용수정')+'</button>';
+  var b='<button type="button" class="btn btn-sm tw-btn" data-act="tweak" data-kid="'+kid+'" data-day="'+ymd(date)+'" data-kind="'+kind+'" id="tw-'+kind+'-'+kid+'-'+ymd(date)+'" aria-label="'+fmtMD(date)+' '+name+', 이 날만 내용수정">'+'내용수정</button>';
   return row?'<div class="tw-row">'+b+'</div>':' '+b;
 }
 function secDay(kid){
   var d=today(),nn=nowNext(kid),notes=notesFor(kid,d),open=accOpen(kid)==='day';
-  var pre=tprepTop(kid)?todayPrepHTML(kid,true):'';
-  var h=pre+accHead(kid,'day','오늘 일정',nn.plan?span12(nn.plan):(holiday(d)||'쉬는 날'),open);
+  var h=accHead(kid,'day','오늘 일정',nn.plan?span12(nn.plan):(holiday(d)||'쉬는 날'),open);
   if(notes.length)h+='<ul class="notes is-today">'+notes.map(function(x){return '<li class="is-hot">'+esc(x)+'</li>';}).join('')+'</ul>';
   if(!open)return h+'<p class="acc-sum">'+(nn.rest?'오늘은 쉬는 날이에요.':'지금 '+esc(nn.text)+(nn.sub?' '+nn.sub:''))+'</p>';
   if(nn.rest)return h+'<p class="empty">오늘은 정해진 일정이 없어요.</p>'+tweakBtn(kid,d,'day',true);
@@ -1243,12 +1242,12 @@ function secTodo(kid){
 /* 오늘 일정이 진행 중일 때(학교·학원에 있는 동안)는 오늘 챙긴 것을 칸 맨 위에 */
 function tprepTop(kid){var d=today(),plan=dayPlan(kid,d);return !!plan&&isSchool(d)&&nowMin()>=540&&nowMin()<toMin(plan.last);}
 function secPrep(kid){
-  var p=prepInfo(kid),w=p.weather,when=ymd(p.date)===ymd(today())?'오늘':nextLabel(p.date),isToday=ymd(p.date)===ymd(today()),top=!isToday&&tprepTop(kid);
-  return head('prep-title-'+kid,p.title,fmtMD(p.date)+' '+DOW[p.date.getDay()]+', '+p.done+' / '+p.items.length+' 챙김'+tweakBtn(kid,p.date,'prep'),p.tag)
+  var p=prepInfo(kid),w=p.weather,when=ymd(p.date)===ymd(today())?'오늘':nextLabel(p.date),isToday=ymd(p.date)===ymd(today());
+  return head('prep-title-'+kid,p.title,(isToday?'':fmtMD(p.date)+' '+DOW[p.date.getDay()]+', ')+p.done+' / '+p.items.length+' 챙김'+tweakBtn(kid,p.date,'prep'),p.tag)
     +(w.none?'<p class="hint wx-none">'+esc(w.none)+'</p>':'<div class="prep-weather">'+icon(w.sky)+'<span><b class="wx-day">'+when+' 날씨</b> '+esc(w.label)+tempsHTML(w)+'</span></div>')
     +(p.items.length?'<ul class="checks cols" data-group="prep" data-kid="'+kid+'">'+p.items.map(function(it,i){return checkRow('chk-'+kid+'-prep-'+i,it);}).join('')+'</ul>':'<p class="empty">따로 챙길 것이 없어요.</p>')
     +(p.hot.length?'<h3 class="sub">알아둘 것</h3><ul class="notes">'+p.hot.map(function(x){return '<li class="is-hot">'+esc(x)+'</li>';}).join('')+'</ul>':'')
-    +(isToday?prevNoticeHTML(kid):(top?'':todayPrepHTML(kid)));
+    ;
 }
 /* 등교한 뒤에는 준비 칸이 다음 날로 넘어가므로, 오늘 챙긴 것은 접어서 아래에 둠. 펼치면 다시 체크할 수 있음 */
 function todayPrepHTML(kid,top){
@@ -1259,15 +1258,16 @@ function todayPrepHTML(kid,top){
   if(open)return h+'<ul class="checks cols" data-group="tprep" data-kid="'+kid+'">'+items.map(function(it,i){return checkRow('chk-'+kid+'-tprep-'+i,it);}).join('')+'</ul></div>';
   return h+(miss.length?'<p class="ynote-keys"><span class="tp-lab">안 챙긴 것</span>'+miss.map(function(it){return '<span class="is-hot">'+esc(it.text)+'</span>';}).join('')+'</p>':'<p class="ynote-keys"><span class="tp-lab">다 챙겼어요</span></p>')+'</div>';
 }
+/* 따로 박스로 보이는 칸: 아침의 어제 알림장, 낮의 오늘 챙긴 것 */
+function secYnote(kid){return ymd(prepInfo(kid).date)===ymd(today())?prevNoticeHTML(kid):'';}
+function secTprep(kid){return tprepTop(kid)?todayPrepHTML(kid,true):'';}
 function prevNoticeHTML(kid){
   var d=today(),pd=prevSchool(d),items=(DB.notices[kid]||{})[ymd(pd)],open=!!state.ynote[kid];
   if(!items||!items.length)return '';
   var label=addDays(d,-1).getTime()===pd.getTime()?'어제':DOW[pd.getDay()]+'요일';
   var h='<div class="ynote"><button type="button" class="acc-btn" data-act="ynote" data-kid="'+kid+'" id="ynote-'+kid+'" aria-expanded="'+open+'"><span class="ynote-title">'+secIco('notice')+label+' 알림장</span>'+TRI+'<span class="sheet-meta">'+fmtMD(pd)+', '+items.length+'줄</span></button>';
   if(open)return h+'<ol class="note-lines is-small">'+items.map(function(it){return '<li><span class="line">'+esc(it.raw)+'</span></li>';}).join('')+'</ol></div>';
-  return h+'<p class="ynote-keys">'+items.filter(function(it){return it.kind!=='info';}).map(function(it){
-    return '<span class="'+(it.kind==='supply'||it.kind==='note'?'is-hot':'')+'">'+esc(it.text.length>15?it.text.slice(0,14)+'…':it.text)+'</span>';
-  }).join('')+'</p></div>';
+  return h+'</div>';
 }
 /* 보여 줄 알림장: 오늘(쉬는 날이면 가장 최근 등교일) 것. 없으면 비어 있다고 보고 붙여넣기를 먼저 권합니다 */
 function noticeDay(){var d=today();return ymd(isSchool(d)?d:prevSchool(d));}
@@ -1282,7 +1282,8 @@ function secNotice(kid){
     +'<div class="row-btns"><button type="button" class="btn btn-sm'+(parent?' btn-primary':'')+'" data-act="note" data-kid="'+kid+'" id="note-btn-'+kid+'">'+(parent?'알림장 붙여넣기':'지난 알림장 보기')+'</button></div>';
 }
 function panel(kid,name,cls){
-  var body={day:function(k){return secDay(k)+secNotice(k);},todo:secTodo,prep:secPrep,next:secNext}[name](kid);
+  function box(h,cls){return h?'<div class="sbox'+(cls?' '+cls:'')+'">'+h+'</div>':'';}
+  var body={day:function(k){return box(secTprep(k),'is-tprep')+box(secDay(k))+box(secNotice(k));},todo:secTodo,prep:function(k){var y=secYnote(k);return y?box(y,'is-ynote')+box(secPrep(k)):secPrep(k);},next:secNext}[name](kid);
   return '<section class="sheet '+cls+'" data-panel="'+name+'" aria-labelledby="'+name+'-title-'+kid+'">'+body+'</section>';
 }
 function petPickHTML(kid,r){
@@ -1349,11 +1350,17 @@ function chipsNext(kid){
     +chips(np.plan.items,null);
 }
 function kidCard(kid){
-  var k=kidOf(kid),nn=nowNext(kid),ph=phaseOf(kid),f=FOCUS[ph],r=rw(kid),d=today(),order=ph==='morning'?['prep','day','todo','notice','next']:['day','todo','prep','notice','next'];
-  var S={day:secDay,todo:secTodo,prep:secPrep,notice:secNotice,next:chipsNext};
+  var k=kidOf(kid),nn=nowNext(kid),ph=phaseOf(kid),f=FOCUS[ph].concat(['ynote','tprep']),r=rw(kid),d=today(),order=ph==='morning'?['ynote','prep','day','todo','notice','next']:['tprep','day','todo','prep','notice','next'];
+  var S={ynote:secYnote,tprep:secTprep,day:secDay,todo:secTodo,prep:secPrep,notice:secNotice,next:chipsNext};
+  /* 분류마다 옅은 테두리 박스, 지금 시간대에 볼 칸들은 진한 테두리 하나로 묶음 */
+  var secs=order.map(function(n){var h=S[n](kid);return h?{n:n,f:f.indexOf(n)>=0&&FOCUS[ph].length>0,h:'<div class="kc-sec" data-panel="'+n+'">'+h+'</div>'}:null;}).filter(Boolean),body='',grp='';
+  secs.forEach(function(x,i){
+    if(x.f){grp+=x.h;if(!(secs[i+1]&&secs[i+1].f)){body+='<div class="kc-focus">'+grp+'</div>';grp='';}}
+    else body+=x.h;
+  });
   return '<section class="sheet is-accent kc" data-kid="'+kid+'" data-phase="'+ph+'" aria-labelledby="kc-'+kid+'"><div class="sheet-head kc-head"><h2 id="kc-'+kid+'" class="kc-name">'+esc(k.name)+'</h2>'
     +'<span class="kc-now"><b>지금</b> '+esc(nn.text)+(nn.sub?' '+nn.sub:'')+' <b>다음</b> '+(nn.nextTime?nn.nextTime+' ':'')+esc(nn.next)+'</span></div>'
-    +'<div class="kc-body">'+order.map(function(n){return '<div class="kc-sec'+(f.indexOf(n)>=0?' is-focus':'')+'" data-panel="'+n+'">'+S[n](kid)+'</div>';}).join('')+'</div>'
+    +'<div class="kc-body">'+body+'</div>'
     +'<div class="kc-foot"><p class="kc-reward">'+(d.getMonth()+1)+'월 칭찬 스티커 '+Math.min(monthGoal(d),stickerCount(r,d))+' / '+monthGoal(d)+' · '+(PET_NAME[r.pet]||'강아지')+' '+STAGE_NAME[stageOf(r.points)]+'</p>'
     +'<div class="row-btns"><button type="button" class="btn btn-sm" data-act="detail" data-kid="'+kid+'" id="detail-'+kid+'">'+esc(k.name)+'만 보기</button></div></div></section>';
 }

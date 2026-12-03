@@ -711,3 +711,21 @@ button.nb-time{appearance:none;display:inline-flex;align-items:center;gap:.35rem
 .acc-extra{display:inline-flex;margin-left:1rem;margin-right:auto}
 .acc-row .sheet-meta{margin-left:auto}
 .ynote .acc-btn .tri{margin-right:.2rem}
+
+/* 분류마다 박스 하나: 옅은 아이 색 테두리. 지금 시간대에 볼 칸들은 진한 테두리 하나로 묶음 */
+.app{--sec-line:#D9DFDB}
+@supports (color:color-mix(in srgb,red 50%,white)){[data-kid]{--sec-line:color-mix(in srgb,var(--kid) 30%,#fff)}}
+.kc-sec{border:1.5px solid var(--sec-line);border-radius:.7rem;background:var(--paper);padding:.35rem .55rem .45rem}
+.kc-sec + .kc-sec{border-top:1.5px solid var(--sec-line);margin-top:0;padding-top:.35rem}
+.kc-focus{min-width:0;display:grid;gap:.45rem;align-content:start;padding:.4rem;border:2.5px solid var(--kid);border-radius:.85rem;background:var(--kid-tint)}
+.kc-focus .kc-sec{border-color:var(--sec-line)}
+.kc-focus h2,.kc-focus .acc-title,.kc-focus .ynote-title{color:var(--kid-ink)}
+.kc-focus .sec-ico{background:var(--kid);color:#fff}
+.sbox{border:1.5px solid var(--sec-line);border-radius:.7rem;padding:.35rem .55rem .45rem;min-width:0}
+.sbox + .sbox{margin-top:.5rem}
+.sbox .ynote,.sbox .tprep.is-top{margin:0;padding:0;border:0}
+.sbox .acc-row ~ .acc-row{margin-top:0;padding-top:0;border-top:0}
+.kc-sec .ynote{margin:0;padding:0;border:0}
+/* 오늘의 할 일: 줄 사이 선 없이 */
+.checks.two li{border-top:0}
+[data-panel="todo"] > .sheet-head + .checks,.kc-sec[data-panel="todo"] .checks{margin-top:.15rem}

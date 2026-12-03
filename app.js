@@ -27,7 +27,9 @@ var WEATHER={
 };
 /* 날짜가 고정된 공휴일만. 설날, 추석, 대체공휴일은 캘린더 연동 때 받습니다 */
 var HOLIDAYS={'01-01':'신정','03-01':'삼일절','05-05':'어린이날','06-06':'현충일','08-15':'광복절','10-03':'개천절','10-09':'한글날','12-25':'성탄절'};
-var STAGE_AT=[0,4,12,24,40],STAGE_NAME=['알','알에서 나오는 중','아기','어린이','어른'],PET_NAME={dog:'강아지',tiger:'호랑이'};
+/* 펫은 달마다 새로 골라 키움. 한 달 안에 어른이 될 수 있도록 단계 문턱을 정함 */
+var STAGE_AT=[0,3,10,20,32],STAGE_NAME=['알','알에서 나오는 중','아기','어린이','어른'],
+  PET_NAME={dog:'강아지',tiger:'호랑이',cat:'고양이',rabbit:'토끼',bear:'곰',panda:'판다',fox:'여우',hamster:'햄스터'},PET_ORDER=['dog','tiger','cat','rabbit','bear','panda','fox','hamster'];
 var SAME={};
 
 /* ---------- 도구 ---------- */
@@ -73,10 +75,40 @@ var CHEV='<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor
 /* ---------- 펫 그림: 알, 알에서 나오는 중, 아기, 어린이, 어른 ---------- */
 var PETC={
   dog:{body:'#F2D2A2',dark:'#B9793D',belly:'#FFF6E6',line:'#3A2A1E',egg:'#FBF1DE',rim:'#E3CFA8'},
-  tiger:{body:'#F5A23B',dark:'#3B2A1A',belly:'#FFF3DD',line:'#3B2A1A',egg:'#FBD9A0',rim:'#E9B872'}
+  tiger:{body:'#F5A23B',dark:'#3B2A1A',belly:'#FFF3DD',line:'#3B2A1A',egg:'#FBD9A0',rim:'#E9B872'},
+  cat:{body:'#C9CDD3',dark:'#6F7680',belly:'#FFFFFF',line:'#2E3238',egg:'#EEF0F3',rim:'#C9CDD3',ear:'pointy',tail:'thin',mark:'cat'},
+  rabbit:{body:'#FFFFFF',dark:'#E7C9CF',belly:'#FFF1F3',line:'#3A2E30',egg:'#FFF4F6',rim:'#EBCFD5',ear:'long',tail:'puff'},
+  bear:{body:'#A8754A',dark:'#6E4628',belly:'#E8C9A4',line:'#2E1E12',egg:'#EBD6BE',rim:'#C9A47E',ear:'round',tail:'short'},
+  panda:{body:'#FFFFFF',dark:'#2C2C2C',belly:'#FFFFFF',line:'#2C2C2C',egg:'#F4F4F2',rim:'#CFCFCB',ear:'round',tail:'short',mark:'panda'},
+  fox:{body:'#E8823A',dark:'#5A3420',belly:'#FFF6EC',line:'#2E1C12',egg:'#F9DCC3',rim:'#E9A876',ear:'pointy',tail:'bushy',mark:'fox'},
+  hamster:{body:'#F1C88F',dark:'#C98F4E',belly:'#FFF8EC',line:'#3A2A1E',egg:'#FBEBD2',rim:'#E8CB9E',ear:'small',tail:'puff',mark:'cheeks'}
 };
+/* 강아지와 호랑이 말고는 귀, 꼬리, 무늬를 골라 끼워서 그림 */
+function petEars(c){
+  var s='';
+  if(c.ear==='pointy')s+='<path d="M-35 -100L-27 -135L-8 -119Z" fill="'+c.body+'"/><path d="M35 -100L27 -135L8 -119Z" fill="'+c.body+'"/><path d="M-29 -108L-25 -125L-15 -117Z" fill="#F4B8C0"/><path d="M29 -108L25 -125L15 -117Z" fill="#F4B8C0"/>';
+  else if(c.ear==='long')s+='<ellipse cx="-14" cy="-134" rx="9" ry="27" transform="rotate(-8 -14 -134)" fill="'+c.body+'" stroke="'+c.rim+'" stroke-width="1.5"/><ellipse cx="14" cy="-134" rx="9" ry="27" transform="rotate(8 14 -134)" fill="'+c.body+'" stroke="'+c.rim+'" stroke-width="1.5"/><ellipse cx="-14" cy="-132" rx="4" ry="19" transform="rotate(-8 -14 -132)" fill="#F4B8C0"/><ellipse cx="14" cy="-132" rx="4" ry="19" transform="rotate(8 14 -132)" fill="#F4B8C0"/>';
+  else if(c.ear==='round')s+='<circle cx="-27" cy="-116" r="12" fill="'+(c.mark==='panda'?c.dark:c.body)+'"/><circle cx="27" cy="-116" r="12" fill="'+(c.mark==='panda'?c.dark:c.body)+'"/>'+(c.mark==='panda'?'':'<circle cx="-27" cy="-115" r="6" fill="'+c.belly+'"/><circle cx="27" cy="-115" r="6" fill="'+c.belly+'"/>');
+  else if(c.ear==='small')s+='<circle cx="-27" cy="-113" r="9" fill="'+c.dark+'"/><circle cx="27" cy="-113" r="9" fill="'+c.dark+'"/><circle cx="-27" cy="-112" r="5" fill="#F4B8C0"/><circle cx="27" cy="-112" r="5" fill="#F4B8C0"/>';
+  return s;
+}
 function petHead(k,adult){
   var c=PETC[k],s='';
+  if(c.ear){
+    s+=petEars(c)+'<circle cx="0" cy="-88" r="36" fill="'+c.body+'"'+(c.body==='#FFFFFF'?' stroke="'+c.rim+'" stroke-width="1.5"':'')+'/>';
+    if(c.mark==='cat')s+='<path d="M0 -123v9M-9 -121l2 8M9 -121l-2 8" stroke="'+c.dark+'" stroke-width="3.5" stroke-linecap="round" fill="none"/>';
+    if(c.mark==='fox')s+='<path d="M-36 -86Q-20 -60 0 -66Q20 -60 36 -86Q30 -60 0 -54Q-30 -60 -36 -86Z" fill="'+c.belly+'"/>';
+    if(c.mark==='panda')s+='<ellipse cx="-15" cy="-92" rx="10" ry="12" transform="rotate(25 -15 -92)" fill="'+c.dark+'"/><ellipse cx="15" cy="-92" rx="10" ry="12" transform="rotate(-25 15 -92)" fill="'+c.dark+'"/>';
+    s+='<ellipse cx="0" cy="-76" rx="17" ry="12" fill="'+c.belly+'"/>';
+    if(c.mark==='cheeks')s+='<circle cx="-24" cy="-76" r="11" fill="'+c.belly+'"/><circle cx="24" cy="-76" r="11" fill="'+c.belly+'"/>';
+    var eye=c.mark==='panda'?'#fff':c.line;
+    s+='<circle cx="-14" cy="-94" r="4.5" fill="'+eye+'"/><circle cx="14" cy="-94" r="4.5" fill="'+eye+'"/>'
+      +(c.mark==='panda'?'<circle cx="-14" cy="-94" r="2.6" fill="'+c.line+'"/><circle cx="14" cy="-94" r="2.6" fill="'+c.line+'"/>':'<circle cx="-12.5" cy="-95.5" r="1.4" fill="#fff"/><circle cx="15.5" cy="-95.5" r="1.4" fill="#fff"/>')
+      +'<ellipse cx="0" cy="-81" rx="5" ry="3.5" fill="'+(k==='rabbit'||k==='hamster'?'#E58C9A':c.line)+'"/><path d="M-6 -74q6 6 12 0" stroke="'+c.line+'" stroke-width="2" stroke-linecap="round" fill="none"/>'
+      +'<circle cx="-24" cy="-79" r="5" fill="#F2A0A0" opacity=".55"/><circle cx="24" cy="-79" r="5" fill="#F2A0A0" opacity=".55"/>';
+    if(c.mark==='cat'||k==='rabbit')s+='<path d="M-19 -80h-13M-19 -75l-12 3M19 -80h13M19 -75l12 3" stroke="'+c.line+'" stroke-width="1.2" stroke-linecap="round" opacity=".7"/>';
+    return s;
+  }
   if(k==='dog'){
     s+='<ellipse cx="-33" cy="-92" rx="13" ry="23" transform="rotate(18 -33 -92)" fill="'+c.dark+'"/><ellipse cx="33" cy="-92" rx="13" ry="23" transform="rotate(-18 33 -92)" fill="'+c.dark+'"/>'
       +'<circle cx="0" cy="-88" r="36" fill="'+c.body+'"/><ellipse cx="14" cy="-96" rx="11" ry="12" fill="#DDAE72"/>';
@@ -94,6 +126,20 @@ function petHead(k,adult){
 }
 function petBody(k,adult){
   var c=PETC[k],s='';
+  if(c.ear){
+    var edge=c.body==='#FFFFFF'?' stroke="'+c.rim+'" stroke-width="1.5"':'';
+    if(c.tail==='thin')s+='<path d="M30 -24q30 0 26 -30q-2 -12 8 -14" stroke="'+c.body+'" stroke-width="8" stroke-linecap="round" fill="none"/><path d="M60 -66q4 -2 6 -1" stroke="'+c.dark+'" stroke-width="8" stroke-linecap="round"/>';
+    else if(c.tail==='bushy')s+='<ellipse cx="44" cy="-34" rx="14" ry="27" transform="rotate(35 44 -34)" fill="'+c.body+'"/><ellipse cx="56" cy="-52" rx="7" ry="10" transform="rotate(35 56 -52)" fill="'+c.belly+'"/>';
+    else if(c.tail==='puff')s+='<circle cx="34" cy="-18" r="10" fill="'+c.belly+'" stroke="'+c.rim+'" stroke-width="1.5"/>';
+    else if(c.tail==='short')s+='<circle cx="35" cy="-22" r="8" fill="'+(c.mark==='panda'?c.dark:c.body)+'"/>';
+    s+='<ellipse cx="0" cy="-34" rx="38" ry="33" fill="'+c.body+'"'+edge+'/>';
+    if(c.mark==='panda')s+='<ellipse cx="-30" cy="-40" rx="10" ry="17" transform="rotate(20 -30 -40)" fill="'+c.dark+'"/><ellipse cx="30" cy="-40" rx="10" ry="17" transform="rotate(-20 30 -40)" fill="'+c.dark+'"/>';
+    if(c.mark==='cat')s+='<path d="M-36 -42q8 1 11 6M36 -42q-8 1 -11 6" stroke="'+c.dark+'" stroke-width="3.5" stroke-linecap="round" fill="none"/>';
+    var foot=c.mark==='panda'?c.dark:c.body;
+    s+='<ellipse cx="0" cy="-27" rx="22" ry="23" fill="'+c.belly+'"/><ellipse cx="-17" cy="-4" rx="12" ry="7" fill="'+foot+'"'+edge+'/><ellipse cx="17" cy="-4" rx="12" ry="7" fill="'+foot+'"'+edge+'/>';
+    if(adult)s+='<path d="M-24 -57q24 11 48 0" stroke="#D2362D" stroke-width="6" stroke-linecap="round" fill="none"/><circle cx="0" cy="-49" r="5" fill="#F3D46B"/>';
+    return s;
+  }
   if(k==='dog')s+='<path d="M32 -28q26 -4 22 -34" stroke="'+c.dark+'" stroke-width="10" stroke-linecap="round" fill="none"/>';
   else s+='<path d="M32 -26q30 -2 24 -38" stroke="'+c.body+'" stroke-width="10" stroke-linecap="round" fill="none"/><path d="M51 -40l9 -2M54 -52l8 2" stroke="'+c.dark+'" stroke-width="4" stroke-linecap="round"/>';
   s+='<ellipse cx="0" cy="-34" rx="38" ry="33" fill="'+c.body+'"/>';
@@ -107,7 +153,7 @@ function petSVG(k,stage){
   var c=PETC[k],inner='<ellipse cx="0" cy="0" rx="46" ry="7" fill="#000" opacity=".08"/>';
   if(stage===0){
     inner+='<ellipse cx="0" cy="-50" rx="38" ry="50" fill="'+c.egg+'" stroke="'+c.rim+'" stroke-width="2"/>'
-      +(k==='dog'?'<circle cx="-14" cy="-68" r="8" fill="#B9793D" opacity=".75"/><circle cx="14" cy="-42" r="10" fill="#B9793D" opacity=".75"/><circle cx="-12" cy="-24" r="6" fill="#B9793D" opacity=".75"/>'
+      +(k==='dog'||c.ear?'<circle cx="-14" cy="-68" r="8" fill="'+(c.ear?c.dark:'#B9793D')+'" opacity=".75"/><circle cx="14" cy="-42" r="10" fill="'+(c.ear?c.dark:'#B9793D')+'" opacity=".75"/><circle cx="-12" cy="-24" r="6" fill="'+(c.ear?c.dark:'#B9793D')+'" opacity=".75"/>'
         :'<path d="M-30 -66q12 4 17 14M-34 -40q12 2 17 10M30 -62q-12 4 -17 14M33 -36q-12 2 -17 10" stroke="#3B2A1A" stroke-width="5" stroke-linecap="round" fill="none"/>');
   }else if(stage===1){
     inner+='<g transform="translate(0,30) scale(.8)">'+petHead(k,false)+'</g>'
@@ -118,6 +164,7 @@ function petSVG(k,stage){
   return '<svg viewBox="-70 -140 140 150" role="img" aria-label="'+PET_NAME[k]+', '+STAGE_NAME[stage]+'">'+inner+'</svg>';
 }
 function stickerSVG(k){
+  if(PETC[k]&&PETC[k].ear){var c=PETC[k];return '<svg viewBox="-46 -148 92 92" aria-hidden="true"><circle cx="0" cy="-102" r="45" fill="'+c.egg+'" stroke="'+c.rim+'"/><g transform="translate(0,-102) scale(.78) translate(0,92)">'+petHead(k,false)+'</g></svg>';}
   if(k==='tiger')return '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#F5A23B"/><path d="M12 2.5v4.5M7.6 3.8l1.4 3.8M16.4 3.8l-1.4 3.8" stroke="#3B2A1A" stroke-width="1.6" stroke-linecap="round"/><circle cx="8.5" cy="12" r="1.3" fill="#3B2A1A"/><circle cx="15.5" cy="12" r="1.3" fill="#3B2A1A"/><ellipse cx="12" cy="16" rx="3.6" ry="2.6" fill="#FFF3DD"/><ellipse cx="12" cy="15" rx="1.2" ry=".9" fill="#3B2A1A"/></svg>';
   return '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#FBF1DE" stroke="#B9793D"/><ellipse cx="12" cy="15" rx="4.5" ry="3.6" fill="#B9793D"/><circle cx="7" cy="11.2" r="1.9" fill="#B9793D"/><circle cx="10.2" cy="8" r="1.9" fill="#B9793D"/><circle cx="13.8" cy="8" r="1.9" fill="#B9793D"/><circle cx="17" cy="11.2" r="1.9" fill="#B9793D"/></svg>';
 }
@@ -216,7 +263,9 @@ function demoDB(){
   };
   var nd=isSchool(d)?d:prevSchool(d),notices={a:{},b:{}};
   notices.a[ymd(nd)]=parseNotice('1. 수학익힘 46~47쪽 풀기\n2.(금)받아쓰기 시험\n3. 내일 리코더 가져오기\n4. 계단에서 뛰지 않아요',nd).items;
-  var st={checks:{},rewards:{a:{points:12,stickers:{},care:{},ok:{}},b:{points:4,stickers:{},care:{},ok:{}}}};
+  var lm=ymd(new Date(d.getFullYear(),d.getMonth()-1,1)).slice(0,7),lm2=ymd(new Date(d.getFullYear(),d.getMonth()-2,1)).slice(0,7),hist={a:{},b:{}};
+  hist.a[lm]={pet:'rabbit',points:34};hist.a[lm2]={pet:'cat',points:22};hist.b[lm]={pet:'bear',points:15};
+  var st={checks:{},rewards:{a:{points:12,stickers:{},care:{},ok:{},month:ymd(d).slice(0,7),history:hist.a},b:{points:4,stickers:{},care:{},ok:{},month:ymd(d).slice(0,7),history:hist.b}}};
   /* 이번 달에 지나간 평일에는 스티커가 찍혀 있는 모습 */
   for(var x=new Date(d.getFullYear(),d.getMonth(),1),i=0;ymd(x)<ymd(d);x=addDays(x,1)){
     if(!isSchool(x))continue;
@@ -258,7 +307,15 @@ function applyOp(d,op){
     if(op.on){r.ok[op.day]=1;r.stickers[op.day]=1;}
     else if(!(r.care[op.day]&&r.care[op.day].food)){delete r.ok[op.day];delete r.stickers[op.day];}
   }
-  else if(t==='care'){r=prog(d,op.kid);r.care[op.day]=r.care[op.day]||{};if(!r.care[op.day][op.care]){r.care[op.day][op.care]=1;r.points++;}}
+  else if(t==='care'){r=prog(d,op.kid);if(!r.month)r.month=op.day.slice(0,7);r.care[op.day]=r.care[op.day]||{};if(!r.care[op.day][op.care]){r.care[op.day][op.care]=1;r.points++;}}
+  else if(t==='pet-set'){r=prog(d,op.kid);r.pet=op.pet;}
+  else if(t==='pet-new'){
+    /* 지난달 펫은 앨범에 넣고, 새 펫은 알부터 */
+    r=prog(d,op.kid);
+    if(r.month===op.month)return;
+    if(r.month){r.history=r.history||{};r.history[r.month]={pet:r.pet||op.prev,points:r.points};}
+    r.pet=op.pet;r.points=0;r.month=op.month;
+  }
   else if(t==='notice'){d[op.kid]=d[op.kid]||{};d[op.kid][op.day]=op.items;}
   else if(t==='info-save'){d.info=d.info||[];for(i=0;i<d.info.length;i++)if(d.info[i].id===op.card.id)break;d.info[i]=op.card;}
   else if(t==='info-order'){
@@ -516,10 +573,14 @@ function studyList(kid,w){return (((fam().study||{})[kid]||{})[w]||[]).map(funct
 function choreList(kid,w){return (((fam().chores||{})[kid]||{})[w]||[]).slice();}
 function studyNames(kid,w){return studyList(kid,w).map(function(s){return s.opt?'('+s.t+')':s.t;}).join(', ');}
 function subjColor(name){var S=fam().subjects||{};for(var k in S){if(name.indexOf(k)===0)return S[k];}return '';}
+function curMonth(){return ymd(today()).slice(0,7);}
+/* 지난달에 키우던 펫이 있고 이번 달 펫을 아직 안 골랐으면 고르기부터 */
+function needPick(r){return !!r.month&&r.month<curMonth();}
 function checked(key){return !!(DB.state.checks||{})[key];}
 function rw(kid){
   var s=(fam().rewards||{})[kid]||{},p=prog(DB.state,kid);
-  return {pet:s.pet||'dog',points:p.points,stickers:p.stickers,care:p.care,ok:p.ok};
+  var pet=PETC[p.pet]?p.pet:(PETC[s.pet]?s.pet:'dog');
+  return {pet:pet,points:p.points,stickers:p.stickers,care:p.care,ok:p.ok,month:p.month||'',history:p.history||{}};
 }
 function nowMin(){if(state.fakeMin!=null)return state.fakeMin;var d=new Date();return d.getHours()*60+d.getMinutes();}
 function kidsInView(){return state.mode==='kid'?[state.kid]:(state.pkid==='both'?kids().map(function(k){return k.id;}):[state.pkid]);}
@@ -619,12 +680,17 @@ function nowNext(kid){
   o.plan=plan;o.tm=tm;
   return o;
 }
-function prepInfo(kid){
-  var d=today(),m=nowMin(),morning=isSchool(d)&&!!dayPlan(kid,d)&&m<540,np=nextPlan(kid,d),n=morning?d:(np?np.date:nextSchool(d)),t=ymd(n),w=weatherFor(n);
-  var items=suppliesFor(kid,n);
+function prepItems(kid,n,w){
+  var t=ymd(n),items=suppliesFor(kid,n);
+  w=w||weatherFor(n);
   if(w.umbrella&&tweakOf(kid,n,'prep').skip.indexOf('우산')<0)items.unshift({text:'우산',src:'날씨',hot:true});
   items=uniq(items);
   items.forEach(function(it){it.key=kid+'|prep|'+t+'|'+it.text;});
+  return items;
+}
+function prepInfo(kid){
+  var d=today(),m=nowMin(),morning=isSchool(d)&&!!dayPlan(kid,d)&&m<540,np=nextPlan(kid,d),n=morning?d:(np?np.date:nextSchool(d)),t=ymd(n),w=weatherFor(n);
+  var items=prepItems(kid,n,w);
   var plan=dayPlan(kid,n),plain=[];
   if(plan){
     plain.push(plan.first+' '+plan.items[0].title);
@@ -645,7 +711,8 @@ function stickerCount(r,d){var pre=ymd(d).slice(0,7);return Object.keys(r.sticke
 /* 하루의 순서: 아이가 다 체크하면 물, 부모가 확인하면 먹이와 스티커 */
 function dayReward(kid){
   var r=rw(kid),t=ymd(today()),s=todoState(kid),care=r.care[t]||{},ok=!!r.ok[t];
-  return {r:r,day:t,all:s.all,ok:ok,care:care,canWater:(s.all||ok)&&!care.water,canFood:ok&&!care.food};
+  var pick=needPick(r);
+  return {r:r,day:t,all:s.all,ok:ok,care:care,pick:pick,canWater:!pick&&(s.all||ok)&&!care.water,canFood:!pick&&ok&&!care.food};
 }
 
 /* ---------- 그리기: 위쪽 ---------- */
@@ -946,8 +1013,11 @@ function supplyIcon(text){
 /*END-SUPPLY-ICONS*/
 function supplyIco(text){var e=supplyIcon(text);return '<span class="ico'+(e?'':' is-none')+'" aria-hidden="true">'+e+'</span>';}
 function checkRow(id,item){
-  var c=item.study?subjColor(item.text):'',ico=/\|prep\|/.test(item.key||'')?supplyIco(item.text):'';
-  return '<li><label class="check" for="'+id+'"><input type="checkbox" id="'+id+'" data-key="'+esc(item.key)+'"'+(checked(item.key)?' checked':'')+(readOnly()?' disabled':'')+'><span class="box" aria-hidden="true"></span><span class="txt'+(item.hot?' is-hot-txt':'')+'">'+(c?'<span class="subj" style="background:'+c+'"></span>':'')+ico+esc(item.text)+'</span><span class="src'+(item.hot?' is-hot':'')+'">'+esc(item.src)+'</span></label></li>';
+  var todo=/\|todo\|/.test(item.key||''),c=item.study?subjColor(item.text):'',ico=/\|prep\|/.test(item.key||'')?supplyIco(item.text):'';
+  /* 할 일은 모두 앞에 점을 붙여 줄을 맞춤. 과목은 과목 색, 그 밖은 회색 */
+  if(todo&&!c)c='#B8C2BC';
+  var wide=todo&&(item.hot||item.text.length>7);
+  return '<li'+(wide?' class="is-wide"':'')+'><label class="check" for="'+id+'"><input type="checkbox" id="'+id+'" data-key="'+esc(item.key)+'"'+(checked(item.key)?' checked':'')+(readOnly()?' disabled':'')+'><span class="box" aria-hidden="true"></span><span class="txt'+(item.hot?' is-hot-txt':'')+'">'+(c?'<span class="subj" style="background:'+c+'"></span>':'')+ico+esc(item.text)+'</span><span class="src'+(item.hot?' is-hot':'')+'">'+esc(item.src)+'</span></label></li>';
 }
 /* 칸 속 내용: 아이 화면의 칸과 "둘 다" 카드가 같이 씁니다 */
 function apGroups(parts,tag,cls){
@@ -1016,7 +1086,7 @@ function secTodo(kid){
   if(q.ok)line='<div class="done-line'+(state.justDone===kid?' pop':'')+'"><span>부모님이 확인했어요. 칭찬 스티커를 받았어요.</span><span class="stamp" role="img" aria-label="참 잘했어요 도장">참<br>잘했어요</span></div>';
   else if(s.all)line='<div class="done-line"><span>다 했어요. 물을 줄 수 있어요. 부모님이 확인하면 스티커를 받아요.</span></div>';
   return head('todo-title-'+kid,'오늘의 할 일',(s.need?s.done+' / '+s.need+' 완료':'')+tweakBtn(kid,today(),'todo'))
-    +(s.items.length?'<ul class="checks" data-group="todo" data-kid="'+kid+'">'+s.items.map(function(it,i){return checkRow('chk-'+kid+'-todo-'+i,it);}).join('')+'</ul>':'<p class="empty">오늘 할 일이 아직 없어요.</p>')
+    +(s.items.length?'<ul class="checks two" data-group="todo" data-kid="'+kid+'">'+s.items.map(function(it,i){return checkRow('chk-'+kid+'-todo-'+i,it);}).join('')+'</ul>':'<p class="empty">오늘 할 일이 아직 없어요.</p>')
     +line+(state.mode==='parent'?confirmHTML(kid):'');
 }
 function secPrep(kid){
@@ -1025,7 +1095,16 @@ function secPrep(kid){
     +(w.none?'<p class="hint wx-none">'+esc(w.none)+'</p>':'<div class="prep-weather">'+icon(w.sky)+'<span><b class="wx-day">'+when+' 날씨</b> '+esc(w.label)+tempsHTML(w)+'</span></div>')
     +(p.items.length?'<ul class="checks cols" data-group="prep" data-kid="'+kid+'">'+p.items.map(function(it,i){return checkRow('chk-'+kid+'-prep-'+i,it);}).join('')+'</ul>':'<p class="empty">따로 챙길 것이 없어요.</p>')
     +(p.hot.length?'<h3 class="sub">알아둘 것</h3><ul class="notes">'+p.hot.map(function(x){return '<li class="is-hot">'+esc(x)+'</li>';}).join('')+'</ul>':'')
-    +(ymd(p.date)===ymd(today())?prevNoticeHTML(kid):'');
+    +(ymd(p.date)===ymd(today())?prevNoticeHTML(kid):todayPrepHTML(kid));
+}
+/* 등교한 뒤에는 준비 칸이 다음 날로 넘어가므로, 오늘 챙긴 것은 접어서 아래에 둠. 펼치면 다시 체크할 수 있음 */
+function todayPrepHTML(kid){
+  var d=today(),items=isSchool(d)&&dayPlan(kid,d)?prepItems(kid,d):[];
+  if(!items.length)return '';
+  var open=!!(state.tprep||{})[kid],done=items.filter(function(i){return checked(i.key);}),miss=items.filter(function(i){return !checked(i.key);});
+  var h='<div class="ynote tprep"><button type="button" class="acc-btn" data-act="tprep" data-kid="'+kid+'" id="tprep-'+kid+'" aria-expanded="'+open+'"><span class="ynote-title">오늘 챙긴 것</span><span class="sheet-meta">'+done.length+' / '+items.length+' 챙김</span>'+CHEV+'</button>';
+  if(open)return h+'<ul class="checks cols" data-group="tprep" data-kid="'+kid+'">'+items.map(function(it,i){return checkRow('chk-'+kid+'-tprep-'+i,it);}).join('')+'</ul></div>';
+  return h+(miss.length?'<p class="ynote-keys"><span class="tp-lab">안 챙긴 것</span>'+miss.map(function(it){return '<span class="is-hot">'+esc(it.text)+'</span>';}).join('')+'</p>':'<p class="ynote-keys"><span class="tp-lab">다 챙겼어요</span></p>')+'</div>';
 }
 function prevNoticeHTML(kid){
   var d=today(),pd=prevSchool(d),items=(DB.notices[kid]||{})[ymd(pd)],open=!!state.ynote[kid];
@@ -1053,25 +1132,48 @@ function panel(kid,name,cls){
   var body={day:function(k){return secDay(k)+secNotice(k);},todo:secTodo,prep:secPrep,next:secNext}[name](kid);
   return '<section class="sheet '+cls+'" data-panel="'+name+'" aria-labelledby="'+name+'-title-'+kid+'">'+body+'</section>';
 }
+function petPickHTML(kid,r){
+  var off=readOnly(),prev=PET_NAME[r.pet]||'강아지',m=today().getMonth()+1;
+  return '<div class="pet-pick"><p class="pet-say">'+m+'월에 키울 친구를 골라요. 지난달 친구 '+prev+'는 앨범에 들어가요.</p>'
+    +(off?'<p class="hint">아이 기기나 부모 화면에서 고를 수 있어요.</p>':'')
+    +'<div class="pet-opts" role="group" aria-label="이번 달에 키울 친구">'+PET_ORDER.map(function(k){
+      return '<button type="button" class="pet-opt" data-act="pet-pick" data-kid="'+kid+'" data-pet="'+k+'" id="pet-pick-'+kid+'-'+k+'"'+(off?' disabled':'')+'>'+petSVG(k,3)+'<span>'+PET_NAME[k]+'</span></button>';
+    }).join('')+'</div></div>';
+}
+function albumBtn(kid,r){
+  var n=Object.keys(r.history).length;
+  return n?'<button type="button" class="btn btn-sm pet-album" data-act="album" data-kid="'+kid+'" id="album-'+kid+'">지난 친구들 '+n+'</button>':'';
+}
+function albumModal(kid){
+  var r=rw(kid),months=Object.keys(r.history).sort().reverse();
+  return '<div class="sheet-head"><h2 id="modal-title">'+esc(kidOf(kid).name)+'의 지난 친구들</h2><span class="sheet-meta">'+months.length+'마리</span></div>'
+    +'<div class="album">'+months.map(function(mo){
+      var h=r.history[mo],st=stageOf(h.points||0),p=mo.split('-');
+      return '<figure class="album-card"><div class="album-art">'+petSVG(h.pet,st)+'</div><figcaption><b>'+p[0]+'년 '+(+p[1])+'월</b><span>'+(PET_NAME[h.pet]||'강아지')+', '+STAGE_NAME[st]+'</span><span class="sheet-meta">돌봐 준 횟수 '+(h.points||0)+'번</span></figcaption></figure>';
+    }).join('')+'</div>'
+    +'<div class="row-btns end"><button type="button" class="btn" data-act="modal-close" id="modal-close">닫기</button></div>';
+}
 function petPanel(kid){
   var q=dayReward(kid),r=q.r,d=today(),real=stageOf(r.points),st=state.fakeStage!=null?state.fakeStage:real,egg=st<2,off=readOnly();
   var goal=monthGoal(d),count=Math.min(goal,stickerCount(r,d));
+  var slots='';
+  for(var i=0;i<goal;i++)slots+='<span class="slot'+(i<count?' on':'')+'">'+(i<count?stickerSVG(r.pet):'')+'</span>';
+  var stick='<div class="pet-stick"><h3 class="sub">'+(d.getMonth()+1)+'월 칭찬 스티커 '+count+' / '+goal+'</h3><div class="stickers">'+slots+'</div>'
+    +(count>=goal?'<p class="gift">이번 달 스티커를 다 모았어요!</p>':'')+'</div>';
+  if(q.pick)return '<section class="sheet p-pet" id="pet-'+kid+'" data-panel="pet" aria-label="내 친구와 칭찬 스티커"><div class="pet-row is-pick">'+petPickHTML(kid,r)+'<div class="pet-side">'+stick+albumBtn(kid,r)+'</div></div></section>';
   var pct=real>=4?100:Math.round((r.points-STAGE_AT[real])/(STAGE_AT[real+1]-STAGE_AT[real])*100),say;
   if(q.canWater)say=egg?'알을 쓰다듬어 주세요.':'목이 말라요. 물 주세요!';
   else if(q.canFood)say=egg?'따뜻하게 품어 주세요.':'배고파요. 밥 주세요!';
   else if(q.care.water&&q.care.food)say='오늘도 고마워요!';
   else if(q.care.water)say=egg?'부모님이 확인해 주시면 품어 줄 수 있어요.':'부모님이 확인해 주시면 밥을 먹을 수 있어요.';
   else say=egg?'할 일을 다 하면 알을 쓰다듬어 줄 수 있어요.':'할 일을 다 하면 물을 줄 수 있어요.';
-  var slots='';
-  for(var i=0;i<goal;i++)slots+='<span class="slot'+(i<count?' on':'')+'">'+(i<count?stickerSVG(r.pet):'')+'</span>';
   return '<section class="sheet p-pet" id="pet-'+kid+'" data-panel="pet" aria-label="내 친구와 칭찬 스티커"><div class="pet-row">'
     +'<div class="pet-art'+(state.happy===kid?' is-happy':'')+'">'+petSVG(r.pet,st)+'</div>'
     +'<div class="pet-info"><p class="pet-say">'+say+'</p><div class="bar" role="img" aria-label="다음 모습까지 '+pct+'퍼센트"><i style="width:'+pct+'%"></i></div>'
     +'<p class="pet-next"><span class="sheet-meta">'+(PET_NAME[r.pet]||'강아지')+', '+STAGE_NAME[st]+'</span> '+(real>=4?'다 자랐어요.':'다음 모습까지 '+(STAGE_AT[real+1]-r.points)+'번 더')+'</p>'
     +'<div class="care"><button type="button" class="btn btn-sm" data-act="care" data-care="water" data-kid="'+kid+'" id="care-water-'+kid+'"'+(q.canWater&&!off?'':' disabled')+'>'+(egg?'쓰다듬어 주기':'물 주기')+'</button>'
     +'<button type="button" class="btn btn-sm" data-act="care" data-care="food" data-kid="'+kid+'" id="care-food-'+kid+'"'+(q.canFood&&!off?'':' disabled')+'>'+(egg?'품어 주기':'먹이 주기')+'</button></div></div>'
-    +'<div class="pet-stick"><h3 class="sub">'+(d.getMonth()+1)+'월 칭찬 스티커 '+count+' / '+goal+'</h3><div class="stickers">'+slots+'</div>'
-    +(count>=goal?'<p class="gift">이번 달 스티커를 다 모았어요!</p>':'')+'</div></div></section>';
+    +'<div class="pet-side">'+stick+albumBtn(kid,r)+'</div></div></section>';
 }
 function homeKid(kid){
   var ph=phaseOf(kid),f=FOCUS[ph],order=panelOrder(ph);
@@ -1205,7 +1307,7 @@ function daySecs(kid,date){
     head('d-day-'+kid,'일정',(plan?span12(plan):(holiday(date)||'쉬는 날'))+tweakBtn(kid,date,'day'))+(notes.length?'<ul class="notes is-today">'+notes.map(function(x){return '<li class="is-hot">'+esc(x)+'</li>';}).join('')+'</ul>':'')
       +(plan?tlRows(plan.items,null,0):'<p class="empty">정해진 일정이 없는 날이에요.</p>'),
     head('d-todo-'+kid,'할 일',(need.length?done+' / '+need.length+' 완료'+(r.stickers[t]?' · 스티커':''):'')+tweakBtn(kid,date,'todo'))
-      +(todo.length?'<ul class="checks" data-group="day" data-kid="'+kid+'">'+todo.map(function(it,i){return checkRow('chk-'+kid+'-dtodo-'+i,it);}).join('')+'</ul>':'<p class="empty">할 일이 없는 날이에요.</p>'),
+      +(todo.length?'<ul class="checks two" data-group="day" data-kid="'+kid+'">'+todo.map(function(it,i){return checkRow('chk-'+kid+'-dtodo-'+i,it);}).join('')+'</ul>':'<p class="empty">할 일이 없는 날이에요.</p>'),
     head('d-prep-'+kid,'준비물',sup.filter(function(i){return checked(i.key);}).length+' / '+sup.length+' 챙김'+tweakBtn(kid,date,'prep'))
       +(sup.length?'<ul class="checks cols" data-group="day" data-kid="'+kid+'">'+sup.map(function(it,i){return checkRow('chk-'+kid+'-dprep-'+i,it);}).join('')+'</ul>':'<p class="empty">따로 챙길 것이 없는 날이에요.</p>'),
     head('d-note-'+kid,'알림장',n&&n.length?n.length+'줄':'없음')
@@ -1394,20 +1496,20 @@ function baseCard(){
     +'<div class="seg ed-days" role="group" aria-label="요일" data-kid="'+e.kid+'">'+[1,2,3,4,5,6,0].map(function(w){
         return '<button type="button" data-act="ed-w" data-w="'+w+'" id="ed-w-'+w+'" aria-pressed="'+(w===e.w)+'" aria-label="'+DOW[w]+'요일"'+(w===6?' class="is-sat"':(w===0?' class="is-sun"':''))+'>'+DOW[w]+'</button>';
       }).join('')+'</div></div>'
-    +'<h3 class="sub">'+DOW[e.w]+'요일 일정 (시작, 끝, 이름, 설명)</h3>'
+    +'<div class="ed-grid"><div class="ed-main"><h3 class="sub">'+DOW[e.w]+'요일 일정 (시작, 끝, 이름, 설명)</h3>'
     +e.items.map(function(r,i){
       return '<div class="ed-row"><input type="time" data-ed="t" data-i="'+i+'" value="'+esc(r.t)+'" aria-label="시작 시각"><input type="time" data-ed="end" data-i="'+i+'" value="'+esc(r.end)+'" aria-label="끝나는 시각">'
         +'<input type="text" data-ed="title" data-i="'+i+'" value="'+esc(r.title)+'" placeholder="무엇" aria-label="일정 이름"><input type="text" data-ed="note" data-i="'+i+'" value="'+esc(r.note)+'" placeholder="설명" aria-label="설명">'
         +'<label class="ed-move"><input type="checkbox" data-ed="move" data-i="'+i+'"'+(r.move?' checked':'')+'>이동</label>'
         +'<button type="button" class="btn btn-sm" data-act="ed-del" data-i="'+i+'" aria-label="'+esc(r.title||'빈 줄')+' 지우기">지우기</button></div>';
     }).join('')+(e.items.length?'':'<p class="empty">정해진 일정이 없는 요일이에요.</p>')
-    +'<div><button type="button" class="btn btn-sm" data-act="ed-add" id="ed-add">일정 한 줄 추가</button></div>'
-    +'<label for="ed-supplies">'+DOW[e.w]+'요일에만 챙길 준비물 (쉼표로 구분)</label><input type="text" id="ed-supplies" autocomplete="off" value="'+esc(e.supplies)+'">'
-    +'<label for="ed-study">'+DOW[e.w]+'요일 공부 (쉼표로 구분, 선택 과목은 괄호로: (받아쓰기))</label><input type="text" id="ed-study" autocomplete="off" value="'+esc(e.study)+'">'
-    +'<label for="ed-chores">'+DOW[e.w]+'요일 할 일 (공부 말고 할 것. 쉼표로 구분: 방 정리, 실내화 빨기)</label><input type="text" id="ed-chores" autocomplete="off" value="'+esc(e.chores)+'">'
-    +'<label for="ed-daily">매일 챙기는 준비물 (모든 요일 공통)</label><input type="text" id="ed-daily" autocomplete="off" value="'+esc(e.daily)+'">'
+    +'<div><button type="button" class="btn btn-sm" data-act="ed-add" id="ed-add">일정 한 줄 추가</button></div></div>'
+    +'<div class="ed-side form"><div class="ed-f"><label for="ed-supplies">'+DOW[e.w]+'요일에만 챙길 준비물 (쉼표로 구분)</label><input type="text" id="ed-supplies" autocomplete="off" value="'+esc(e.supplies)+'"></div>'
+    +'<div class="ed-f"><label for="ed-study">'+DOW[e.w]+'요일 공부 (쉼표로 구분, 선택 과목은 괄호로: (받아쓰기))</label><input type="text" id="ed-study" autocomplete="off" value="'+esc(e.study)+'"></div>'
+    +'<div class="ed-f"><label for="ed-chores">'+DOW[e.w]+'요일 할 일 (공부 말고, 쉼표로 구분: 방 정리)</label><input type="text" id="ed-chores" autocomplete="off" value="'+esc(e.chores)+'"></div>'
+    +'<div class="ed-f"><label for="ed-daily">매일 챙기는 준비물 (모든 요일 공통)</label><input type="text" id="ed-daily" autocomplete="off" value="'+esc(e.daily)+'"></div>'
     +'<p class="err" id="ed-err" role="alert"></p><div class="row-btns end" style="margin-top:0"><button type="button" class="btn" data-act="ed-reset" id="ed-reset">수정 취소</button><button type="button" class="btn btn-primary" data-act="ed-save" id="ed-save">변경사항 저장</button></div>'
-    +'<p class="hint">저장하면 모든 주에 적용돼요(지난 주 화면에도 새 내용으로 보여요). 주말에 적은 일정은 그 날 화면과 주간의 주말 칸에 나와요.</p></div></section>';
+    +'<p class="hint">저장하면 모든 주에 적용돼요(지난 주 화면에도 새 내용으로 보여요). 주말에 적은 일정은 그 날 화면과 주간의 주말 칸에 나와요.</p></div></div></div></section>';
   return h;
 }
 function edGo(kid,w){state.ed.kid=kid;state.ed.w=w;edLoad();renderAll();}
@@ -1553,9 +1655,9 @@ function infoView(){
       var r=rw(k.id);
       return '<div class="rw-row form" data-kid="'+k.id+'"><div class="rw-name">'+esc(k.name)+' '+Math.min(goal,stickerCount(r,now))+' / '+goal+'</div>'
         +'<div><label for="kid-color-'+k.id+'">색</label><select id="kid-color-'+k.id+'" data-kidset="color" data-kid="'+k.id+'">'+Object.keys(COLOR_NAME).map(function(c){return '<option value="'+c+'"'+(c===k.color?' selected':'')+'>'+COLOR_NAME[c]+'</option>';}).join('')+'</select></div>'
-        +'<div><label for="rw-pet-'+k.id+'">펫</label><select id="rw-pet-'+k.id+'" data-rw="pet" data-kid="'+k.id+'"><option value="dog"'+(r.pet==='dog'?' selected':'')+'>강아지</option><option value="tiger"'+(r.pet==='tiger'?' selected':'')+'>호랑이</option></select></div></div>';
+        +'<div><label for="rw-pet-'+k.id+'">펫</label><select id="rw-pet-'+k.id+'" data-rw="pet" data-kid="'+k.id+'">'+PET_ORDER.map(function(p){return '<option value="'+p+'"'+(r.pet===p?' selected':'')+'>'+PET_NAME[p]+'</option>';}).join('')+'</select></div></div>';
     }).join('')
-    +'<p class="hint">아이가 할 일을 다 체크하면 물을 줄 수 있고, 부모가 확인하면 먹이를 줄 수 있으면서 스티커가 1개 찍혀요. 스티커 판은 달마다 새로 시작해요.</p></section>';
+    +'<p class="hint">아이가 할 일을 다 체크하면 물을 줄 수 있고, 부모가 확인하면 먹이를 줄 수 있으면서 스티커가 1개 찍혀요. 스티커 판은 달마다 새로 시작해요. 새 달이 되면 아이가 키울 친구를 새로 고르고, 지난달 친구는 "지난 친구들" 앨범에 남아요. 여기서 펫을 바꾸면 이번 달 친구만 바뀌고 자란 정도는 그대로예요.</p></section>';
   h+=linksCard();
   h+=placeCard();
   h+=connCard();
@@ -1718,7 +1820,7 @@ function patSetModal(){
 function openModal(m){
   state.modal=m;state.draft=null;
   if(m.type==='tweak')m.buf=clone(tweakOf(m.kid,fromYmd(m.day),m.kind));
-  $('#modal-box').innerHTML=m.type==='pin'?pinModal():(m.type==='pat-set'?patSetModal():(m.type==='tweak'?tweakModal(m):(m.type==='ed-ask'?edAskModal():(m.type==='timer'?timerModal():noteModal(m.kid)))));
+  $('#modal-box').innerHTML=m.type==='pin'?pinModal():(m.type==='pat-set'?patSetModal():(m.type==='tweak'?tweakModal(m):(m.type==='ed-ask'?edAskModal():(m.type==='timer'?timerModal():(m.type==='album'?albumModal(m.kid):noteModal(m.kid))))));
   $('#modal-box').setAttribute('data-kid',m.kid||'both');
   $('#modal').hidden=false;
   var f=$('#paste-text')||$('#modal-box input, #modal-box textarea, #modal-box button');if(f)f.focus();
@@ -1726,7 +1828,7 @@ function openModal(m){
 function closeModal(){
   var m=state.modal;state.modal=null;state.draft=null;$('#modal').hidden=true;$('#modal-box').innerHTML='';
   if(state.dirty)renderAll();
-  var back=m&&(m.type==='pin'?$('#lock-btn'):(m.type==='pat-set'?document.getElementById('pat-set'):(m.type==='timer'?document.getElementById('timer-open'):document.getElementById('note-btn-'+m.kid))));if(back)back.focus();
+  var back=m&&(m.type==='pin'?$('#lock-btn'):(m.type==='pat-set'?document.getElementById('pat-set'):(m.type==='timer'?document.getElementById('timer-open'):(m.type==='album'?document.getElementById('album-'+m.kid):document.getElementById('note-btn-'+m.kid)))));if(back)back.focus();
 }
 function renderDraft(){
   var text=$('#paste-text').value,sel=$('#paste-date');
@@ -1846,6 +1948,8 @@ document.addEventListener('click',function(e){
     state.dayDate=ymd(addDays(fromYmd(state.dayDate),+b.getAttribute('data-step')));renderAll(true);
   }else if(act==='day-back'){
     state.view='week';renderAll();
+  }else if(act==='tprep'){
+    state.tprep=state.tprep||{};state.tprep[kid]=!state.tprep[kid];renderAll(true);var tb=document.getElementById('tprep-'+kid);if(tb)tb.focus();
   }else if(act==='ynote'){
     state.ynote[kid]=!state.ynote[kid];renderAll(true);
   }
@@ -1949,6 +2053,13 @@ document.addEventListener('click',function(e){
   else if(act==='wx-open'){var url=wxLink();if(url)openLink(url);}
   else if(act==='date-open'){var du=dateLink();if(du)openLink(du);}
   else if(act==='detail'){state.pkid=kid;renderAll();var again=document.getElementById('who-'+kid);if(again)again.focus();}
+  else if(act==='pet-pick'){
+    if(readOnly())return;
+    var pr=rw(kid);if(!needPick(pr))return;
+    commit('state',{type:'pet-new',kid:kid,month:curMonth(),pet:b.getAttribute('data-pet'),prev:pr.pet});
+    state.happy=kid;renderAll();toast(PET_NAME[b.getAttribute('data-pet')]+' 알을 받았어요.');setTimeout(function(){state.happy=null;},800);
+  }
+  else if(act==='album'){openModal({type:'album',kid:kid});}
   else if(act==='care'){
     var q=dayReward(kid),c=b.getAttribute('data-care');
     if(!(c==='water'?q.canWater:q.canFood))return;
@@ -2119,7 +2230,9 @@ document.addEventListener('change',function(e){
     drawDraft();
     var again=document.getElementById(el.id);if(again)again.focus();
   }else if(el.hasAttribute('data-rw')){
-    commit('family',{type:'reward',kid:el.getAttribute('data-kid'),field:el.getAttribute('data-rw'),value:el.value});renderAll(true);
+    if(el.getAttribute('data-rw')==='pet')commit('state',{type:'pet-set',kid:el.getAttribute('data-kid'),pet:el.value});
+    else commit('family',{type:'reward',kid:el.getAttribute('data-kid'),field:el.getAttribute('data-rw'),value:el.value});
+    renderAll(true);
   }else if(el.hasAttribute('data-kidset')){
     commit('family',{type:'kid',id:el.getAttribute('data-kid'),field:el.getAttribute('data-kidset'),value:el.value});renderAll(true);
   }else if(el.id==='info-file'&&el.files&&el.files[0]){

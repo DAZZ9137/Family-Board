@@ -347,6 +347,8 @@ function applyOp(d,op){
   else if(t==='place'){if(op.place)d.place=op.place;else delete d.place;}
 }
 function commit(file,op){
+  /* 가족 내용을 구글 드라이브로 옮긴 뒤에는 GitHub로 연결된 기기에서 고치지 않게 함(고쳐도 드라이브에 안 감) */
+  if(state.moved&&GH.cfg&&!isDrive()){toast('가족 내용이 구글 드라이브로 옮겨졌어요. 위의 "구글로 연결"을 먼저 눌러 주세요.');renderAll(true);return;}
   applyOp(DB[file],op);
   if(GH.cfg&&!state.noFamily){OPS.push({file:file,op:op});persist();pump();}
 }
@@ -416,6 +418,7 @@ function syncNow(){
     return p.then(function(){return ghGet(FILES[file]);}).then(function(remote){
       if(remote===SAME)return;
       if(file==='family'){
+        if(remote&&remote.movedTo&&!isDrive()&&!state.moved){state.moved=remote.movedTo;changed=true;}
         var was=state.noFamily;state.noFamily=remote===null;
         if(was!==state.noFamily)changed=true;
         if(remote===null)return;
@@ -567,6 +570,29 @@ function driveJoin(fileId){
       dUse(fileId,doc,m.version);
     });
   }).catch(function(e){GH.cfg=cfg0;throw e;});
+}
+/* GitHub에서 쓰던 가족 내용을 그대로 드라이브로 옮김. GitHub 쪽은 지우지 않고 백업으로 두고, 옮겼다는 표시만 남김 */
+function driveMove(){
+  if(!GH.cfg||isDrive())return Promise.reject(new Error('state'));
+  if(OPS.length){var e0=new Error('pending');e0.pending=true;return Promise.reject(e0);}
+  var gh=GH.cfg,doc={app:'같이체크',v:1,family:clone(DB.family),notices:clone(DB.notices),state:clone(DB.state)},fileId,ver;
+  delete doc.family.movedTo;
+  GH.cfg={kind:'drive',fileId:''};
+  var q=encodeURIComponent("name='"+G_NAME.replace(/'/g,"\\'")+"' and trashed=false");
+  return gFetch(G_API+'?q='+q+'&fields=files(id,ownedByMe)&orderBy=createdTime&pageSize=5').then(function(r){return r.json();}).then(function(j){
+    var mine=(j.files||[]).filter(function(f){return f.ownedByMe;})[0];
+    if(mine)return gFetch('https://www.googleapis.com/upload/drive/v3/files/'+mine.id+'?uploadType=media&fields=id,version',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(doc)}).then(function(r){return r.json();});
+    var bd='same-'+Date.now(),body='--'+bd+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify({name:G_NAME,mimeType:'application/json',description:'같이체크 앱의 가족 내용입니다. 지우면 앱의 내용이 사라져요.'})
+      +'\r\n--'+bd+'\r\nContent-Type: application/json\r\n\r\n'+JSON.stringify(doc)+'\r\n--'+bd+'--';
+    return gFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,version',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+bd},body:body}).then(function(r){return r.json();});
+  }).then(function(f){
+    fileId=f.id;ver=f.version;
+    /* GitHub의 가족 파일에 옮긴 곳 표시: 다른 기기가 보고 드라이브로 연결하라고 알려 줌 */
+    GH.cfg=gh;
+    return ghGet(FILES.family,true).then(function(fam0){fam0=fam0||clone(DB.family);fam0.movedTo={kind:'drive',fileId:fileId,at:ymd(today())};return ghPut(FILES.family,fam0,'같이체크: 구글 드라이브로 옮김');});
+  }).then(function(){
+    store.set('fb.ghBackup',{repo:gh.repo});dUse(fileId,doc,ver);state.moved=null;
+  }).catch(function(e){if(!isDrive())GH.cfg=gh;throw e;});
 }
 /* 가족 초대: 배우자나 아이 계정에 이 파일을 쓸 수 있게 나눔 */
 function driveInvite(email){
@@ -1095,9 +1121,11 @@ function renderSync(){
   else if(GH.status==='denied'){text='이 접근 키로는 저장할 수 없어요.';bad=true;note='이 접근 키에 데이터 저장소를 읽고 쓰는 권한이 없어요. 권한을 확인하고 설정에서 다시 연결해 주세요.';}
   else if(GH.status==='offline'){text='연결이 끊겼어요. 마지막으로 받은 내용이에요.'+(OPS.length?' 보낼 것 '+OPS.length+'건':'');bad=true;}
   else text='연결됨'+(GH.last?', '+hhmm(GH.last)+'에 받음':'')+(OPS.length?', 보내는 중 '+OPS.length+'건':'');
+  if(state.moved&&GH.cfg&&!isDrive()){text='구글 드라이브로 옮겨졌어요.';bad=true;note='가족 내용을 구글 드라이브로 옮겼어요. 이 기기도 이어서 쓰려면 초대받은 구글 계정으로 연결해 주세요. 그 전까지는 보기만 돼요.';}
   if(GH.cfg&&state.noFamily)note='데이터 저장소에 가족 데이터가 아직 없어서 예시가 보여요. 설정에서 가족 데이터 파일을 넣어 주세요.';
   el.textContent=text;el.classList.toggle('is-bad',bad);
   b.textContent=note;b.hidden=!note;
+  if(note&&state.moved&&GH.cfg&&!isDrive())b.insertAdjacentHTML('beforeend',' <button type="button" class="btn btn-sm btn-primary" data-act="g-moved" id="g-moved">구글로 연결</button>');
   if(note&&GH.status==='auth'&&isDrive())b.insertAdjacentHTML('beforeend',' <button type="button" class="btn btn-sm" data-act="g-again" id="g-again">구글 다시 연결</button>');
 }
 
@@ -1867,6 +1895,8 @@ function connCard(){
   if(GH.cfg){
     h+='<p class="conn-state">데이터 저장소: '+esc(GH.cfg.repo)+'</p>';
     if(state.noFamily)h+='<div class="form"><p style="margin:0">저장소에 가족 데이터가 아직 없어요. 받은 가족 데이터 파일을 골라 넣어 주세요.</p><label for="gh-import">가족 데이터 파일 (.json)</label><input type="file" id="gh-import" accept=".json,application/json"><p class="err" id="gh-err" role="alert"></p></div>';
+    if(!state.noFamily)h+='<div class="form g-start"><h3 class="sub">구글 드라이브로 옮기기</h3><p class="hint" style="margin:0">지금 쓰는 내용(일정, 알림장, 체크, 스티커, 펫)을 그대로 이 구글 계정의 드라이브로 옮기고, 이 기기는 드라이브로 이어서 써요. GitHub의 내용은 지우지 않고 백업으로 남겨 둬요. 다른 기기에는 "구글로 연결" 안내가 떠요.</p>'
+      +'<div class="row-btns" style="margin-top:0"><button type="button" class="btn btn-primary" data-act="g-move" id="g-move">'+(state.delArm==='move'?'정말 옮기기':'구글 드라이브로 옮기기')+'</button></div><p class="err" id="g-start-err" role="alert"></p></div>';
     h+='<div class="row-btns"><button type="button" class="btn btn-sm" data-act="gh-sync" id="gh-sync">지금 새로 받기</button><button type="button" class="btn btn-sm" data-act="gh-off" id="gh-off">'+(state.delArm==='gh'?'정말 끊기':'이 기기 연결 끊기')+'</button></div>';
   }else{
     h+='<form class="form" id="gh-form"><div class="conn-grid"><div><label for="gh-repo">데이터 저장소 (계정이름/저장소이름)</label><input type="text" id="gh-repo" autocomplete="off" autocapitalize="off" spellcheck="false"></div>'
@@ -2411,6 +2441,15 @@ document.addEventListener('click',function(e){
       state.delArm=null;state.joinCode='';renderAll();
       toast(act==='g-again'?'다시 연결했어요.':(how==='new'?'우리 집 파일을 만들었어요. 일정과 아이 이름을 설정에서 바꿔 주세요.':'연결했어요.'));
     },function(x){b.disabled=false;var el2=$('#g-start-err');if(el2)el2.textContent=driveError(x);else toast(driveError(x));});
+  }else if(act==='g-move'){
+    if(state.delArm!=='move'){state.delArm='move';b.textContent='정말 옮기기';return;}
+    state.delArm=null;b.disabled=true;b.textContent='옮기는 중';
+    gSignIn().then(driveMove).then(function(){renderAll();toast('구글 드라이브로 옮겼어요. 이제 아래 "가족 초대"로 가족 계정을 초대해 주세요.');},
+      function(x){b.disabled=false;b.textContent='구글 드라이브로 옮기기';var el3=$('#g-start-err');var m=x&&x.pending?'아직 보내지 못한 변경이 있어요. 인터넷 연결을 확인하고 잠시 뒤 다시 눌러 주세요.':driveError(x);if(el3)el3.textContent=m;else toast(m);});
+  }else if(act==='g-moved'){
+    var mv=state.moved;if(!mv)return;b.disabled=true;
+    gSignIn().then(function(){return driveJoin(mv.fileId);}).then(function(){state.moved=null;store.del('fb.ops');renderAll();toast('구글 드라이브로 연결했어요.');},
+      function(x){b.disabled=false;toast(driveError(x));});
   }else if(act==='g-copy'){
     var link=inviteLink();
     (navigator.clipboard?navigator.clipboard.writeText(link):Promise.reject()).then(function(){toast('초대 주소를 복사했어요.');},function(){toast(link);});

@@ -321,7 +321,7 @@ var store={
   del:function(k){try{localStorage.removeItem(k);}catch(e){}}
 };
 /* 화면 아래에 보이는 버전. index.html의 app.js?v= 숫자와 같게 올려요 */
-var APP_VER='62';
+var APP_VER='63';
 var GH={cfg:store.get('fb.gh',null),sha:{},etag:{},busy:false,status:'',last:null};
 var OPS=GH.cfg?store.get('fb.ops',[]):[];
 var DB=(GH.cfg&&store.get('fb.db',null))||demoDB();
@@ -365,6 +365,7 @@ function applyOp(d,op){
   else if(t==='info-del'){d.info=(d.info||[]).filter(function(c){return c.id!==op.id;});}
   else if(t==='kid'){(d.kids||[]).forEach(function(k){if(k.id===op.id)k[op.field]=op.value;});}
   /* 아이 추가·지우기. 가족 파일(family)·알림장(notices)·기록(state)에 따로 적용 */
+  else if(t==='family-set'){Object.keys(op.fields).forEach(function(k){d[k]=op.fields[k];});}
   else if(t==='kid-add'){d.kids=d.kids||[];if(!d.kids.some(function(k){return k.id===op.kid.id;})&&d.kids.length<MAX_KIDS)d.kids.push(op.kid);}
   else if(t==='kid-del-f'){
     var id=op.id;d.kids=(d.kids||[]).filter(function(k){return k.id!==id;});
@@ -2016,7 +2017,7 @@ function edAskModal(){
 function commonList(){return fam().common||[];}
 function commonFor(kid,w){
   return commonList().filter(function(c){return c.kids.indexOf(kid)>=0&&c.days.indexOf(w)>=0;}).map(function(c){
-    var it={t:c.t,title:c.title,kind:c.move?'move':'etc',common:c.id};if(c.end)it.end=c.end;if(c.note)it.note=c.note;return it;
+    var it={t:c.t,title:c.title,kind:c.kind||(c.move?'move':'etc'),common:c.id};if(c.end)it.end=c.end;if(c.note)it.note=c.note;return it;
   });
 }
 function cmLoad(){state.cm={items:clone(commonList()),dirty:false};}
@@ -2167,7 +2168,7 @@ function connCard(){
 }
 function infoView(){
   var tab=state.infoTab||'info',cards=fam().info||[];
-  if(tab==='plan')return baseCard();
+  if(tab==='plan')return aiCard()+baseCard();
   if(tab==='info'){
     var wide=window.innerWidth>=600,fresh=state.editCard&&state.editCard.fresh?infoForm(state.editCard):'',body;
     state.infoWide=wide;
@@ -2207,6 +2208,183 @@ function infoView(){
   h+='<section class="sheet" aria-labelledby="gcal-title"><div class="sheet-head"><h2 id="gcal-title">구글 캘린더</h2><span class="sheet-meta">아직 연결 전</span></div>'
     +'<p style="margin:0">연결하면 두 분이 구글 캘린더의 아이들 분류에 적은 일정이 주간, 월간, 연간에 나옵니다.</p></section>';
   return h;
+}
+
+/* ---------- 처음 시작 안내와 AI로 한 번에 입력 ---------- */
+var DAY_KEYS={mon:1,tue:2,wed:3,thu:4,fri:5,sat:6,sun:0},DAY_KO=['일','월','화','수','목','금','토'];
+var KIND_KEYS=KIND_OPTS.map(function(o){return o[0];});
+var INFO_KIND_OK=['학교','돌봄','방과후','유치원','학원','기타'];
+/* 처음 시작: 아이 수 → 이름·학년 → 입력 방법 */
+function setupModal(m){
+  var h='<div class="sheet-head"><h2 id="modal-title">같이체크 시작하기</h2><span class="sheet-meta">'+m.step+' / 3</span></div>';
+  if(m.step===1)return h+'<p>아이가 몇 명인가요?</p><div class="row-btns setup-n">'+[1,2,3,4].map(function(n){return '<button type="button" class="btn btn-primary" data-act="setup-n" data-n="'+n+'">'+n+'명</button>';}).join('')+'</div><p class="hint">나중에 설정에서 아이를 더하거나 뺄 수 있어요.</p>';
+  if(m.step===2)return h+'<form class="form" id="setup-names"><p style="margin:0 0 .4rem">아이 이름과 학년(또는 나이)을 적어 주세요.</p>'
+    +Array.apply(null,{length:m.n}).map(function(_,i){return '<div class="conn-grid"><div><label for="su-name-'+i+'">'+(i+1)+'번째 아이 이름</label><input type="text" id="su-name-'+i+'" maxlength="12" autocomplete="off" required></div><div><label for="su-grade-'+i+'">학년·나이</label><input type="text" id="su-grade-'+i+'" maxlength="10" autocomplete="off" placeholder="예: 2학년, 7살"></div></div>';}).join('')
+    +'<div class="row-btns end"><button type="button" class="btn" data-act="setup-back">이전</button><button type="submit" class="btn btn-primary">다음</button></div></form>';
+  return h+'<p>일정과 정보를 어떻게 채울까요?</p><div class="setup-pick">'
+    +'<button type="button" class="btn btn-primary" data-act="setup-ai"><b>AI로 한 번에 입력</b><span>시간표 사진이나 엑셀을 내가 쓰는 AI(ChatGPT, 제미나이, 클로드 등)에 주면 정리해 줘요</span></button>'
+    +'<button type="button" class="btn" data-act="setup-manual"><b>직접 하나씩 입력</b><span>설정의 "일정", "정보" 탭에서 칸마다 적어요</span></button></div>';
+}
+function applySetup(list){
+  var cur=kids().slice();
+  list.forEach(function(x,i){
+    if(cur[i]){commit('family',{type:'kid',id:cur[i].id,field:'name',value:x.name});commit('family',{type:'kid',id:cur[i].id,field:'grade',value:x.grade});}
+    else addKid(x.name,x.grade);
+  });
+  cur.slice(list.length).forEach(function(k){delKid(k.id);});
+}
+/* AI에게 줄 안내문: 우리 집 아이 이름이 미리 들어가요 */
+function aiPrompt(){
+  var ks=kids().map(function(k){return k.name+(k.grade?'('+k.grade+')':'');}).join(', ');
+  return [
+'너는 가족 일정 앱 "같이체크"에 넣을 자료를 정리해 주는 도우미야. 아래 순서대로 진행해 줘.',
+'',
+'[우리 집 아이] '+kids().length+'명: '+ks,
+'',
+'1. 먼저 나에게 아래 정보를 달라고 짧게 안내해 줘. 사진(시간표, 방과후 안내문, 학원 시간표), 엑셀, 말로 설명한 것 모두 받을 수 있다고 알려 줘.',
+'   - 아이마다 요일별 일정: 학교·유치원 등교와 하교, 방과후, 돌봄, 학원, 이동, 귀가 시각',
+'   - 요일별로 챙길 준비물, 매일 챙길 준비물',
+'   - 요일별 공부(예: 수학, 독서)와 공부 말고 할 일',
+'   - 학교·유치원·학원 연락처와 주소',
+'2. 자료를 받으면 빠지거나 헷갈리는 것만 짧게 다시 물어봐. 모르는 내용은 지어내지 말고 빼 줘.',
+'3. 다 모이면 설명 없이 아래 형식의 JSON 하나만, 코드 블록 하나로 출력해 줘. 그래야 내가 복사 단추로 한 번에 복사할 수 있어.',
+'',
+'형식 규칙',
+'- 시각은 24시간 "HH:MM" (예: "07:50", "15:30"). 끝나는 시각이 없으면 "end"를 빼.',
+'- 요일 키: mon, tue, wed, thu, fri, sat, sun',
+'- kind(종류)는 다음 중 하나: school(학교·유치원 수업), after(방과후), care(돌봄), academy(학원), move(이동), home(귀가·하원), etc(기타)',
+'- 아이 이름은 위 [우리 집 아이]의 이름을 그대로 써. 아이는 최대 4명.',
+'- 정보 카드 kind는 학교, 유치원, 돌봄, 방과후, 학원, 기타 중 하나. lines는 "항목: 내용" 모양의 줄 목록.',
+'- 여러 요일이나 여러 아이에게 똑같은 일정(예: 평일 07:30 집에서 출발)은 common에 한 번만 적어.',
+'',
+'```json',
+'{',
+'  "app": "같이체크",',
+'  "kids": [{"name": "아이이름", "grade": "2학년"}],',
+'  "week": {',
+'    "아이이름": {',
+'      "mon": {',
+'        "items": [',
+'          {"start": "07:50", "end": "13:00", "kind": "school", "title": "등교", "note": "아침돌봄 후 수업"},',
+'          {"start": "13:00", "end": "14:25", "kind": "after", "title": "방과후 생명과학", "note": "과학2실"},',
+'          {"start": "15:30", "kind": "move", "title": "태권도 가는 길"}',
+'        ],',
+'        "supplies": ["체육복"],',
+'        "study": ["수학", "독서"],',
+'        "chores": ["방 정리"]',
+'      }',
+'    }',
+'  },',
+'  "daily": {"아이이름": ["물통", "수저세트"]},',
+'  "common": [{"start": "07:30", "kind": "move", "title": "집에서 출발", "kids": ["아이이름"], "days": ["mon", "tue", "wed", "thu", "fri"]}],',
+'  "info": [{"kind": "학교", "title": "○○초등학교", "who": "아이이름", "lines": ["담임 선생님: 김○○", "교무실 전화: 02-000-0000"], "address": "", "url": ""}]',
+'}',
+'```'].join('\n');
+}
+function hhmm(x){x=String(x||'').trim();var m=x.match(/^(\d{1,2}):(\d{2})$/);if(!m)return '';var h=+m[1],mi=+m[2];if(h>23||mi>59)return '';return ('0'+h).slice(-2)+':'+m[2];}
+/* 붙여넣은 글에서 JSON을 찾아 읽고, 앱에 넣을 모양으로 바꿔요. 문제는 errs(못 넣음), warns(고쳐서 넣음)에 */
+function parseImport(text){
+  var res={errs:[],warns:[],kidsNew:[],map:{},days:{},study:{},chores:{},daily:{},common:null,info:[],summary:[]};
+  var a=text.indexOf('{'),b=text.lastIndexOf('}'),j;
+  if(a<0||b<a){res.errs.push('AI가 준 결과를 찾지 못했어요. 코드 블록 안의 내용을 통째로 붙여넣어 주세요.');return res;}
+  try{j=JSON.parse(text.slice(a,b+1).replace(/[“”]/g,'"').replace(/,\s*([}\]])/g,'$1'));}catch(e){res.errs.push('결과 모양이 맞지 않아요. AI에게 "JSON 형식 그대로 다시 출력해 줘"라고 한 뒤 다시 붙여넣어 주세요.');return res;}
+  var have=kids().map(function(k){return {id:k.id,name:k.name};}),slots=MAX_KIDS-have.length;
+  function kidId(name){
+    name=String(name||'').trim();if(!name)return null;
+    if(res.map[name])return res.map[name];
+    var f=have.filter(function(k){return k.name===name;})[0];
+    if(f)return res.map[name]=f.id;
+    if(res.kidsNew.length>=slots){res.errs.push('"'+name+'": 아이는 '+MAX_KIDS+'명까지만 넣을 수 있어요.');return res.map[name]=null;}
+    res.kidsNew.push({name:name,grade:''});return res.map[name]='new:'+name;
+  }
+  (j.kids||[]).forEach(function(k){var id=kidId(k.name);var nk=res.kidsNew.filter(function(x){return x.name===String(k.name).trim();})[0];if(nk&&k.grade)nk.grade=String(k.grade);});
+  function items(list,where){
+    var out=[];(list||[]).forEach(function(r){
+      var t=hhmm(r.start||r.t),en=r.end?hhmm(r.end):'',title=String(r.title||'').trim(),kind=KIND_KEYS.indexOf(r.kind)>=0?r.kind:'etc';
+      if(!t||!title){res.warns.push(where+': 시각이나 이름이 없는 줄을 뺐어요'+(title?' ('+title+')':''));return;}
+      if(r.kind&&KIND_KEYS.indexOf(r.kind)<0)res.warns.push(where+' '+title+': 종류를 "기타"로 넣었어요');
+      if(en&&en<=t){res.warns.push(where+' '+title+': 끝나는 시각이 시작보다 빨라서 뺐어요');en='';}
+      var it={t:t,kind:kind,title:title};if(en)it.end=en;if(r.note)it.note=String(r.note).trim();
+      if(kind==='school'&&en)it.hideEnd=true;
+      out.push(it);
+    });
+    return out.sort(function(x,y){return x.t<y.t?-1:x.t>y.t?1:0;});
+  }
+  function list(x){return (Array.isArray(x)?x:String(x||'').split(',')).map(function(s){return String(s).trim();}).filter(Boolean);}
+  Object.keys(j.week||{}).forEach(function(nm){
+    var id=kidId(nm);if(!id)return;
+    Object.keys(j.week[nm]||{}).forEach(function(dk){
+      var w=DAY_KEYS[String(dk).toLowerCase().slice(0,3)];if(w===undefined){res.warns.push(nm+': 알 수 없는 요일 "'+dk+'"은 뺐어요');return;}
+      var d=j.week[nm][dk]||{},where=nm+' '+DAY_KO[w]+'요일';
+      (res.days[id]=res.days[id]||{})[w]={supplies:list(d.supplies),program:null,items:items(d.items,where)};
+      if(d.study)(res.study[id]=res.study[id]||{})[w]=list(d.study);
+      if(d.chores)(res.chores[id]=res.chores[id]||{})[w]=list(d.chores);
+    });
+  });
+  Object.keys(j.daily||{}).forEach(function(nm){var id=kidId(nm);if(id)res.daily[id]=list(j.daily[nm]);});
+  if(Array.isArray(j.common)){res.common=[];j.common.forEach(function(c,i){
+    var t=hhmm(c.start||c.t),title=String(c.title||'').trim(),ks=(c.kids||[]).map(kidId).filter(Boolean),ds=(c.days||[]).map(function(x){return DAY_KEYS[String(x).toLowerCase().slice(0,3)];}).filter(function(x){return x!==undefined;});
+    if(!t||!title||!ks.length||!ds.length){res.warns.push('공통 일정 '+(title||(i+1)+'번째')+': 시각·이름·아이·요일 중 빠진 것이 있어 뺐어요');return;}
+    var x={id:'cm'+Date.now().toString(36)+i,t:t,title:title,kids:ks,days:ds.sort(),kind:KIND_KEYS.indexOf(c.kind)>=0?c.kind:'etc'};
+    if(x.kind==='move')x.move=true;var en=c.end?hhmm(c.end):'';if(en&&en>t)x.end=en;if(c.note)x.note=String(c.note).trim();
+    res.common.push(x);
+  });}
+  (j.info||[]).forEach(function(c,i){
+    var title=String(c.title||'').trim();if(!title)return;
+    var who=c.who?kidId(c.who):'';
+    res.info.push({id:'i'+Date.now().toString(36)+i,title:title,kind:INFO_KIND_OK.indexOf(c.kind)>=0?c.kind:'기타',who:who||'',lines:list(c.lines).join('\n').replace(/\n/g,'\n'),addr:c.address?String(c.address):'',url:c.url?String(c.url):''});
+  });
+  res.info.forEach(function(c){c.lines=(Array.isArray(c.lines)?c.lines:[c.lines]).join('\n');});
+  return res;
+}
+function kidName(id){if(String(id).indexOf('new:')===0)return id.slice(4);return kidOf(id).name;}
+function importPreview(res){
+  if(res.errs.length)return '<div class="imp-err">'+res.errs.map(function(e){return '<p>'+esc(e)+'</p>';}).join('')+'</div>';
+  var h='<div class="imp-prev">';
+  if(res.kidsNew.length)h+='<p><b>새로 넣을 아이:</b> '+res.kidsNew.map(function(k){return esc(k.name)+(k.grade?'('+esc(k.grade)+')':'');}).join(', ')+'</p>';
+  Object.keys(res.days).forEach(function(id){
+    h+='<h4>'+esc(kidName(id))+'</h4><ul>';
+    Object.keys(res.days[id]).sort(function(x,y){return ((+x||7)-(+y||7));}).forEach(function(w){
+      var d=res.days[id][w];
+      h+='<li><b>'+DAY_KO[w]+'</b> '+d.items.map(function(it){return esc(it.t+(it.end?'~'+it.end:'')+' '+it.title)+'<span class="imp-k">'+KIND_OPTS.filter(function(o){return o[0]===it.kind;})[0][1]+'</span>';}).join(', ')
+        +(d.supplies.length?' · 준비물: '+esc(d.supplies.join(', ')):'')+((res.study[id]||{})[w]?' · 공부: '+esc(res.study[id][w].join(', ')):'')+'</li>';
+    });
+    h+='</ul>';
+    if(res.daily[id])h+='<p>매일 준비물: '+esc(res.daily[id].join(', '))+'</p>';
+  });
+  if(res.common&&res.common.length)h+='<p><b>공통 일정 '+res.common.length+'개:</b> '+res.common.map(function(c){return esc(c.t+' '+c.title);}).join(', ')+'</p>';
+  if(res.info.length)h+='<p><b>정보 카드 '+res.info.length+'개:</b> '+res.info.map(function(c){return esc(c.title);}).join(', ')+'</p>';
+  if(res.warns.length)h+='<div class="imp-warn"><b>확인해 주세요</b>'+res.warns.map(function(w){return '<p>'+esc(w)+'</p>';}).join('')+'</div>';
+  if(!Object.keys(res.days).length&&!res.info.length&&!(res.common&&res.common.length)&&!Object.keys(res.daily).length)h+='<p>넣을 내용이 없어요.</p>';
+  return h+'<p class="hint">적용하면 위에 나온 아이와 요일의 일정만 바뀌고, 나머지는 그대로예요. 정보 카드는 같은 이름이면 고치고 없으면 더해요.</p></div>';
+}
+function applyImport(res){
+  var f=fam(),snap={kids:clone(f.kids),days:clone(f.days||{}),study:clone(f.study||{}),chores:clone(f.chores||{}),daily:clone(f.daily||{}),common:clone(f.common||[]),info:clone(f.info||[])};
+  store.set('fb.importUndo',{at:Date.now(),snap:snap});
+  res.kidsNew.forEach(function(k){var nk=addKid(k.name,k.grade);if(nk)Object.keys(res.map).forEach(function(n){if(res.map[n]==='new:'+k.name)res.map[n]=nk.id;});});
+  function rid(id){return String(id).indexOf('new:')===0?res.map[id.slice(4)]:id;}
+  var g=fam(),days=clone(g.days||{}),study=clone(g.study||{}),chores=clone(g.chores||{}),daily=clone(g.daily||{}),info=clone(g.info||[]);
+  Object.keys(res.days).forEach(function(id){var k=rid(id);if(!k)return;days[k]=days[k]||{};Object.keys(res.days[id]).forEach(function(w){days[k][w]=res.days[id][w];});});
+  Object.keys(res.study).forEach(function(id){var k=rid(id);if(!k)return;study[k]=study[k]||{};Object.keys(res.study[id]).forEach(function(w){study[k][w]=res.study[id][w];});});
+  Object.keys(res.chores).forEach(function(id){var k=rid(id);if(!k)return;chores[k]=chores[k]||{};Object.keys(res.chores[id]).forEach(function(w){chores[k][w]=res.chores[id][w];});});
+  Object.keys(res.daily).forEach(function(id){var k=rid(id);if(k)daily[k]=res.daily[id];});
+  res.info.forEach(function(c){c.who=c.who?rid(c.who)||'':'';var i=info.map(function(x){return x.title;}).indexOf(c.title);if(i>=0){c.id=info[i].id;info[i]=c;}else info.push(c);});
+  var fields={days:days,study:study,chores:chores,daily:daily,info:info};
+  if(res.common)fields.common=res.common.map(function(c){c.kids=c.kids.map(rid).filter(Boolean);return c;});
+  commit('family',{type:'family-set',fields:fields});
+}
+function aiCard(){
+  var undo=store.get('fb.importUndo',null);
+  return '<section class="sheet" id="ai-card" aria-labelledby="ai-title"><div class="sheet-head"><h2 id="ai-title">AI로 한 번에 입력</h2><span class="sheet-meta">시간표 사진, 엑셀, 말로 설명한 것을 정리해 넣어요</span></div><div class="form">'
+    +'<ol class="ai-steps"><li><button type="button" class="btn btn-primary" data-act="ai-copy">AI에게 줄 안내문 복사</button> 내가 쓰는 AI(ChatGPT, 제미나이, 클로드 등) 새 대화에 붙여넣고 보내요.</li>'
+    +'<li>AI가 묻는 대로 시간표 사진·엑셀을 올리거나 말로 알려 줘요.</li>'
+    +'<li>AI가 마지막에 준 결과(코드 블록)를 복사해서 아래에 붙여넣고 [미리 보기]를 눌러요.</li></ol>'
+    +'<label for="ai-paste">AI가 준 결과 붙여넣기</label><textarea id="ai-paste" rows="5" placeholder="{ &quot;app&quot;: &quot;같이체크&quot;, ... }">'+esc(state.aiText||'')+'</textarea>'
+    +'<div class="row-btns"><button type="button" class="btn" data-act="ai-preview">미리 보기</button>'
+    +(state.aiRes&&!state.aiRes.errs.length?'<button type="button" class="btn btn-primary" data-act="ai-apply">'+(state.delArm==='ai'?'정말 적용하기':'적용하기')+'</button>':'')
+    +(undo?'<button type="button" class="btn" data-act="ai-undo">'+(state.delArm==='ai-undo'?'정말 되돌리기':'마지막 적용 되돌리기')+'</button>':'')+'</div>'
+    +(state.aiRes?importPreview(state.aiRes):'')
+    +'<p class="hint">시간표나 연락처 사진은 내가 고른 AI 서비스로 보내져요. 적용한 뒤에는 아래 요일별 일정에서 틀린 곳만 고치면 돼요.</p></div></section>';
 }
 
 /* ---------- 그리기: 큰 틀 ---------- */
@@ -2360,7 +2538,7 @@ function patSetModal(){
 function openModal(m){
   state.modal=m;state.draft=null;
   if(m.type==='tweak')m.buf=clone(tweakOf(m.kid,fromYmd(m.day),m.kind));
-  $('#modal-box').innerHTML=m.type==='pin'?pinModal():(m.type==='pat-set'?patSetModal():(m.type==='tweak'?tweakModal(m):(m.type==='ed-ask'?edAskModal():(m.type==='timer'?timerModal():(m.type==='album'?albumModal(m.kid):noteModal(m.kid))))));
+  $('#modal-box').innerHTML=m.type==='setup'?setupModal(m):m.type==='pin'?pinModal():(m.type==='pat-set'?patSetModal():(m.type==='tweak'?tweakModal(m):(m.type==='ed-ask'?edAskModal():(m.type==='timer'?timerModal():(m.type==='album'?albumModal(m.kid):noteModal(m.kid))))));
   $('#modal-box').setAttribute('data-kid',m.kid||'both');
   $('#modal').hidden=false;
   var f=$('#paste-text')||$('#modal-box input, #modal-box textarea, #modal-box button');if(f)f.focus();
@@ -2515,6 +2693,22 @@ document.addEventListener('click',function(e){
     var sk=b.getAttribute('data-kid'),sd=b.getAttribute('data-day'),tw1=tweakOf(sk,fromYmd(sd),'note'),txt=b.getAttribute('data-text');
     commit('family',{type:'tweak',kid:sk,day:sd,kind:'note',skip:tw1.skip.filter(function(x){return x!==txt;}),add:[]});
     closeModal();renderAll(true);toast('다시 보이게 했어요.');
+  }
+  else if(act==='setup-n'){state.modal.n=+b.getAttribute('data-n');state.modal.step=2;openModal(state.modal);}
+  else if(act==='setup-back'){state.modal.step=1;openModal(state.modal);}
+  else if(act==='setup-ai'||act==='setup-manual'){closeModal();enterInfo(act==='setup-ai'?'plan':'info');renderAll();window.scrollTo(0,0);if(act==='setup-ai')toast('"AI에게 줄 안내문 복사"부터 눌러 주세요.');}
+  else if(act==='ai-copy'){var pt=aiPrompt();(navigator.clipboard?navigator.clipboard.writeText(pt):Promise.reject()).then(function(){toast('안내문을 복사했어요. AI 새 대화에 붙여넣어 주세요.');},function(){state.aiText=pt;renderAll(true);toast('복사가 안 돼서 아래 칸에 넣었어요. 직접 복사해 주세요.');});}
+  else if(act==='ai-preview'){state.aiText=$('#ai-paste').value;state.aiRes=state.aiText.trim()?parseImport(state.aiText):null;state.delArm=null;renderAll(true);var ac=document.getElementById('ai-card');if(ac)ac.scrollIntoView({block:'start'});}
+  else if(act==='ai-apply'){
+    if(state.delArm!=='ai'){state.delArm='ai';renderAll(true);return;}
+    state.delArm=null;applyImport(state.aiRes);state.aiRes=null;state.aiText='';state.ed=null;renderAll(true);toast('넣었어요. 요일별 일정에서 틀린 곳이 없는지 확인해 주세요.');
+  }
+  else if(act==='ai-undo'){
+    if(state.delArm!=='ai-undo'){state.delArm='ai-undo';renderAll(true);return;}
+    state.delArm=null;var un=store.get('fb.importUndo',null);
+    if(un){var keep=un.snap.kids.map(function(k){return k.id;});kids().filter(function(k){return keep.indexOf(k.id)<0;}).forEach(function(k){delKid(k.id);});
+      commit('family',{type:'family-set',fields:un.snap});store.del('fb.importUndo');}
+    state.ed=null;renderAll(true);toast('적용하기 전으로 되돌렸어요.');
   }
   else if(act==='kid-del'){
     var dk=b.getAttribute('data-kid');
@@ -2712,7 +2906,7 @@ document.addEventListener('click',function(e){
       return driveStart();
     }).then(function(how){
       state.delArm=null;state.joinCode='';renderAll();
-      toast(act==='g-again'?'다시 연결했어요.':(how==='new'?'우리 집 파일을 만들었어요. 설정에서 아이 이름과 일정을 넣어 주세요.':'연결했어요.'));
+      toast(act==='g-again'?'다시 연결했어요.':(how==='new'?'우리 집 파일을 만들었어요.':'연결했어요.'));if(how==='new'){if(state.mode!=='parent'){store.set('fb.unlocked',Date.now());setMode('parent');}openModal({type:'setup',step:1,n:2});}
     },function(x){b.disabled=false;var el2=$('#g-start-err');if(el2)el2.textContent=driveError(x);else toast(driveError(x));});
   }else if(act==='g-join'||act==='g-find'||act==='g-join-now'){
     var gerr2=$('#g-start-err');if(gerr2)gerr2.textContent='';
@@ -2777,6 +2971,9 @@ document.addEventListener('submit',function(e){
     err.textContent='';btn.disabled=true;btn.textContent='연결하는 중';
     connect(repo,token).then(function(){state.delArm=null;renderAll();toast(state.noFamily?'연결했어요. 이제 가족 데이터 파일을 넣어 주세요.':'연결했어요.');},
       function(x){btn.disabled=false;btn.textContent='연결';err.textContent=connError(x);});
+  }else if(id==='setup-names'){
+    e.preventDefault();var lst=[];for(var si=0;si<state.modal.n;si++){var nm=$('#su-name-'+si).value.trim();if(!nm){$('#su-name-'+si).focus();return;}lst.push({name:nm,grade:$('#su-grade-'+si).value.trim()});}
+    applySetup(lst);state.modal.step=3;openModal(state.modal);renderAll(true);
   }else if(id==='kid-add'){
     e.preventDefault();
     var kn=$('#kid-add-name').value.trim();if(!kn){$('#kid-add-name').focus();return;}

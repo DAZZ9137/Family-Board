@@ -795,3 +795,20 @@ button.nb-time{appearance:none;display:inline-flex;align-items:center;gap:.35rem
 
 .ed-kind{min-height:2.267rem;border:1px solid var(--rule);border-radius:.533rem;background:var(--paper);padding:0 .3rem;font-size:.85rem}
 #ed-pair{width:auto;display:inline-block}
+
+/* 처음 시작 안내 */
+.setup-n .btn{min-width:4.5rem;font-size:1.1rem}
+.setup-pick{display:grid;gap:.6rem;margin-top:.4rem}
+.setup-pick .btn{display:flex;flex-direction:column;align-items:flex-start;gap:.2rem;text-align:left;padding:.8rem 1rem;height:auto}
+.setup-pick .btn span{font-size:.82rem;font-weight:400;opacity:.85}
+/* AI로 한 번에 입력 */
+.ai-steps{margin:.2rem 0 .6rem;padding-left:1.2rem;display:grid;gap:.4rem}
+#ai-paste{width:100%;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.8rem}
+.imp-prev{margin-top:.6rem;border:1px solid var(--rule);border-radius:.6rem;padding:.6rem .8rem;background:var(--paper)}
+.imp-prev h4{margin:.5rem 0 .2rem}
+.imp-prev ul{margin:0;padding-left:1.1rem}
+.imp-prev li{margin:.15rem 0}
+.imp-k{font-size:.7rem;background:#eef1f5;border-radius:999px;padding:0 .35rem;margin-left:.2rem;color:#555}
+.imp-warn{margin-top:.5rem;color:#8a5a00}
+.imp-warn p,.imp-err p{margin:.15rem 0}
+.imp-err{margin-top:.6rem;color:var(--stamp);font-weight:700}

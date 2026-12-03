@@ -321,7 +321,7 @@ var store={
   del:function(k){try{localStorage.removeItem(k);}catch(e){}}
 };
 /* 화면 아래에 보이는 버전. index.html의 app.js?v= 숫자와 같게 올려요 */
-var APP_VER='64';
+var APP_VER='65';
 var GH={cfg:store.get('fb.gh',null),sha:{},etag:{},busy:false,status:'',last:null};
 var OPS=GH.cfg?store.get('fb.ops',[]):[];
 var DB=(GH.cfg&&store.get('fb.db',null))||demoDB();
@@ -573,10 +573,12 @@ function gAutoRenew(e){
   if(e&&e.target&&e.target.closest&&e.target.closest('[data-act^="g-"]'))return;
   var left=GTOK?GTOK.exp-Date.now():-1;
   if(left>300000)return;
-  var now=Date.now();if(now-gRenewAt<300000)return;
+  var now=Date.now();if(now-gRenewAt<15000)return;
   gRenewAt=now;
-  gSignIn().then(function(){GH.status='ok';renderSync();return syncNow();}).then(function(){pump();softRender();},function(){});
+  gSignIn().then(function(){GH.status='ok';renderSync();return syncNow();}).then(function(){pump();softRender();},function(){gRenewAt=0;});
 }
+/* 구글 로그인 도구를 미리 받아 둬요. 누르는 순간 바로 창을 열어야 막히지 않아요 */
+if(isDrive()&&gKnown())setTimeout(function(){gLoad().catch(function(){});},1500);
 document.addEventListener('click',gAutoRenew,true);
 document.addEventListener('touchend',gAutoRenew,true);
 /* 파일 선택 창(구글 Picker): 다른 사람이 만든 가족 파일은 사용자가 한 번 골라야 앱이 열 수 있어요(구글 규칙).

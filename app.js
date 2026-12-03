@@ -285,7 +285,7 @@ var store={
   del:function(k){try{localStorage.removeItem(k);}catch(e){}}
 };
 /* 화면 아래에 보이는 버전. index.html의 app.js?v= 숫자와 같게 올려요 */
-var APP_VER='58';
+var APP_VER='59';
 var GH={cfg:store.get('fb.gh',null),sha:{},etag:{},busy:false,status:'',last:null};
 var OPS=GH.cfg?store.get('fb.ops',[]):[];
 var DB=(GH.cfg&&store.get('fb.db',null))||demoDB();
@@ -1300,7 +1300,7 @@ var FOCUS={morning:['prep'],day:['day'],evening:['todo','prep'],night:['prep'],r
 function panelOrder(ph,kid){
   if(ph==='morning')return ['prep','day','todo'];
   if(ph==='day'&&kid&&nowMin()<schoolOut(kid))return ['day','todo'];
-  return ['day','todo','prep','next'];
+  return ['day','todo','prep','notice'];
 }
 /* 하교 시각: 오늘 일정 중 학교·유치원, 방과후, 돌봄 칸이 가장 늦게 끝나는 시각. 그런 칸이 없으면 오늘 일정의 마지막 시각 */
 function schoolOut(kid){
@@ -1413,6 +1413,14 @@ function secDay(kid){
   return h+tlRows(nn.plan.items,nn,nowMin())+tweakBtn(kid,d,'day',true);
 }
 function nextLabel(date){return addDays(today(),1).getTime()===date.getTime()?'내일':DOW[date.getDay()]+'요일';}
+/* 다음 날 일정(접힘): 제목을 누르면 펼쳐져요. 펼친 상태는 화면이 다시 그려져도 유지돼요 */
+function nextFold(kid){
+  var np=nextPlan(kid,today()),key='next-'+kid,open=!!(state.fold&&state.fold[key]);
+  var sum=np?esc(nextLabel(np.date))+' 일정 <span class="sheet-meta">'+fmtMD(np.date)+', '+span12(np.plan)+'</span>':'다음 날 일정 <span class="sheet-meta">정해진 일정이 없어요</span>';
+  return '<details class="next-fold" data-fold="'+key+'"'+(open?' open':'')+'><summary>'+sum+'</summary>'
+    +(np?'<div class="next-body">'+tlRows(np.plan.items,null,0)+tweakBtn(kid,np.date,'day')+'</div>':'')+'</details>';
+}
+document.addEventListener('toggle',function(e){var d=e.target;if(d&&d.getAttribute&&d.getAttribute('data-fold')){state.fold=state.fold||{};state.fold[d.getAttribute('data-fold')]=d.open;}},true);
 function secNext(kid){
   var np=nextPlan(kid,today());
   if(!np)return head('next-title-'+kid,'내일 일정','')+'<p class="empty">정해진 일정이 없어요.</p>';
@@ -1481,8 +1489,10 @@ function panel(kid,name,cls){
   function box(h,cls){return h?'<div class="sbox'+(cls?' '+cls:'')+'">'+h+'</div>':'';}
   /* 학교에 있는 낮 시간(하교 전)에는 알림장을 오늘의 할 일 아래에 둬요. 아침에는 알림장을 빼고, 하교 뒤에는 오늘 일정 아래에 둬요 */
   var noteUnderTodo=function(k){return phaseOf(k)==='day'&&nowMin()<schoolOut(k);};
-  var body={day:function(k){return box(secTprep(k),'is-tprep')+box(secDay(k))+(phaseOf(k)==='morning'||noteUnderTodo(k)?'':box(secNotice(k)));},
-    todo:function(k){return noteUnderTodo(k)?box(secTodo(k))+box(secNotice(k)):secTodo(k);},prep:function(k){var y=secYnote(k);return y?box(y,'is-ynote')+box(secPrep(k)):secPrep(k);},next:secNext}[name](kid);
+  /* 하교 뒤에는 다음 날 준비 아래에 다음 날 일정을 접어 두고, 알림장은 따로 한 칸으로 */
+  var body={day:function(k){return box(secTprep(k),'is-tprep')+box(secDay(k));},
+    todo:function(k){return noteUnderTodo(k)?box(secTodo(k))+box(secNotice(k)):secTodo(k);},
+    notice:function(k){return box(secNotice(k));},prep:function(k){var y=secYnote(k),after=phaseOf(k)!=='morning';return (y?box(y,'is-ynote')+box(secPrep(k)):(after?box(secPrep(k)):secPrep(k)))+(after?box(nextFold(k),'is-fold'):'');},next:secNext}[name](kid);
   return '<section class="sheet '+cls+'" data-panel="'+name+'" aria-labelledby="'+name+'-title-'+kid+'">'+body+'</section>';
 }
 function petPickHTML(kid,r){

@@ -781,3 +781,11 @@ button.nb-time{appearance:none;display:inline-flex;align-items:center;gap:.35rem
 .g-badge.is-kid{background:#fde8ef;color:#b0386b}
 .g-acts{display:flex;gap:.4rem;align-items:center;flex-wrap:wrap;justify-content:flex-end}
 .g-role{min-height:2.267rem;border:1px solid var(--rule);border-radius:.533rem;background:var(--paper);padding:0 .4rem}
+
+/* 다음 날 일정 접기 */
+.next-fold summary{cursor:pointer;font-weight:700;padding:.2rem 0;list-style:none}
+.next-fold summary::-webkit-details-marker{display:none}
+.next-fold summary::before{content:'▸';display:inline-block;margin-right:.4rem;transition:transform .15s}
+.next-fold[open] summary::before{transform:rotate(90deg)}
+.next-fold .sheet-meta{font-weight:400;margin-left:.3rem}
+.next-fold .next-body{margin-top:.4rem}

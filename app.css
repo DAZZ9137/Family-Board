@@ -729,3 +729,26 @@ button.nb-time{appearance:none;display:inline-flex;align-items:center;gap:.35rem
 /* 오늘의 할 일: 줄 사이 선 없이 */
 .checks.two li{border-top:0}
 [data-panel="todo"] > .sheet-head + .checks,.kc-sec[data-panel="todo"] .checks{margin-top:.15rem}
+
+/* 공통 일정과 두 아이 같이 보기 */
+.ed-both{min-height:max(2.4rem,36px);margin-left:auto}
+.ed-kidbox{border:1.5px solid var(--sec-line);border-radius:.8rem;padding:.5rem .7rem .6rem;display:grid;gap:.45rem}
+.ed-kidname{margin:0;display:flex;align-items:center;gap:.4rem;font-family:var(--font-display);font-weight:700;font-size:1.3rem;color:var(--kid-ink)}
+.ed-common{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .45rem;padding:.35rem .5rem;border-radius:.6rem;background:var(--kid-tint);font-size:.9rem}
+.ed-common-h{color:var(--ink-soft);font-size:.82rem}
+.ed-common-i{border:1px solid var(--sec-line);background:var(--paper);border-radius:.4rem;padding:0 .4rem;line-height:1.7}
+.ed-common .btn{margin-left:auto}
+.cm-row{border:1.5px solid var(--rule);border-radius:.7rem;padding:.45rem .55rem;display:grid;gap:.4rem}
+.cm-pick{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .5rem}
+.cm-pick .seg button{min-height:max(2.2rem,34px)}
+.cm-kids button[aria-pressed="true"]{background:var(--kid);color:#fff}
+.cm-kids button .kid-dot{margin-right:.25rem}
+.ed-main .cm-main.ed-row,.cm-main.ed-row{grid-template-columns:7.6rem 7.6rem minmax(5rem,1fr) minmax(5rem,1.2fr) auto auto}
+[data-form="phone"] .cm-main.ed-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+.cm-kids button[aria-pressed="true"] .kid-dot{background:#fff}
+.cm-days button{min-width:max(2.5rem,36px);padding:0 .5rem;font-weight:600}
+.cm-days button.is-sat{color:#2B5FB8}
+.cm-days button.is-sun{color:var(--stamp)}
+.cm-days button[aria-pressed="true"]{background:#2F6B57;color:#fff}
+[data-form="phone"] .cm-days{flex:1 1 100%}
+[data-form="phone"] .cm-days button{flex:1 1 0;min-width:0;padding:0}

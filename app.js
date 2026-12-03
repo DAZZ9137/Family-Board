@@ -337,6 +337,7 @@ function applyOp(d,op){
     Object.keys(tk).forEach(function(k){if(k<lim)delete tk[k];});
   }
   else if(t==='links'){d.links=op.list;}
+  else if(t==='common'){if(op.list.length)d.common=op.list;else delete d.common;}
   else if(t==='base-day'){d.days=d.days||{};d.days[op.kid]=d.days[op.kid]||{};if(op.def)d.days[op.kid][op.w]=op.def;else delete d.days[op.kid][op.w];}
   else if(t==='base-study'){d.study=d.study||{};d.study[op.kid]=d.study[op.kid]||{};if(op.list.length)d.study[op.kid][op.w]=op.list;else delete d.study[op.kid][op.w];}
   else if(t==='base-chores'){d.chores=d.chores||{};d.chores[op.kid]=d.chores[op.kid]||{};if(op.list.length)d.chores[op.kid][op.w]=op.list;else delete d.chores[op.kid][op.w];}
@@ -703,7 +704,15 @@ function fam(){return DB.family;}
 function kids(){return fam().kids;}
 function kidOf(id){return kids().filter(function(k){return k.id===id;})[0]||kids()[0];}
 function daily(kid){return (fam().daily||{})[kid]||[];}
-function dayDef(kid,w){return ((fam().days||{})[kid]||{})[w]||null;}
+function rawDef(kid,w){return ((fam().days||{})[kid]||{})[w]||null;}
+/* 요일 일정 = 그 아이 요일 일정 + 공통 일정 */
+function dayDef(kid,w){
+  var base=rawDef(kid,w),cm=(fam().common||[]).length?commonFor(kid,w):[];
+  if(!cm.length)return base;
+  var d=base?clone(base):{supplies:[],items:[]};
+  d.items=(d.items||[]).concat(cm).sort(function(p,q){return toMin(p.t)-toMin(q.t);});
+  return d;
+}
 function studyList(kid,w){return (((fam().study||{})[kid]||{})[w]||[]).map(function(s){return typeof s==='string'?{t:s,opt:false}:s;});}
 function choreList(kid,w){return (((fam().chores||{})[kid]||{})[w]||[]).slice();}
 function studyNames(kid,w){return studyList(kid,w).map(function(s){return s.opt?'('+s.t+')':s.t;}).join(', ');}
@@ -1635,8 +1644,9 @@ function infoForm(c){
     +'<div class="row-btns end"><button type="button" class="btn btn-sm" data-act="info-del" data-id="'+c.id+'" id="info-del">'+(state.delArm===c.id?'정말 지우기':'지우기')+'</button>'
     +'<button type="button" class="btn btn-sm" data-act="info-cancel" id="info-cancel">취소</button><button type="button" class="btn btn-sm btn-primary" data-act="info-save" data-id="'+c.id+'" id="info-save">저장</button></div></section>';
 }
-function edLoad(){
-  var e=state.ed,def=dayDef(e.kid,e.w)||{};
+/* 일정 편집. 두 아이 같이 보기를 켜면 둘째 편집 칸(state.ed2, 칸 이름 끝에 2)이 하나 더 생김 */
+function edLoad(e){
+  e=e||state.ed;var def=rawDef(e.kid,e.w)||{};
   e.items=(def.items||[]).map(function(a){return {t:a.t,end:a.end||'',title:a.title,note:a.note||'',move:a.kind==='move',orig:a};});
   e.supplies=(def.supplies||[]).join(', ');
   e.study=studyList(e.kid,e.w).map(function(x){return x.opt?'('+x.t+')':x.t;}).join(', ');
@@ -1644,38 +1654,55 @@ function edLoad(){
   e.daily=daily(e.kid).join(', ');
   e.dirty=false;
 }
+function edPx(el){return el&&el.getAttribute&&el.getAttribute('data-px')==='2'?'2':'';}
+function edOf(px){return px==='2'?state.ed2:state.ed;}
+function edBoth(){return !!(state.ed&&state.ed.both&&kids().length>1&&window.innerWidth>=900);}
+function edDirty(){return !!(state.ed&&state.ed.dirty)||!!(edBoth()&&state.ed2&&state.ed2.dirty);}
+function edBody(e,px){
+  var P=' data-px="'+px+'"',cm=commonFor(e.kid,e.w);
+  return '<div class="ed-grid"><div class="ed-main"><h3 class="sub">'+DOW[e.w]+'요일 일정 (시작, 끝, 이름, 설명)</h3>'
+    +(cm.length?'<div class="ed-common"><span class="ed-common-h">공통 일정에서 오는 것</span>'+cm.map(function(c){return '<span class="ed-common-i"><b>'+t12ap(c.t)+'</b> '+esc(c.title)+'</span>';}).join('')+'<button type="button" class="btn btn-sm" data-act="cm-go">공통 일정에서 고치기</button></div>':'')
+    +e.items.map(function(r,i){
+      return '<div class="ed-row"><input type="time" data-ed="t"'+P+' data-i="'+i+'" value="'+esc(r.t)+'" aria-label="시작 시각"><input type="time" data-ed="end"'+P+' data-i="'+i+'" value="'+esc(r.end)+'" aria-label="끝나는 시각">'
+        +'<input type="text" data-ed="title"'+P+' data-i="'+i+'" value="'+esc(r.title)+'" placeholder="무엇" aria-label="일정 이름"><input type="text" data-ed="note"'+P+' data-i="'+i+'" value="'+esc(r.note)+'" placeholder="설명" aria-label="설명">'
+        +'<label class="ed-move"><input type="checkbox" data-ed="move"'+P+' data-i="'+i+'"'+(r.move?' checked':'')+'>이동</label>'
+        +'<button type="button" class="btn btn-sm" data-act="ed-del"'+P+' data-i="'+i+'" aria-label="'+esc(r.title||'빈 줄')+' 지우기">지우기</button></div>';
+    }).join('')+(e.items.length||cm.length?'':'<p class="empty">정해진 일정이 없는 요일이에요.</p>')
+    +'<div><button type="button" class="btn btn-sm" data-act="ed-add"'+P+' id="ed-add'+px+'">일정 한 줄 추가</button></div></div>'
+    +'<div class="ed-side form"><div class="ed-f"><label for="ed-supplies'+px+'">'+DOW[e.w]+'요일에만 챙길 준비물 (쉼표로 구분)</label><input type="text" id="ed-supplies'+px+'"'+P+' data-edf="supplies" autocomplete="off" value="'+esc(e.supplies)+'"></div>'
+    +'<div class="ed-f"><label for="ed-study'+px+'">'+DOW[e.w]+'요일 공부 (쉼표로 구분, 선택 과목은 괄호로: (받아쓰기))</label><input type="text" id="ed-study'+px+'"'+P+' data-edf="study" autocomplete="off" value="'+esc(e.study)+'"></div>'
+    +'<div class="ed-f"><label for="ed-chores'+px+'">'+DOW[e.w]+'요일 할 일 (공부 말고, 쉼표로 구분: 방 정리)</label><input type="text" id="ed-chores'+px+'"'+P+' data-edf="chores" autocomplete="off" value="'+esc(e.chores)+'"></div>'
+    +'<div class="ed-f"><label for="ed-daily'+px+'">매일 챙기는 준비물 (모든 요일 공통)</label><input type="text" id="ed-daily'+px+'"'+P+' data-edf="daily" autocomplete="off" value="'+esc(e.daily)+'"></div>'
+    +'<p class="err" id="ed-err'+px+'" role="alert"></p><div class="row-btns end" style="margin-top:0"><button type="button" class="btn" data-act="ed-reset"'+P+' id="ed-reset'+px+'">수정 취소</button><button type="button" class="btn btn-primary" data-act="ed-save"'+P+' id="ed-save'+px+'">변경사항 저장</button></div>'
+    +'</div></div>';
+}
 function baseCard(){
   if(!state.ed||!kids().some(function(k){return k.id===state.ed.kid;})){state.ed={kid:kids()[0].id,w:1};edLoad();}
   else if(!state.ed.dirty)edLoad();
-  var e=state.ed;
-  function opts(list,cur){return list.map(function(o){return '<option value="'+o[0]+'"'+(String(o[0])===String(cur)?' selected':'')+'>'+esc(o[1])+'</option>';}).join('');}
-  var h='<section class="sheet" data-kid="'+e.kid+'" aria-labelledby="base-title"><div class="sheet-head"><h2 id="base-title">매주 반복되는 일정, 준비물, 공부</h2><span class="sheet-meta">하루만 바꿀 때는 그 칸 제목 옆의 "내용수정"</span></div><div class="form">'
-    +'<div class="ed-pick"><div class="seg ed-kids" role="group" aria-label="누구 것을 고칠지">'+kids().map(function(k){
+  var e=state.ed,both=edBoth();
+  if(both){
+    var k2=kids().filter(function(k){return k.id!==e.kid;})[0].id;
+    if(!state.ed2||state.ed2.kid!==k2||state.ed2.w!==e.w){state.ed2={kid:k2,w:e.w};edLoad(state.ed2);}
+    else if(!state.ed2.dirty)edLoad(state.ed2);
+  }
+  var canBoth=kids().length>1&&window.innerWidth>=900;
+  var h='<section class="sheet" data-kid="'+(both?'both':e.kid)+'" aria-labelledby="base-title"><div class="sheet-head"><h2 id="base-title">매주 반복되는 일정, 준비물, 공부</h2><span class="sheet-meta">하루만 바꿀 때는 그 칸 제목 옆의 "내용수정"</span></div><div class="form">'
+    +'<div class="ed-pick">'+(both?'':'<div class="seg ed-kids" role="group" aria-label="누구 것을 고칠지">'+kids().map(function(k){
         return '<button type="button" data-act="ed-kid" data-kid="'+k.id+'" id="ed-kid-'+k.id+'" aria-pressed="'+(k.id===e.kid)+'"><span class="kid-dot"></span><span class="nm">'+esc(k.name)+'</span></button>';
-      }).join('')+'</div>'
-    +'<div class="seg ed-days" role="group" aria-label="요일" data-kid="'+e.kid+'">'+[1,2,3,4,5,6,0].map(function(w){
+      }).join('')+'</div>')
+    +'<div class="seg ed-days" role="group" aria-label="요일" data-kid="'+(both?'both':e.kid)+'">'+[1,2,3,4,5,6,0].map(function(w){
         return '<button type="button" data-act="ed-w" data-w="'+w+'" id="ed-w-'+w+'" aria-pressed="'+(w===e.w)+'" aria-label="'+DOW[w]+'요일"'+(w===6?' class="is-sat"':(w===0?' class="is-sun"':''))+'>'+DOW[w]+'</button>';
-      }).join('')+'</div></div>'
-    +'<div class="ed-grid"><div class="ed-main"><h3 class="sub">'+DOW[e.w]+'요일 일정 (시작, 끝, 이름, 설명)</h3>'
-    +e.items.map(function(r,i){
-      return '<div class="ed-row"><input type="time" data-ed="t" data-i="'+i+'" value="'+esc(r.t)+'" aria-label="시작 시각"><input type="time" data-ed="end" data-i="'+i+'" value="'+esc(r.end)+'" aria-label="끝나는 시각">'
-        +'<input type="text" data-ed="title" data-i="'+i+'" value="'+esc(r.title)+'" placeholder="무엇" aria-label="일정 이름"><input type="text" data-ed="note" data-i="'+i+'" value="'+esc(r.note)+'" placeholder="설명" aria-label="설명">'
-        +'<label class="ed-move"><input type="checkbox" data-ed="move" data-i="'+i+'"'+(r.move?' checked':'')+'>이동</label>'
-        +'<button type="button" class="btn btn-sm" data-act="ed-del" data-i="'+i+'" aria-label="'+esc(r.title||'빈 줄')+' 지우기">지우기</button></div>';
-    }).join('')+(e.items.length?'':'<p class="empty">정해진 일정이 없는 요일이에요.</p>')
-    +'<div><button type="button" class="btn btn-sm" data-act="ed-add" id="ed-add">일정 한 줄 추가</button></div></div>'
-    +'<div class="ed-side form"><div class="ed-f"><label for="ed-supplies">'+DOW[e.w]+'요일에만 챙길 준비물 (쉼표로 구분)</label><input type="text" id="ed-supplies" autocomplete="off" value="'+esc(e.supplies)+'"></div>'
-    +'<div class="ed-f"><label for="ed-study">'+DOW[e.w]+'요일 공부 (쉼표로 구분, 선택 과목은 괄호로: (받아쓰기))</label><input type="text" id="ed-study" autocomplete="off" value="'+esc(e.study)+'"></div>'
-    +'<div class="ed-f"><label for="ed-chores">'+DOW[e.w]+'요일 할 일 (공부 말고, 쉼표로 구분: 방 정리)</label><input type="text" id="ed-chores" autocomplete="off" value="'+esc(e.chores)+'"></div>'
-    +'<div class="ed-f"><label for="ed-daily">매일 챙기는 준비물 (모든 요일 공통)</label><input type="text" id="ed-daily" autocomplete="off" value="'+esc(e.daily)+'"></div>'
-    +'<p class="err" id="ed-err" role="alert"></p><div class="row-btns end" style="margin-top:0"><button type="button" class="btn" data-act="ed-reset" id="ed-reset">수정 취소</button><button type="button" class="btn btn-primary" data-act="ed-save" id="ed-save">변경사항 저장</button></div>'
-    +'<p class="hint">저장하면 모든 주에 적용돼요(지난 주 화면에도 새 내용으로 보여요). 주말에 적은 일정은 그 날 화면과 주간의 주말 칸에 나와요.</p></div></div></div></section>';
-  return h;
+      }).join('')+'</div>'
+    +(canBoth?'<label class="check is-setting ed-both" for="ed-both"><input type="checkbox" id="ed-both"'+(both?' checked':'')+'><span class="box" aria-hidden="true"></span><span class="txt">두 아이 같이 보기</span></label>':'')+'</div>';
+  if(both)h+=[[e,''],[state.ed2,'2']].map(function(x){var k=kidOf(x[0].kid);return '<div class="ed-kidbox" data-kid="'+k.id+'"><h3 class="ed-kidname"><span class="kid-dot"></span>'+esc(k.name)+'</h3>'+edBody(x[0],x[1])+'</div>';}).join('');
+  else h+=edBody(e,'');
+  return h+'<p class="hint">저장하면 모든 주에 적용돼요(지난 주 화면에도 새 내용으로 보여요). 주말에 적은 일정은 그 날 화면과 주간의 주말 칸에 나와요. 여러 요일이나 두 아이가 똑같이 하는 일정은 아래 "공통 일정"에 한 번만 적어 두면 돼요.</p></div></section>'+commonCard();
 }
-function edGo(kid,w){state.ed.kid=kid;state.ed.w=w;edLoad();renderAll();}
+function edGo(kid,w){state.ed.kid=kid;state.ed.w=w;edLoad();if(state.ed2){state.ed2.w=w;edLoad(state.ed2);}renderAll();}
 /* 고치던 내용을 저장. 잘못 적은 곳이 있으면 알려 주고 false */
-function edSave(){
-  var e2=state.ed,bad='',items=[];
+function edSave(px){
+  px=px||'';
+  var e2=edOf(px),bad='',items=[];
   e2.items.forEach(function(r){
     if(!r.t&&!r.title)return;
     if(!/^\d{2}:\d{2}$/.test(r.t)||!r.title.trim()){bad='일정마다 시작 시각과 이름을 적어 주세요.';return;}
@@ -1689,10 +1716,10 @@ function edSave(){
     if(r.orig&&r.orig.title!==it.title)delete it.nowTitle;
     items.push(it);
   });
-  if(bad){var er=$('#ed-err');if(er){er.textContent=bad;er.scrollIntoView({block:'center'});}return false;}
+  if(bad){var er=$('#ed-err'+px);if(er){er.textContent=bad;er.scrollIntoView({block:'center'});}return false;}
   items.sort(function(p,q){return toMin(p.t)-toMin(q.t);});
   var split=function(v){return String(v||'').split(/[,、]/).map(function(x){return x.trim();}).filter(Boolean);},sup=split(e2.supplies);
-  var old=dayDef(e2.kid,e2.w)||{},def=clone(old),prog=old.program||null;
+  var old=rawDef(e2.kid,e2.w)||{},def=clone(old),prog=old.program||null;
   if(prog){
     var pr=e2.items.filter(function(r){return r.orig&&r.orig.t===prog.start&&r.t&&r.title;})[0];
     prog=pr?clone(prog):null;if(prog)prog.start=pr.t;
@@ -1702,14 +1729,58 @@ function edSave(){
   commit('family',{type:'base-study',kid:e2.kid,w:e2.w,list:split(e2.study).map(function(x){var mm=x.match(/^\((.+)\)$/);return mm?{t:mm[1].trim(),opt:true}:x;})});
   commit('family',{type:'base-chores',kid:e2.kid,w:e2.w,list:split(e2.chores)});
   commit('family',{type:'base-daily',kid:e2.kid,list:split(e2.daily)});
-  edLoad();renderAll();toast(kidOf(e2.kid).name+' '+DOW[e2.w]+'요일 내용을 저장했어요.');
+  edLoad(e2);renderAll();toast(kidOf(e2.kid).name+' '+DOW[e2.w]+'요일 내용을 저장했어요.');
   return true;
 }
 function edAskModal(){
-  var e=state.ed;
+  var e=state.ed,names=[e].concat(edBoth()&&state.ed2&&state.ed2.dirty?[state.ed2]:[]).filter(function(x){return x.dirty;}).map(function(x){return kidOf(x.kid).name;}).join(', ');
   return '<div class="sheet-head"><h2 id="modal-title">저장하지 않은 변경사항이 있어요</h2></div>'
-    +'<p style="margin:.2rem 0 .7rem">'+esc(kidOf(e.kid).name)+' '+DOW[e.w]+'요일 내용을 고치던 중이에요. 저장하고 옮길까요?</p>'
+    +'<p style="margin:.2rem 0 .7rem">'+esc(names)+' '+DOW[e.w]+'요일 내용을 고치던 중이에요. 저장하고 옮길까요?</p>'
     +'<div class="row-btns end"><button type="button" class="btn" data-act="modal-close" id="modal-close">계속 고치기</button><button type="button" class="btn" data-act="ed-ask-drop" id="ed-ask-drop">저장 안 함</button><button type="button" class="btn btn-primary" data-act="ed-ask-save" id="ed-ask-save">저장하고 이동</button></div>';
+}
+/* ---------- 공통 일정: 여러 아이, 여러 요일에 똑같이 들어가는 일정을 한 곳에서 ---------- */
+function commonList(){return fam().common||[];}
+function commonFor(kid,w){
+  return commonList().filter(function(c){return c.kids.indexOf(kid)>=0&&c.days.indexOf(w)>=0;}).map(function(c){
+    var it={t:c.t,title:c.title,kind:c.move?'move':'etc',common:c.id};if(c.end)it.end=c.end;if(c.note)it.note=c.note;return it;
+  });
+}
+function cmLoad(){state.cm={items:clone(commonList()),dirty:false};}
+var WEEK_ORDER=[1,2,3,4,5,6,0];
+function commonCard(){
+  if(!state.cm||!state.cm.dirty)cmLoad();
+  var e=state.cm,ks=kids();
+  var h='<section class="sheet" id="cm-card" aria-labelledby="cm-title"><div class="sheet-head"><h2 id="cm-title">공통 일정</h2><span class="sheet-meta">여러 요일이나 두 아이에게 똑같이 들어가는 일정</span></div><div class="form">';
+  h+=e.items.map(function(c,i){
+    return '<div class="cm-row"><div class="ed-row cm-main"><input type="time" data-cm="t" data-i="'+i+'" value="'+esc(c.t)+'" aria-label="시작 시각"><input type="time" data-cm="end" data-i="'+i+'" value="'+esc(c.end||'')+'" aria-label="끝나는 시각">'
+      +'<input type="text" data-cm="title" data-i="'+i+'" value="'+esc(c.title)+'" placeholder="무엇" aria-label="일정 이름"><input type="text" data-cm="note" data-i="'+i+'" value="'+esc(c.note||'')+'" placeholder="설명" aria-label="설명">'
+      +'<label class="ed-move"><input type="checkbox" data-cm="move" data-i="'+i+'"'+(c.move?' checked':'')+'>이동</label>'
+      +'<button type="button" class="btn btn-sm" data-act="cm-del" data-i="'+i+'" aria-label="'+esc(c.title||'빈 줄')+' 지우기">지우기</button></div>'
+      +'<div class="cm-pick"><div class="seg cm-kids" role="group" aria-label="누구">'+ks.map(function(k){return '<button type="button" data-act="cm-kid" data-i="'+i+'" data-kid="'+k.id+'" aria-pressed="'+(c.kids.indexOf(k.id)>=0)+'"><span class="kid-dot"></span>'+esc(k.name)+'</button>';}).join('')+'</div>'
+      +'<div class="seg cm-days" role="group" aria-label="요일">'+WEEK_ORDER.map(function(w){return '<button type="button" data-act="cm-day" data-i="'+i+'" data-w="'+w+'" aria-pressed="'+(c.days.indexOf(w)>=0)+'"'+(w===6?' class="is-sat"':(w===0?' class="is-sun"':''))+'>'+DOW[w]+'</button>';}).join('')+'</div>'
+      +'<button type="button" class="btn btn-sm" data-act="cm-weekdays" data-i="'+i+'">평일</button><button type="button" class="btn btn-sm" data-act="cm-alldays" data-i="'+i+'">매일</button></div></div>';
+  }).join('')+(e.items.length?'':'<p class="empty">아직 공통 일정이 없어요. 예: 두 아이 모두 평일 7:30 "집에서 출발"</p>');
+  h+='<div><button type="button" class="btn btn-sm" data-act="cm-add" id="cm-add">공통 일정 추가</button></div>'
+    +'<p class="err" id="cm-err" role="alert"></p><div class="row-btns end" style="margin-top:0"><button type="button" class="btn" data-act="cm-reset" id="cm-reset">수정 취소</button><button type="button" class="btn btn-primary" data-act="cm-save" id="cm-save">변경사항 저장</button></div>'
+    +'<p class="hint">여기서 한 번 고치면 고른 아이와 요일에 모두 바뀌어요. 요일별 편집에서는 "공통 일정에서 오는 것"으로 보이고, 하루만 빼고 싶으면 그 날 칸의 "내용수정"에서 빼면 돼요.</p></div></section>';
+  return h;
+}
+function cmSave(){
+  var bad='',list=[];
+  state.cm.items.forEach(function(c){
+    if(!c.t&&!c.title)return;
+    if(!/^\d{2}:\d{2}$/.test(c.t)||!String(c.title).trim()){bad='공통 일정마다 시작 시각과 이름을 적어 주세요.';return;}
+    if(c.end&&c.end<=c.t){bad='끝나는 시각이 시작 시각보다 늦어야 해요: '+c.title;return;}
+    if(!c.kids.length||!c.days.length){bad='"'+c.title+'"에 아이와 요일을 하나 이상 골라 주세요.';return;}
+    var x={id:c.id||('cm'+Date.now().toString(36)+list.length),t:c.t,title:String(c.title).trim(),kids:c.kids.slice(),days:c.days.slice().sort()};
+    if(c.end)x.end=c.end;if(c.note&&String(c.note).trim())x.note=String(c.note).trim();if(c.move)x.move=true;
+    list.push(x);
+  });
+  if(bad){var er=$('#cm-err');if(er){er.textContent=bad;er.scrollIntoView({block:'center'});}return false;}
+  list.sort(function(p,q){return toMin(p.t)-toMin(q.t);});
+  commit('family',{type:'common',list:list});
+  cmLoad();renderAll();toast('공통 일정을 저장했어요.');
+  return true;
 }
 function lkLoad(){state.lk={items:clone(links()),dirty:false};}
 function linksCard(){
@@ -2167,7 +2238,18 @@ document.addEventListener('click',function(e){
     state.ed={kid:kid,w:+b.getAttribute('data-w')};edLoad();closeModal();enterInfo('plan');renderAll();
     var bt=$('#base-title');if(bt)bt.scrollIntoView({block:'start'});
   }
-  else if(act==='ed-reset'){edLoad();renderAll();}
+  else if(act==='ed-reset'){edLoad(edOf(edPx(b)));renderAll();}
+  else if(act==='cm-go'){var cc=document.getElementById('cm-card');if(cc)cc.scrollIntoView({block:'start',behavior:'smooth'});}
+  else if(act==='cm-add'){state.cm.dirty=true;state.cm.items.push({t:'',end:'',title:'',note:'',move:false,kids:kids().map(function(k){return k.id;}),days:[1,2,3,4,5]});renderAll();var cn=document.querySelector('[data-cm="t"][data-i="'+(state.cm.items.length-1)+'"]');if(cn)cn.focus();}
+  else if(act==='cm-del'){state.cm.dirty=true;state.cm.items.splice(+b.getAttribute('data-i'),1);renderAll();}
+  else if(act==='cm-kid'||act==='cm-day'){
+    var ci=state.cm.items[+b.getAttribute('data-i')],arr=act==='cm-kid'?ci.kids:ci.days,v=act==='cm-kid'?b.getAttribute('data-kid'):+b.getAttribute('data-w'),at=arr.indexOf(v);
+    if(at>=0)arr.splice(at,1);else arr.push(v);state.cm.dirty=true;renderAll();
+    var again=document.querySelector('[data-act="'+act+'"][data-i="'+b.getAttribute('data-i')+'"]['+(act==='cm-kid'?'data-kid="'+v+'"':'data-w="'+v+'"')+']');if(again)again.focus();
+  }
+  else if(act==='cm-weekdays'||act==='cm-alldays'){state.cm.items[+b.getAttribute('data-i')].days=act==='cm-weekdays'?[1,2,3,4,5]:[1,2,3,4,5,6,0];state.cm.dirty=true;renderAll();}
+  else if(act==='cm-reset'){cmLoad();renderAll();}
+  else if(act==='cm-save'){cmSave();}
   else if(act==='timer-open'){openModal({type:'timer'});}
   else if(act==='tm-preset'){tmStart(+b.getAttribute('data-min')*60000);}
   else if(act==='tm-start'){
@@ -2211,17 +2293,17 @@ document.addEventListener('click',function(e){
     if(bad2){$('#lk-err').textContent=bad2;return;}
     commit('family',{type:'links',list:out});lkLoad();renderAll();toast('바로가기를 저장했어요.');
   }
-  else if(act==='ed-add'){state.ed.dirty=true;state.ed.items.push({t:'',end:'',title:'',note:'',move:false,orig:null});renderAll();var nr=document.querySelector('[data-ed="t"][data-i="'+(state.ed.items.length-1)+'"]');if(nr)nr.focus();}
-  else if(act==='ed-del'){state.ed.dirty=true;state.ed.items.splice(+b.getAttribute('data-i'),1);renderAll();}
-  else if(act==='ed-save'){edSave();}
+  else if(act==='ed-add'){var ea=edOf(edPx(b));ea.dirty=true;ea.items.push({t:'',end:'',title:'',note:'',move:false,orig:null});renderAll();var nr=document.querySelector('[data-ed="t"][data-px="'+edPx(b)+'"][data-i="'+(ea.items.length-1)+'"]');if(nr)nr.focus();}
+  else if(act==='ed-del'){var ed0=edOf(edPx(b));ed0.dirty=true;ed0.items.splice(+b.getAttribute('data-i'),1);renderAll();}
+  else if(act==='ed-save'){edSave(edPx(b));}
   else if(act==='ed-kid'||act==='ed-w'){
     var nk=act==='ed-kid'?kid:state.ed.kid,nw=act==='ed-w'?+b.getAttribute('data-w'):state.ed.w;
     if(nk===state.ed.kid&&nw===state.ed.w)return;
-    if(state.ed.dirty)openModal({type:'ed-ask',to:{kid:nk,w:nw}});
+    if(edDirty())openModal({type:'ed-ask',to:{kid:nk,w:nw}});
     else{edGo(nk,nw);var nb2=document.getElementById(act==='ed-kid'?'ed-kid-'+nk:'ed-w-'+nw);if(nb2)nb2.focus();}
   }
   else if(act==='ed-ask-drop'){var to1=state.modal.to;closeModal();edGo(to1.kid,to1.w);}
-  else if(act==='ed-ask-save'){var to2=state.modal.to;closeModal();if(edSave())edGo(to2.kid,to2.w);}
+  else if(act==='ed-ask-save'){var to2=state.modal.to;closeModal();var okA=!state.ed.dirty||edSave(''),okB=!(edBoth()&&state.ed2&&state.ed2.dirty)||edSave('2');if(okA&&okB)edGo(to2.kid,to2.w);}
   else if(act==='note-edit'){state.modal.edit=true;$('#modal-box').innerHTML=noteModal(state.modal.kid);renderDraft();$('#paste-text').focus();}
   else if(act==='acc'){
     var sec=b.getAttribute('data-sec'),was=accOpen(kid);
@@ -2396,8 +2478,13 @@ document.addEventListener('change',function(e){
     if(el.checked&&ix<0)sk.push(kv);else if(!el.checked&&ix>=0)sk.splice(ix,1);
   }else if(el.getAttribute('data-lk')==='kid'){
     state.lk.items[+el.getAttribute('data-i')].kid=el.value;state.lk.dirty=true;
+  }else if(el.id==='ed-both'){
+    if(edDirty()){el.checked=!el.checked;toast('고치던 내용을 먼저 저장하거나 수정 취소를 눌러 주세요.');return;}
+    state.ed.both=el.checked;state.ed2=null;renderAll();var eb=$('#ed-both');if(eb)eb.focus();
+  }else if(el.getAttribute('data-cm')==='move'){
+    state.cm.items[+el.getAttribute('data-i')].move=el.checked;state.cm.dirty=true;
   }else if(el.getAttribute('data-ed')==='move'){
-    state.ed.items[+el.getAttribute('data-i')].move=el.checked;state.ed.dirty=true;
+    var em=edOf(edPx(el));em.items[+el.getAttribute('data-i')].move=el.checked;em.dirty=true;
   }else if(el.id==='date-link'){
     DATELINK=el.value;if(DATELINK)store.set('fb.datelink',DATELINK);else store.del('fb.datelink');renderAll(true);
   }else if(el.id==='map-link'){
@@ -2454,8 +2541,9 @@ document.addEventListener('input',function(e){
   var el=e.target,f=el.getAttribute&&el.getAttribute('data-ed'),lf=el.getAttribute&&el.getAttribute('data-lk');
   if(el.id==='paste-text')renderDraft();
   else if((lf==='name'||lf==='url')&&state.lk){state.lk.items[+el.getAttribute('data-i')][lf]=el.value;state.lk.dirty=true;}
-  else if(f&&f!=='move'&&state.ed){state.ed.items[+el.getAttribute('data-i')][f]=el.value;state.ed.dirty=true;}
-  else if(state.ed&&(el.id==='ed-supplies'||el.id==='ed-study'||el.id==='ed-chores'||el.id==='ed-daily')){state.ed[el.id.slice(3)]=el.value;state.ed.dirty=true;}
+  else if(f&&f!=='move'&&state.ed){var ei=edOf(edPx(el));ei.items[+el.getAttribute('data-i')][f]=el.value;ei.dirty=true;}
+  else if(state.ed&&el.getAttribute&&el.getAttribute('data-edf')){var ef=edOf(edPx(el));ef[el.getAttribute('data-edf')]=el.value;ef.dirty=true;}
+  else if(state.cm&&el.getAttribute&&el.getAttribute('data-cm')&&el.getAttribute('data-cm')!=='move'){state.cm.items[+el.getAttribute('data-i')][el.getAttribute('data-cm')]=el.value;state.cm.dirty=true;}
 });
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&state.modal)closeModal();});
 

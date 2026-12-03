@@ -284,6 +284,8 @@ var store={
   set:function(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}},
   del:function(k){try{localStorage.removeItem(k);}catch(e){}}
 };
+/* 화면 아래에 보이는 버전. index.html의 app.js?v= 숫자와 같게 올려요 */
+var APP_VER='47';
 var GH={cfg:store.get('fb.gh',null),sha:{},etag:{},busy:false,status:'',last:null};
 var OPS=GH.cfg?store.get('fb.ops',[]):[];
 var DB=(GH.cfg&&store.get('fb.db',null))||demoDB();
@@ -1177,7 +1179,7 @@ function renderSync(){
   else text='연결됨'+(GH.last?', '+hhmm(GH.last)+'에 받음':'')+(OPS.length?', 보내는 중 '+OPS.length+'건':'');
   if(state.moved&&GH.cfg&&!isDrive()){text='구글 드라이브로 옮겨졌어요.';bad=true;note='가족 내용을 구글 드라이브로 옮겼어요. 이 기기도 이어서 쓰려면 초대받은 구글 계정으로 연결해 주세요. 그 전까지는 보기만 돼요.';}
   if(GH.cfg&&state.noFamily)note='데이터 저장소에 가족 데이터가 아직 없어서 예시가 보여요. 설정에서 가족 데이터 파일을 넣어 주세요.';
-  el.textContent=text;el.classList.toggle('is-bad',bad);
+  el.textContent=text+' · 버전 '+APP_VER;el.classList.toggle('is-bad',bad);
   b.textContent=note;b.hidden=!note;
   if(note&&state.moved&&GH.cfg&&!isDrive())b.insertAdjacentHTML('beforeend',' <button type="button" class="btn btn-sm btn-primary" data-act="g-moved" id="g-moved">구글로 연결</button>');
   if(note&&GH.status==='auth'&&isDrive())b.insertAdjacentHTML('beforeend',' <button type="button" class="btn btn-sm" data-act="g-again" id="g-again">구글 다시 연결</button>');
@@ -1934,6 +1936,7 @@ function screenCard(){
 }
 function connCard(){
   var h='<section class="sheet" aria-labelledby="conn-title"><div class="sheet-head"><h2 id="conn-title">기기 연결</h2><span class="sheet-meta">'+(GH.cfg?(isDrive()?'구글 드라이브':'GitHub')+'에 연결됨':'연결 전')+'</span></div>';
+  h+='<p class="conn-state">앱 버전 '+APP_VER+' <button type="button" class="btn btn-sm" data-act="ver-check" id="ver-check">최신 버전 확인</button></p>';
   if(isDrive()){
     var live=GTOK&&GTOK.exp>Date.now();
     h+='<p class="conn-state">가족 내용이 구글 드라이브의 "'+esc(G_NAME)+'" 파일에 저장돼요. '+(live?'지금 연결되어 있어요.':'구글 연결이 끝났어요. 다시 연결해 주세요.')+'</p>';
@@ -2506,6 +2509,17 @@ document.addEventListener('click',function(e){
     var mv=state.moved;if(!mv)return;b.disabled=true;
     gSignIn().then(function(){return driveJoin(mv.fileId);}).then(function(){state.moved=null;store.del('fb.ops');renderAll();toast('구글 드라이브로 연결했어요.');},
       function(x){b.disabled=false;toast(driveError(x));});
+  }else if(act==='ver-check'){
+    b.disabled=true;
+    fetch('index.html?_='+Date.now(),{cache:'no-store'}).then(function(r){return r.text();}).then(function(t){
+      var m=t.match(/app\.js\?v=(\d+)/);b.disabled=false;
+      if(!m){toast('버전을 확인하지 못했어요.');return;}
+      if(m[1]===APP_VER){toast('최신 버전이에요. (버전 '+APP_VER+')');return;}
+      toast('새 버전('+m[1]+')을 받아요. 잠시 뒤 새로고침돼요.');
+      (window.caches?caches.keys().then(function(k){return Promise.all(k.map(function(x){return caches.delete(x);}));}):Promise.resolve())
+        .then(function(){return navigator.serviceWorker?navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){r.unregister();});}):0;})
+        .then(function(){setTimeout(function(){location.reload();},800);});
+    },function(){b.disabled=false;toast('버전을 확인하지 못했어요. 인터넷 연결을 확인해 주세요.');});
   }else if(act==='g-perms'){
     state.perms=undefined;state.permsErr='';renderAll(true);
   }else if(act==='g-uninvite'){

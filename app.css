@@ -753,3 +753,10 @@ button.nb-time{appearance:none;display:inline-flex;align-items:center;gap:.35rem
 [data-form="phone"] .cm-days{flex:1 1 100%}
 [data-form="phone"] .cm-days button{flex:1 1 0;min-width:0;padding:0}
 [data-cols="2"] .home[data-phase="morning"] .panels > [data-panel="day"]{grid-row:span 2}
+
+/* 가족 목록(기기 연결) */
+.g-mlist{list-style:none;margin:0.5rem 0 0;padding:0}
+.g-mlist li{display:flex;justify-content:space-between;align-items:center;gap:0.533rem;padding:0.533rem 0;border-top:1px solid rgba(0,0,0,.08)}
+.g-mlist .g-em{font-size:.78rem;color:var(--ink-soft)}
+.g-mlist .g-st{font-size:.8rem;color:var(--ink-soft)}
+.g-mlist .g-st.on{color:#2f7d4f;font-weight:700}

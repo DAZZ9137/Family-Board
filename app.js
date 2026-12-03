@@ -345,6 +345,7 @@ function applyOp(d,op){
   else if(t==='cal-add'){d.calendar=d.calendar||[];d.calendar.push(op.ev);}
   else if(t==='cal-del'){d.calendar=(d.calendar||[]).filter(function(e){return e.id!==op.id;});}
   else if(t==='place'){if(op.place)d.place=op.place;else delete d.place;}
+  else if(t==='member'){d.members=d.members||{};d.members[op.key]={at:op.at,dev:op.dev};}
 }
 function commit(file,op){
   /* 가족 내용을 구글 드라이브로 옮긴 뒤에는 GitHub로 연결된 기기에서 고치지 않게 함(고쳐도 드라이브에 안 감) */
@@ -383,7 +384,7 @@ function ghPut(path,data,msg){
     return r.json().then(function(j){GH.sha[path]=j.content.sha;delete GH.etag[path];});
   });
 }
-function setStatus(s){GH.status=s;renderSync();}
+function setStatus(s){GH.status=s;renderSync();if(s==='ok')noteMember();}
 function fail(err){setStatus(err&&err.auth?'auth':(err&&err.denied?'denied':'offline'));}
 /* 쌓인 변경을 보냅니다: 최신 내용을 받아 그 위에 적용해서 저장하고, 겹치면 다시 받아 한 번 더 */
 function pump(){
@@ -510,7 +511,7 @@ function gFetch(url,opt){
    조용히 다시 받아요(이미 허락한 계정이면 창이 잠깐 떴다 바로 닫혀요). 실패하면 5분 동안은 다시 시도하지 않고 기존 "다시 연결" 안내를 써요. */
 function gRemember(){
   fetch('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)',{headers:{Authorization:'Bearer '+GTOK.t},cache:'no-store'})
-    .then(function(r){return r.ok?r.json():null;}).then(function(j){if(j&&j.user&&j.user.emailAddress)store.set('fb.ghint',j.user.emailAddress);}).catch(function(){});
+    .then(function(r){return r.ok?r.json():null;}).then(function(j){if(j&&j.user&&j.user.emailAddress){store.set('fb.ghint',j.user.emailAddress);noteMember();}}).catch(function(){});
 }
 var gRenewAt=0;
 function gAutoRenew(e){
@@ -616,6 +617,40 @@ function driveMove(){
 function driveInvite(email){
   return gFetch(G_API+'/'+GH.cfg.fileId+'/permissions?sendNotificationEmail=false&supportsAllDrives=true',
     {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'user',role:'writer',emailAddress:email})});
+}
+/* 가족 목록: 이 기기가 연결에 성공하면 "누가 언제 어떤 기기로 접속했는지"를 가족 파일에 한 줄 남겨요(30분에 한 번) */
+var DEVNAME={kid:'아이용',parent:'부모용',view:'보기용'};
+function noteMember(){
+  var em=store.get('fb.ghint','');
+  if(!em||!isDrive()||state.noFamily||!DB.state)return;
+  var now=Date.now();if(now-store.get('fb.mrec',0)<1800000)return;
+  store.set('fb.mrec',now);
+  commit('state',{type:'member',key:em.toLowerCase(),at:new Date().toISOString(),dev:DEVNAME[ROLE]||''});
+}
+function fmtAt(iso){var t=new Date(iso);if(isNaN(t))return '';var z=function(n){return (n<10?'0':'')+n;};return (t.getMonth()+1)+'/'+t.getDate()+' '+z(t.getHours())+':'+z(t.getMinutes());}
+function loadPerms(){
+  if(!isDrive()||state.permsBusy||!(GTOK&&GTOK.exp>Date.now()))return;
+  state.permsBusy=true;
+  gFetch(G_API+'/'+GH.cfg.fileId+'/permissions?fields=permissions(id,emailAddress,role,displayName)&supportsAllDrives=true')
+    .then(function(r){return r.json();})
+    .then(function(j){state.perms=j.permissions||[];state.permsErr='';},function(){state.permsErr='가족 목록을 불러오지 못했어요. 구글 연결을 확인해 주세요.';})
+    .then(function(){state.permsBusy=false;renderAll(true);});
+}
+function memberList(){
+  var me=(store.get('fb.ghint','')||'').toLowerCase(),mem=(DB.state&&DB.state.members)||{};
+  var h='<div class="g-members"><h3 class="sub">가족 목록</h3>';
+  if(state.perms===undefined&&!state.permsErr){setTimeout(loadPerms,0);return h+'<p class="hint">불러오는 중이에요.</p></div>';}
+  if(!state.perms)return h+'<p class="err" role="alert">'+esc(state.permsErr||'')+'</p><div class="row-btns"><button type="button" class="btn btn-sm" data-act="g-perms">다시 불러오기</button></div></div>';
+  var canCancel=!me||state.perms.some(function(p){return p.role==='owner'&&(p.emailAddress||'').toLowerCase()===me;});
+  h+='<ul class="g-mlist">';
+  state.perms.forEach(function(p){
+    var em=p.emailAddress||'',rec=mem[em.toLowerCase()],isOwner=p.role==='owner';
+    var st=rec?('접속함 · '+fmtAt(rec.at)+(rec.dev?' · '+esc(rec.dev):'')):(isOwner?'접속 기록 없음':'초대만 함 (아직 접속 안 함)');
+    h+='<li><div><b>'+esc(p.displayName||em)+'</b> <span class="g-em">'+esc(em)+'</span><br><span class="g-st'+(rec?' on':'')+'">'+(isOwner?'소유자':'편집자')+' · '+st+'</span></div>';
+    if(canCancel&&!isOwner)h+='<button type="button" class="btn btn-sm" data-act="g-uninvite" data-id="'+esc(p.id)+'">'+(state.delArm==='perm:'+p.id?'정말 취소':'초대 취소')+'</button>';
+    h+='</li>';
+  });
+  return h+'</ul><p class="hint">접속 시각은 그 계정이 같이체크에 연결에 성공한 마지막 시점이에요(30분 단위). 초대를 취소하면 그 계정은 가족 파일을 열 수 없어요.</p><div class="row-btns"><button type="button" class="btn btn-sm" data-act="g-perms">새로 불러오기</button></div></div>';
 }
 function inviteMailto(em){
   var body='같이체크 가족 초대예요.\n\n1) 아래 주소를 크롬에서 눌러 열어 주세요.\n'+inviteLink()+'\n\n2) 앱에서 부모 화면(처음 PIN 0000) → 설정 → 기기 연결 → "초대받은 가족 파일 열기"를 누르고, 이 메일을 받은 구글 계정으로 로그인해 주세요.';
@@ -1913,6 +1948,7 @@ function connCard(){
       +(state.invited?'<p class="conn-state"><b>'+esc(state.invited)+'</b> 계정을 초대했어요. 이제 이 계정으로 안내를 보내 주세요. <a class="btn btn-sm btn-primary" href="'+esc(inviteMailto(state.invited))+'">안내 메일 보내기</a></p>':'')
       +'<p class="hint">초대하면 구글이 보내는 메일은 없어요. 초대한 뒤 "안내 메일 보내기"나 "초대 주소 복사"로 주소를 보내 주세요. 초대받은 기기에서는 그 주소를 크롬으로 열고, 설정의 "초대받은 가족 파일 열기"에서 연결하면 돼요.</p>'
       +'<p class="conn-state">초대 코드: <b class="g-code" id="g-code">'+esc(GH.cfg.fileId)+'</b> <button type="button" class="btn btn-sm" data-act="g-copy" id="g-copy">초대 주소 복사</button></p></form>';
+    h+=memberList();
     return h+'</section>';
   }
   if(GH.cfg){
@@ -2473,6 +2509,14 @@ document.addEventListener('click',function(e){
     var mv=state.moved;if(!mv)return;b.disabled=true;
     gSignIn().then(function(){return driveJoin(mv.fileId);}).then(function(){state.moved=null;store.del('fb.ops');renderAll();toast('구글 드라이브로 연결했어요.');},
       function(x){b.disabled=false;toast(driveError(x));});
+  }else if(act==='g-perms'){
+    state.perms=undefined;state.permsErr='';renderAll(true);
+  }else if(act==='g-uninvite'){
+    var pid=b.getAttribute('data-id');
+    if(state.delArm!=='perm:'+pid){state.delArm='perm:'+pid;renderAll(true);return;}
+    state.delArm=null;b.disabled=true;
+    gFetch(G_API+'/'+GH.cfg.fileId+'/permissions/'+encodeURIComponent(pid)+'?supportsAllDrives=true',{method:'DELETE'})
+      .then(function(){state.perms=undefined;state.permsErr='';toast('초대를 취소했어요.');renderAll(true);},function(){b.disabled=false;toast('초대를 취소하지 못했어요. 구글 연결을 확인해 주세요.');});
   }else if(act==='g-copy'){
     var link=inviteLink();
     (navigator.clipboard?navigator.clipboard.writeText(link):Promise.reject()).then(function(){toast('초대 주소를 복사했어요.');},function(){toast(link);});
@@ -2502,7 +2546,7 @@ document.addEventListener('submit',function(e){
     var em=$('#g-email').value.trim(),ge=$('#g-err'),gb=$('#g-invite-btn');
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){ge.textContent='구글 계정 이메일 주소를 적어 주세요.';return;}
     ge.textContent='';gb.disabled=true;
-    driveInvite(em).then(function(){gb.disabled=false;$('#g-email').value='';state.invited=em;renderAll();toast(em+' 계정을 초대했어요. 아래 "안내 메일 보내기"를 눌러 주소를 보내 주세요.');},function(x){gb.disabled=false;ge.textContent=x&&x.auth?'구글 연결이 끝났어요. 다시 연결하고 초대해 주세요.':'초대하지 못했어요. 주소를 확인하고 다시 눌러 주세요.';});
+    driveInvite(em).then(function(){gb.disabled=false;$('#g-email').value='';state.invited=em;state.perms=undefined;state.permsErr='';renderAll();toast(em+' 계정을 초대했어요. 아래 "안내 메일 보내기"를 눌러 주소를 보내 주세요.');},function(x){gb.disabled=false;ge.textContent=x&&x.auth?'구글 연결이 끝났어요. 다시 연결하고 초대해 주세요.':'초대하지 못했어요. 주소를 확인하고 다시 눌러 주세요.';});
   }else if(id==='ev-form'){
     e.preventDefault();
     var title=$('#ev-title').value.trim(),from=e.target.getAttribute('data-day'),to=$('#ev-end').value,ev;

@@ -29,7 +29,7 @@ var WEATHER={
 var HOLIDAYS={'01-01':'신정','03-01':'삼일절','05-05':'어린이날','06-06':'현충일','08-15':'광복절','10-03':'개천절','10-09':'한글날','12-25':'성탄절'};
 /* 펫은 달마다 새로 골라 키움. 한 달 안에 어른이 될 수 있도록 단계 문턱을 정함 */
 var STAGE_AT=[0,3,10,20,32],STAGE_NAME=['알','알에서 나오는 중','아기','어린이','어른'],
-  PET_NAME={dog:'강아지',tiger:'호랑이',cat:'고양이',rabbit:'토끼',bear:'곰',panda:'판다',fox:'여우',hamster:'햄스터'},PET_ORDER=['dog','tiger','cat','rabbit','bear','panda','fox','hamster'];
+  PET_NAME={dog:'강아지',tiger:'호랑이',cat:'고양이',rabbit:'토끼',bear:'곰',panda:'판다',fox:'여우',hamster:'햄스터',chick:'병아리',lion:'사자'},PET_ORDER=['dog','tiger','cat','rabbit','bear','panda','fox','hamster','chick','lion'];
 var SAME={};
 
 /* ---------- 도구 ---------- */
@@ -83,7 +83,9 @@ var PETC={
   bear:{body:'#A8754A',dark:'#6E4628',belly:'#E8C9A4',line:'#2E1E12',egg:'#EBD6BE',rim:'#C9A47E',ear:'round',tail:'short'},
   panda:{body:'#FFFFFF',dark:'#2C2C2C',belly:'#FFFFFF',line:'#2C2C2C',egg:'#F4F4F2',rim:'#CFCFCB',ear:'round',tail:'short',mark:'panda'},
   fox:{body:'#E8823A',dark:'#5A3420',belly:'#FFF6EC',line:'#2E1C12',egg:'#F9DCC3',rim:'#E9A876',ear:'pointy',tail:'bushy',mark:'fox'},
-  hamster:{body:'#F1C88F',dark:'#C98F4E',belly:'#FFF8EC',line:'#3A2A1E',egg:'#FBEBD2',rim:'#E8CB9E',ear:'small',tail:'puff',mark:'cheeks'}
+  hamster:{body:'#F1C88F',dark:'#C98F4E',belly:'#FFF8EC',line:'#3A2A1E',egg:'#FBEBD2',rim:'#E8CB9E',ear:'small',tail:'puff',mark:'cheeks'},
+  chick:{body:'#FFD84D',dark:'#F29A2E',belly:'#FFF1A8',line:'#3A2A1E',egg:'#FFF6D6',rim:'#EBD38A'},
+  lion:{body:'#EDB55A',dark:'#B8642A',belly:'#FFF1D6',line:'#3A2414',egg:'#F8E2BC',rim:'#DDB47A'}
 };
 /* 강아지와 호랑이 말고는 귀, 꼬리, 무늬를 골라 끼워서 그림 */
 function petEars(c){
@@ -96,6 +98,27 @@ function petEars(c){
 }
 function petHead(k,adult){
   var c=PETC[k],s='';
+  /* 병아리: 머리 깃털, 부리 */
+  if(k==='chick'){
+    s+='<path d="M-6 -122q2 -12 8 -14M2 -122q5 -10 12 -10" stroke="'+c.dark+'" stroke-width="4" stroke-linecap="round" fill="none"/>'
+      +'<circle cx="0" cy="-88" r="34" fill="'+c.body+'"/>'
+      +(adult?'<path d="M-8 -121q4 -14 8 -4q4 -12 8 -2q6 -8 6 4z" fill="#E2463A"/>':'')
+      +'<circle cx="-13" cy="-94" r="4.5" fill="'+c.line+'"/><circle cx="13" cy="-94" r="4.5" fill="'+c.line+'"/><circle cx="-11.5" cy="-95.5" r="1.4" fill="#fff"/><circle cx="14.5" cy="-95.5" r="1.4" fill="#fff"/>'
+      +'<path d="M-9 -82l9 -6 9 6 -9 7z" fill="'+c.dark+'"/><path d="M-9 -82h18" stroke="#C4761E" stroke-width="1.2"/>'
+      +'<circle cx="-23" cy="-80" r="5" fill="#F2A0A0" opacity=".55"/><circle cx="23" cy="-80" r="5" fill="#F2A0A0" opacity=".55"/>';
+    return s;
+  }
+  /* 사자: 머리 둘레 갈기 */
+  if(k==='lion'){
+    var r=adult?46:42,pts='';
+    for(var i=0;i<16;i++){var a=i/16*Math.PI*2;pts+='<circle cx="'+(Math.cos(a)*r*0.82).toFixed(1)+'" cy="'+(-88+Math.sin(a)*r*0.82).toFixed(1)+'" r="'+(r*0.3).toFixed(1)+'" fill="'+c.dark+'"/>';}
+    s+=pts+'<circle cx="-24" cy="-114" r="9" fill="'+c.body+'"/><circle cx="24" cy="-114" r="9" fill="'+c.body+'"/><circle cx="-24" cy="-113" r="4.5" fill="#F6CF95"/><circle cx="24" cy="-113" r="4.5" fill="#F6CF95"/>'
+      +'<circle cx="0" cy="-88" r="34" fill="'+c.body+'"/><ellipse cx="0" cy="-76" rx="17" ry="12" fill="'+c.belly+'"/>'
+      +'<circle cx="-14" cy="-94" r="4.5" fill="'+c.line+'"/><circle cx="14" cy="-94" r="4.5" fill="'+c.line+'"/><circle cx="-12.5" cy="-95.5" r="1.4" fill="#fff"/><circle cx="15.5" cy="-95.5" r="1.4" fill="#fff"/>'
+      +'<path d="M-5 -83h10l-5 5z" fill="'+c.line+'"/><path d="M-6 -73q6 6 12 0" stroke="'+c.line+'" stroke-width="2" stroke-linecap="round" fill="none"/>'
+      +'<circle cx="-24" cy="-79" r="5" fill="#F2A0A0" opacity=".5"/><circle cx="24" cy="-79" r="5" fill="#F2A0A0" opacity=".5"/>';
+    return s;
+  }
   if(c.ear){
     s+=petEars(c)+'<circle cx="0" cy="-88" r="36" fill="'+c.body+'"'+(c.body==='#FFFFFF'?' stroke="'+c.rim+'" stroke-width="1.5"':'')+'/>';
     if(c.mark==='cat')s+='<path d="M0 -123v9M-9 -121l2 8M9 -121l-2 8" stroke="'+c.dark+'" stroke-width="3.5" stroke-linecap="round" fill="none"/>';
@@ -128,6 +151,19 @@ function petHead(k,adult){
 }
 function petBody(k,adult){
   var c=PETC[k],s='';
+  var scarf='<path d="M-24 -57q24 11 48 0" stroke="#D2362D" stroke-width="6" stroke-linecap="round" fill="none"/><circle cx="0" cy="-49" r="5" fill="#F3D46B"/>';
+  if(k==='chick'){
+    s+='<path d="M-14 -4v6M-18 4h8M14 -4v6M10 4h8" stroke="'+c.dark+'" stroke-width="3.5" stroke-linecap="round"/>'
+      +'<ellipse cx="0" cy="-34" rx="36" ry="32" fill="'+c.body+'"/><ellipse cx="0" cy="-28" rx="21" ry="20" fill="'+c.belly+'"/>'
+      +'<ellipse cx="-34" cy="-38" rx="9" ry="16" transform="rotate(25 -34 -38)" fill="#F7C531"/><ellipse cx="34" cy="-38" rx="9" ry="16" transform="rotate(-25 34 -38)" fill="#F7C531"/>';
+    return s+(adult?scarf:'');
+  }
+  if(k==='lion'){
+    s+='<path d="M32 -24q28 2 26 -26" stroke="'+c.body+'" stroke-width="8" stroke-linecap="round" fill="none"/><circle cx="58" cy="-52" r="8" fill="'+c.dark+'"/>'
+      +'<ellipse cx="0" cy="-34" rx="38" ry="33" fill="'+c.body+'"/><ellipse cx="0" cy="-27" rx="22" ry="23" fill="'+c.belly+'"/>'
+      +'<ellipse cx="-17" cy="-4" rx="12" ry="7" fill="'+c.body+'"/><ellipse cx="17" cy="-4" rx="12" ry="7" fill="'+c.body+'"/>';
+    return s+(adult?scarf:'');
+  }
   if(c.ear){
     var edge=c.body==='#FFFFFF'?' stroke="'+c.rim+'" stroke-width="1.5"':'';
     if(c.tail==='thin')s+='<path d="M30 -24q30 0 26 -30q-2 -12 8 -14" stroke="'+c.body+'" stroke-width="8" stroke-linecap="round" fill="none"/><path d="M60 -66q4 -2 6 -1" stroke="'+c.dark+'" stroke-width="8" stroke-linecap="round"/>';
@@ -155,7 +191,7 @@ function petSVG(k,stage){
   var c=PETC[k],inner='<ellipse cx="0" cy="0" rx="46" ry="7" fill="#000" opacity=".08"/>';
   if(stage===0){
     inner+='<ellipse cx="0" cy="-50" rx="38" ry="50" fill="'+c.egg+'" stroke="'+c.rim+'" stroke-width="2"/>'
-      +(k==='dog'||c.ear?'<circle cx="-14" cy="-68" r="8" fill="'+(c.ear?c.dark:'#B9793D')+'" opacity=".75"/><circle cx="14" cy="-42" r="10" fill="'+(c.ear?c.dark:'#B9793D')+'" opacity=".75"/><circle cx="-12" cy="-24" r="6" fill="'+(c.ear?c.dark:'#B9793D')+'" opacity=".75"/>'
+      +(k==='chick'?'':k==='dog'||k==='lion'||c.ear?'<circle cx="-14" cy="-68" r="8" fill="'+(c.ear?c.dark:'#B9793D')+'" opacity=".75"/><circle cx="14" cy="-42" r="10" fill="'+(c.ear?c.dark:'#B9793D')+'" opacity=".75"/><circle cx="-12" cy="-24" r="6" fill="'+(c.ear?c.dark:'#B9793D')+'" opacity=".75"/>'
         :'<path d="M-30 -66q12 4 17 14M-34 -40q12 2 17 10M30 -62q-12 4 -17 14M33 -36q-12 2 -17 10" stroke="#3B2A1A" stroke-width="5" stroke-linecap="round" fill="none"/>');
   }else if(stage===1){
     inner+='<g transform="translate(0,30) scale(.8)">'+petHead(k,false)+'</g>'
@@ -285,7 +321,7 @@ var store={
   del:function(k){try{localStorage.removeItem(k);}catch(e){}}
 };
 /* 화면 아래에 보이는 버전. index.html의 app.js?v= 숫자와 같게 올려요 */
-var APP_VER='60';
+var APP_VER='62';
 var GH={cfg:store.get('fb.gh',null),sha:{},etag:{},busy:false,status:'',last:null};
 var OPS=GH.cfg?store.get('fb.ops',[]):[];
 var DB=(GH.cfg&&store.get('fb.db',null))||demoDB();
@@ -328,6 +364,18 @@ function applyOp(d,op){
   }
   else if(t==='info-del'){d.info=(d.info||[]).filter(function(c){return c.id!==op.id;});}
   else if(t==='kid'){(d.kids||[]).forEach(function(k){if(k.id===op.id)k[op.field]=op.value;});}
+  /* 아이 추가·지우기. 가족 파일(family)·알림장(notices)·기록(state)에 따로 적용 */
+  else if(t==='kid-add'){d.kids=d.kids||[];if(!d.kids.some(function(k){return k.id===op.kid.id;})&&d.kids.length<MAX_KIDS)d.kids.push(op.kid);}
+  else if(t==='kid-del-f'){
+    var id=op.id;d.kids=(d.kids||[]).filter(function(k){return k.id!==id;});
+    ['days','study','chores','daily','changes','tweaks','rewards'].forEach(function(f){if(d[f])delete d[f][id];});
+    (d.info||[]).forEach(function(c){if(c.who===id)c.who='';});
+    d.calendar=(d.calendar||[]).filter(function(e){return e.who!==id;});
+    if(d.common)d.common=d.common.map(function(c){c.kids=c.kids.filter(function(k){return k!==id;});return c;}).filter(function(c){return c.kids.length;});
+    if(d.roles)Object.keys(d.roles).forEach(function(k){if(d.roles[k]===id)delete d.roles[k];});
+  }
+  else if(t==='kid-del-n'){delete d[op.id];}
+  else if(t==='kid-del-s'){if(d.rewards)delete d.rewards[op.id];Object.keys(d.checks||{}).forEach(function(k){if(k.indexOf(op.id+'|')===0)delete d.checks[k];});}
   else if(t==='reward'){d.rewards=d.rewards||{};d.rewards[op.kid]=d.rewards[op.kid]||{};d.rewards[op.kid][op.field]=op.value;}
   else if(t==='pin'){d.pin=op.hash;d.lock={type:'pin'};}
   else if(t==='pattern'){d.lock={type:'pattern',hash:op.hash};}
@@ -850,6 +898,24 @@ function findPlace(q){
 /* ---------- 데이터 읽기 ---------- */
 function fam(){return DB.family;}
 function kids(){return fam().kids;}
+var MAX_KIDS=4,KID_IDS=['a','b','c','d'];
+/* 일정 종류. 하교 시각은 학교·유치원, 방과후, 돌봄 중 가장 늦게 끝나는 시각으로 계산해요 */
+var KIND_OPTS=[['school','학교·유치원'],['after','방과후'],['care','돌봄'],['academy','학원'],['move','이동'],['home','하원·집'],['etc','기타']];
+/* 아이가 셋 이상이면 "모두", 둘이면 "둘 다" */
+function allLabel(){return kids().length>2?'모두':'둘 다';}
+function freeKidId(){var used=kids().map(function(k){return k.id;});return KID_IDS.filter(function(x){return used.indexOf(x)<0;})[0]||('k'+Date.now().toString(36));}
+function freeColor(){var used=kids().map(function(k){return k.color;});return Object.keys(COLOR_NAME).filter(function(c){return used.indexOf(c)<0;})[0]||'green';}
+function addKid(name,grade){
+  if(kids().length>=MAX_KIDS)return null;
+  var k={id:freeKidId(),name:name||('아이'+(kids().length+1)),grade:grade||'',color:freeColor()};
+  commit('family',{type:'kid-add',kid:k});return k;
+}
+function delKid(id){
+  if(kids().length<=1)return;
+  commit('family',{type:'kid-del-f',id:id});commit('notices',{type:'kid-del-n',id:id});commit('state',{type:'kid-del-s',id:id});
+  if(state.kid===id){state.kid=kids()[0].id;store.set('fb.kid',state.kid);}
+  if(state.pkid===id)state.pkid='both';
+}
 function kidOf(id){return kids().filter(function(k){return k.id===id;})[0]||kids()[0];}
 function daily(kid){return (fam().daily||{})[kid]||[];}
 function rawDef(kid,w){return ((fam().days||{})[kid]||{})[w]||null;}
@@ -1047,7 +1113,8 @@ function renderTop(){
   if(state.pkid!=='both'&&!kids().some(function(k){return k.id===state.pkid;}))state.pkid='both';
   var app=$('#app'),parent=state.mode==='parent',multi=state.mode!=='kid',cur=multi?state.pkid:state.kid;
   app.setAttribute('data-kid',cur);app.setAttribute('data-mode',state.mode);
-  var who=(multi?[['both','둘 다']]:[]).concat(kids().map(function(k){return [k.id,k.name];}));
+  var who=(multi&&kids().length>1?[['both',allLabel()]]:[]).concat(kids().map(function(k){return [k.id,k.name];}));
+  if(multi&&kids().length===1&&state.pkid==='both')cur=kids()[0].id;
   $('#who').setAttribute('aria-label',state.view==='info'?'설정 갈래':'누구 것을 볼까요');
   if(state.view==='info')$('#who').innerHTML=INFO_TABS.map(function(w){
     return '<button type="button" data-act="info-tab" data-tab="'+w[0]+'" id="info-tab-'+w[0]+'" data-kid="both" aria-pressed="'+(w[0]===(state.infoTab||'info'))+'"><span class="nm">'+w[1]+'</span></button>';
@@ -1853,7 +1920,7 @@ function infoForm(c){
 /* 일정 편집. 두 아이 같이 보기를 켜면 둘째 편집 칸(state.ed2, 칸 이름 끝에 2)이 하나 더 생김 */
 function edLoad(e){
   e=e||state.ed;var def=rawDef(e.kid,e.w)||{};
-  e.items=(def.items||[]).map(function(a){return {t:a.t,end:a.end||'',title:a.title,note:a.note||'',move:a.kind==='move',orig:a};});
+  e.items=(def.items||[]).map(function(a){return {t:a.t,end:a.end||'',title:a.title,note:a.note||'',move:a.kind==='move',kind:a.kind||'etc',orig:a};});
   e.supplies=(def.supplies||[]).join(', ');
   e.study=studyList(e.kid,e.w).map(function(x){return x.opt?'('+x.t+')':x.t;}).join(', ');
   e.chores=choreList(e.kid,e.w).join(', ');
@@ -1866,12 +1933,12 @@ function edBoth(){return !!(state.ed&&state.ed.both&&kids().length>1&&window.inn
 function edDirty(){return !!(state.ed&&state.ed.dirty)||!!(edBoth()&&state.ed2&&state.ed2.dirty);}
 function edBody(e,px){
   var P=' data-px="'+px+'"',cm=commonFor(e.kid,e.w);
-  return '<div class="ed-grid"><div class="ed-main"><h3 class="sub">'+DOW[e.w]+'요일 일정 (시작, 끝, 이름, 설명)</h3>'
+  return '<div class="ed-grid"><div class="ed-main"><h3 class="sub">'+DOW[e.w]+'요일 일정 (시작, 끝, 이름, 설명, 종류)</h3>'
     +(cm.length?'<div class="ed-common"><span class="ed-common-h">공통 일정에서 오는 것</span>'+cm.map(function(c){return '<span class="ed-common-i"><b>'+t12ap(c.t)+'</b> '+esc(c.title)+'</span>';}).join('')+'<button type="button" class="btn btn-sm" data-act="cm-go">공통 일정에서 고치기</button></div>':'')
     +e.items.map(function(r,i){
       return '<div class="ed-row"><input type="time" data-ed="t"'+P+' data-i="'+i+'" value="'+esc(r.t)+'" aria-label="시작 시각"><input type="time" data-ed="end"'+P+' data-i="'+i+'" value="'+esc(r.end)+'" aria-label="끝나는 시각">'
         +'<input type="text" data-ed="title"'+P+' data-i="'+i+'" value="'+esc(r.title)+'" placeholder="무엇" aria-label="일정 이름"><input type="text" data-ed="note"'+P+' data-i="'+i+'" value="'+esc(r.note)+'" placeholder="설명" aria-label="설명">'
-        +'<label class="ed-move"><input type="checkbox" data-ed="move"'+P+' data-i="'+i+'"'+(r.move?' checked':'')+'>이동</label>'
+        +'<select class="ed-kind" data-ed="kind"'+P+' data-i="'+i+'" aria-label="종류">'+KIND_OPTS.map(function(o){return '<option value="'+o[0]+'"'+((r.kind||'etc')===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select>'
         +'<button type="button" class="btn btn-sm" data-act="ed-del"'+P+' data-i="'+i+'" aria-label="'+esc(r.title||'빈 줄')+' 지우기">지우기</button></div>';
     }).join('')+(e.items.length||cm.length?'':'<p class="empty">정해진 일정이 없는 요일이에요.</p>')
     +'<div><button type="button" class="btn btn-sm" data-act="ed-add"'+P+' id="ed-add'+px+'">일정 한 줄 추가</button></div></div>'
@@ -1887,22 +1954,23 @@ function baseCard(){
   else if(!state.ed.dirty)edLoad();
   var e=state.ed,both=edBoth();
   if(both){
-    var k2=kids().filter(function(k){return k.id!==e.kid;})[0].id;
+    var others=kids().filter(function(k){return k.id!==e.kid;}),k2=(state.edPair&&others.some(function(k){return k.id===state.edPair;}))?state.edPair:others[0].id;
     if(!state.ed2||state.ed2.kid!==k2||state.ed2.w!==e.w){state.ed2={kid:k2,w:e.w};edLoad(state.ed2);}
     else if(!state.ed2.dirty)edLoad(state.ed2);
   }
   var canBoth=kids().length>1&&window.innerWidth>=900;
   var h='<section class="sheet" data-kid="'+(both?'both':e.kid)+'" aria-labelledby="base-title"><div class="sheet-head"><h2 id="base-title">매주 반복되는 일정, 준비물, 공부</h2><span class="sheet-meta">하루만 바꿀 때는 그 칸 제목 옆의 "내용수정"</span></div><div class="form">'
-    +'<div class="ed-pick">'+(both?'':'<div class="seg ed-kids" role="group" aria-label="누구 것을 고칠지">'+kids().map(function(k){
+    +'<div class="ed-pick">'+(both&&kids().length<3?'':'<div class="seg ed-kids" role="group" aria-label="누구 것을 고칠지">'+kids().map(function(k){
         return '<button type="button" data-act="ed-kid" data-kid="'+k.id+'" id="ed-kid-'+k.id+'" aria-pressed="'+(k.id===e.kid)+'"><span class="kid-dot"></span><span class="nm">'+esc(k.name)+'</span></button>';
       }).join('')+'</div>')
     +'<div class="seg ed-days" role="group" aria-label="요일" data-kid="'+(both?'both':e.kid)+'">'+[1,2,3,4,5,6,0].map(function(w){
         return '<button type="button" data-act="ed-w" data-w="'+w+'" id="ed-w-'+w+'" aria-pressed="'+(w===e.w)+'" aria-label="'+DOW[w]+'요일"'+(w===6?' class="is-sat"':(w===0?' class="is-sun"':''))+'>'+DOW[w]+'</button>';
       }).join('')+'</div>'
-    +(canBoth?'<label class="check is-setting ed-both" for="ed-both"><input type="checkbox" id="ed-both"'+(both?' checked':'')+'><span class="box" aria-hidden="true"></span><span class="txt">두 아이 같이 보기</span></label>':'')+'</div>';
+    +(canBoth?'<label class="check is-setting ed-both" for="ed-both"><input type="checkbox" id="ed-both"'+(both?' checked':'')+'><span class="box" aria-hidden="true"></span><span class="txt">'+(kids().length>2?'다른 아이와 같이 보기':'두 아이 같이 보기')+'</span></label>'
+      +(both&&kids().length>2?'<select id="ed-pair" aria-label="같이 볼 아이">'+kids().filter(function(k){return k.id!==e.kid;}).map(function(k){return '<option value="'+k.id+'"'+(state.ed2&&state.ed2.kid===k.id?' selected':'')+'>'+esc(k.name)+'</option>';}).join('')+'</select>':''):'')+'</div>';
   if(both)h+=[[e,''],[state.ed2,'2']].map(function(x){var k=kidOf(x[0].kid);return '<div class="ed-kidbox" data-kid="'+k.id+'"><h3 class="ed-kidname"><span class="kid-dot"></span>'+esc(k.name)+'</h3>'+edBody(x[0],x[1])+'</div>';}).join('');
   else h+=edBody(e,'');
-  return h+'<p class="hint">저장하면 모든 주에 적용돼요(지난 주 화면에도 새 내용으로 보여요). 주말에 적은 일정은 그 날 화면과 주간의 주말 칸에 나와요. 여러 요일이나 두 아이가 똑같이 하는 일정은 아래 "공통 일정"에 한 번만 적어 두면 돼요.</p></div></section>'+commonCard();
+  return h+'<p class="hint">저장하면 모든 주에 적용돼요(지난 주 화면에도 새 내용으로 보여요). 주말에 적은 일정은 그 날 화면과 주간의 주말 칸에 나와요. 여러 요일이나 여러 아이가 똑같이 하는 일정은 아래 "공통 일정"에 한 번만 적어 두면 돼요.</p></div></section>'+commonCard();
 }
 function edGo(kid,w){state.ed.kid=kid;state.ed.w=w;edLoad();if(state.ed2){state.ed2.w=w;edLoad(state.ed2);}renderAll();}
 /* 고치던 내용을 저장. 잘못 적은 곳이 있으면 알려 주고 false */
@@ -1916,7 +1984,7 @@ function edSave(px){
     var it={};
     if(r.orig)Object.keys(r.orig).forEach(function(k){it[k]=r.orig[k];});
     it.t=r.t;it.title=r.title.trim();
-    it.kind=r.move?'move':(r.orig&&r.orig.kind!=='move'?r.orig.kind:'etc');
+    it.kind=r.kind||(r.move?'move':'etc');
     if(r.end)it.end=r.end;else delete it.end;
     if(r.note.trim())it.note=r.note.trim();else delete it.note;
     if(r.orig&&r.orig.title!==it.title)delete it.nowTitle;
@@ -1956,7 +2024,7 @@ var WEEK_ORDER=[1,2,3,4,5,6,0];
 function commonCard(){
   if(!state.cm||!state.cm.dirty)cmLoad();
   var e=state.cm,ks=kids();
-  var h='<section class="sheet" id="cm-card" aria-labelledby="cm-title"><div class="sheet-head"><h2 id="cm-title">공통 일정</h2><span class="sheet-meta">여러 요일이나 두 아이에게 똑같이 들어가는 일정</span></div><div class="form">';
+  var h='<section class="sheet" id="cm-card" aria-labelledby="cm-title"><div class="sheet-head"><h2 id="cm-title">공통 일정</h2><span class="sheet-meta">여러 요일이나 여러 아이에게 똑같이 들어가는 일정</span></div><div class="form">';
   h+=e.items.map(function(c,i){
     return '<div class="cm-row"><div class="ed-row cm-main"><input type="time" data-cm="t" data-i="'+i+'" value="'+esc(c.t)+'" aria-label="시작 시각"><input type="time" data-cm="end" data-i="'+i+'" value="'+esc(c.end||'')+'" aria-label="끝나는 시각">'
       +'<input type="text" data-cm="title" data-i="'+i+'" value="'+esc(c.title)+'" placeholder="무엇" aria-label="일정 이름"><input type="text" data-cm="note" data-i="'+i+'" value="'+esc(c.note||'')+'" placeholder="설명" aria-label="설명">'
@@ -1965,7 +2033,7 @@ function commonCard(){
       +'<div class="cm-pick"><div class="seg cm-kids" role="group" aria-label="누구">'+ks.map(function(k){return '<button type="button" data-act="cm-kid" data-i="'+i+'" data-kid="'+k.id+'" aria-pressed="'+(c.kids.indexOf(k.id)>=0)+'"><span class="kid-dot"></span>'+esc(k.name)+'</button>';}).join('')+'</div>'
       +'<div class="seg cm-days" role="group" aria-label="요일">'+WEEK_ORDER.map(function(w){return '<button type="button" data-act="cm-day" data-i="'+i+'" data-w="'+w+'" aria-pressed="'+(c.days.indexOf(w)>=0)+'"'+(w===6?' class="is-sat"':(w===0?' class="is-sun"':''))+'>'+DOW[w]+'</button>';}).join('')+'</div>'
       +'<button type="button" class="btn btn-sm" data-act="cm-weekdays" data-i="'+i+'">평일</button><button type="button" class="btn btn-sm" data-act="cm-alldays" data-i="'+i+'">매일</button></div></div>';
-  }).join('')+(e.items.length?'':'<p class="empty">아직 공통 일정이 없어요. 예: 두 아이 모두 평일 7:30 "집에서 출발"</p>');
+  }).join('')+(e.items.length?'':'<p class="empty">아직 공통 일정이 없어요. 예: 아이들 모두 평일 7:30 "집에서 출발"</p>');
   h+='<div><button type="button" class="btn btn-sm" data-act="cm-add" id="cm-add">공통 일정 추가</button></div>'
     +'<p class="err" id="cm-err" role="alert"></p><div class="row-btns end" style="margin-top:0"><button type="button" class="btn" data-act="cm-reset" id="cm-reset">수정 취소</button><button type="button" class="btn btn-primary" data-act="cm-save" id="cm-save">변경사항 저장</button></div>'
     +'<p class="hint">여기서 한 번 고치면 고른 아이와 요일에 모두 바뀌어요. 요일별 편집에서는 "공통 일정에서 오는 것"으로 보이고, 하루만 빼고 싶으면 그 날 칸의 "내용수정"에서 빼면 돼요.</p></div></section>';
@@ -2037,7 +2105,7 @@ function goFull(){
 function screenCard(){
   function opts(list,cur){return list.map(function(o){return '<option value="'+o[0]+'"'+(String(o[0])===String(cur)?' selected':'')+'>'+o[1]+'</option>';}).join('');}
   var h='<section class="sheet" aria-labelledby="screen-title"><div class="sheet-head"><h2 id="screen-title">이 기기 화면</h2><span class="sheet-meta">'+(standalone()?'앱으로 여는 중':(FULL?'전체 화면 켬':'브라우저로 여는 중'))+'</span></div>'
-    +'<div class="form"><div class="conn-grid"><div><label for="role-set">이 기기의 쓰임</label><select id="role-set">'+opts([['kid','아이용 (자기 것을 보고 체크)'],['parent','부모용 (둘 다 보고 고치기)'],['home','보기용 (거실 태블릿, 보기 전용)']],ROLE)+'</select></div>'
+    +'<div class="form"><div class="conn-grid"><div><label for="role-set">이 기기의 쓰임</label><select id="role-set">'+opts([['kid','아이용 (자기 것을 보고 체크)'],['parent','부모용 (아이들 모두 보고 고치기)'],['home','보기용 (거실 태블릿, 보기 전용)']],ROLE)+'</select></div>'
     +'<div><label for="lock-set">부모 화면 자동 잠금</label><select id="lock-set">'+opts([[0,'잠그지 않음'],[5,'5분 동안 안 쓰면'],[15,'15분 동안 안 쓰면'],[60,'1시간 동안 안 쓰면']],lockMin())+'</select></div></div>'
     +'<div class="conn-grid"><div><label for="wx-link">맨 위 날씨를 누르면 열 곳</label><select id="wx-link">'+opts([['','열지 않음'],['naver','네이버 날씨'],['kma','기상청 날씨누리'],['google','구글 날씨 검색'],['custom','주소를 직접 정하기']],/^https?:/.test(WXLINK)?'custom':WXLINK)+'</select></div>'
     +(/^https?:/.test(WXLINK)||WXLINK==='custom'?'<div><label for="wx-url">열 주소</label><input type="text" id="wx-url" autocomplete="off" inputmode="url" placeholder="https://" value="'+esc(/^https?:/.test(WXLINK)?WXLINK:'')+'"></div>':'')+'</div>'
@@ -2047,7 +2115,7 @@ function screenCard(){
     +'<div class="conn-grid"><div><label for="map-link">정보의 주소를 누르면 열 지도</label><select id="map-link">'+opts([['naver','네이버 지도'],['kakao','카카오맵'],['google','구글 지도']],MAPLINK)+'</select></div></div>'
     +'<p class="hint">웹 화면이라 기기에 깔린 앱 목록을 볼 수는 없어요. 고른 곳의 주소를 열고, 그 주소를 맡는 앱이 깔려 있으면 기기가 앱으로 열어 줘요.'
       +(isAndroid()?' 안드로이드의 구글 캘린더 앱은 달력 화면을 웹에서 바로 열 수 없게 되어 있어서 웹 화면으로 열려요. 앱으로 가려면 "Play 스토어 화면을 거쳐서"를 고르고, 열린 화면에서 "열기"를 한 번 더 눌러요.':'')+'</p>'
-    +'<p class="hint">아이용은 아이 화면으로 열려요. 부모용은 자물쇠를 한 번 풀면 새로 고쳐도 그대로이고, 자물쇠 단추를 누르면 보기 전용으로 잠겨요. 보기용은 두 아이 내용을 한 번에 보거나 한 명씩 볼 수 있고 체크는 바뀌지 않아요.</p></div>';
+    +'<p class="hint">아이용은 아이 화면으로 열려요. 부모용은 자물쇠를 한 번 풀면 새로 고쳐도 그대로이고, 자물쇠 단추를 누르면 보기 전용으로 잠겨요. 보기용은 아이들 내용을 한 번에 보거나 한 명씩 볼 수 있고 체크는 바뀌지 않아요.</p></div>';
   if(standalone())return h+'<p class="conn-state">앱으로 열려 있어서 주소창 없이 보여요.</p></section>';
   h+='<p class="conn-state">브라우저 메뉴의 "앱 설치"나 "홈 화면에 추가"로 설치하면 주소창 없이 앱처럼 열려요.</p>';
   if(canFull())h+='<label class="check is-setting" for="full-toggle"><input type="checkbox" id="full-toggle"'+(FULL?' checked':'')+'><span class="box" aria-hidden="true"></span><span class="txt">설치가 안 되는 기기: 전체 화면으로 쓰기</span></label>'
@@ -2121,9 +2189,12 @@ function infoView(){
       var r=rw(k.id);
       return '<div class="rw-row form" data-kid="'+k.id+'"><div class="rw-name">'+esc(k.name)+' '+Math.min(goal,stickerCount(r,now))+' / '+goal+'</div>'
         +'<div><label for="kid-name-'+k.id+'">이름</label><input type="text" id="kid-name-'+k.id+'" data-kidset="name" data-kid="'+k.id+'" value="'+esc(k.name)+'" autocomplete="off" maxlength="12"></div>'
+        +'<div><label for="kid-grade-'+k.id+'">학년·나이</label><input type="text" id="kid-grade-'+k.id+'" data-kidset="grade" data-kid="'+k.id+'" value="'+esc(k.grade||'')+'" autocomplete="off" maxlength="10" placeholder="예: 2학년, 7살"></div>'
         +'<div><label for="kid-color-'+k.id+'">색</label><select id="kid-color-'+k.id+'" data-kidset="color" data-kid="'+k.id+'">'+Object.keys(COLOR_NAME).map(function(c){return '<option value="'+c+'"'+(c===k.color?' selected':'')+'>'+COLOR_NAME[c]+'</option>';}).join('')+'</select></div>'
-        +'<div><label for="rw-pet-'+k.id+'">펫</label><select id="rw-pet-'+k.id+'" data-rw="pet" data-kid="'+k.id+'">'+PET_ORDER.map(function(p){return '<option value="'+p+'"'+(r.pet===p?' selected':'')+'>'+PET_NAME[p]+'</option>';}).join('')+'</select></div></div>';
+        +'<div><label for="rw-pet-'+k.id+'">펫</label><select id="rw-pet-'+k.id+'" data-rw="pet" data-kid="'+k.id+'">'+PET_ORDER.map(function(p){return '<option value="'+p+'"'+(r.pet===p?' selected':'')+'>'+PET_NAME[p]+'</option>';}).join('')+'</select></div>'
+        +(kids().length>1?'<div class="cg-btn"><button type="button" class="btn btn-sm" data-act="kid-del" data-kid="'+k.id+'">'+(state.delArm==='kid:'+k.id?'정말 지우기 (기록도 모두 지워져요)':'이 아이 지우기')+'</button></div>':'')+'</div>';
     }).join('')
+    +(kids().length<MAX_KIDS?'<form class="form kid-add" id="kid-add"><div class="conn-grid"><div><label for="kid-add-name">새 아이 이름</label><input type="text" id="kid-add-name" maxlength="12" autocomplete="off"></div><div><label for="kid-add-grade">학년·나이</label><input type="text" id="kid-add-grade" maxlength="10" autocomplete="off" placeholder="예: 5살"></div><div class="cg-btn"><button type="submit" class="btn">아이 추가</button></div></div><p class="hint">아이는 '+MAX_KIDS+'명까지 넣을 수 있어요. 색은 겹치지 않게 정해지고, 위에서 바꿀 수 있어요.</p></form>':'<p class="hint">아이는 '+MAX_KIDS+'명까지 넣을 수 있어요.</p>')
     +'<p class="hint">아이가 할 일을 다 체크하면 물을 줄 수 있고, 부모가 확인하면 먹이를 줄 수 있으면서 스티커가 1개 찍혀요. 스티커 판은 달마다 새로 시작해요. 새 달이 되면 아이가 키울 친구를 새로 고르고, 지난달 친구는 "지난 친구들" 앨범에 남아요. 여기서 펫을 바꾸면 이번 달 친구만 바뀌고 자란 정도는 그대로예요.</p></section>';
   h+=linksCard();
   h+=placeCard();
@@ -2445,6 +2516,11 @@ document.addEventListener('click',function(e){
     commit('family',{type:'tweak',kid:sk,day:sd,kind:'note',skip:tw1.skip.filter(function(x){return x!==txt;}),add:[]});
     closeModal();renderAll(true);toast('다시 보이게 했어요.');
   }
+  else if(act==='kid-del'){
+    var dk=b.getAttribute('data-kid');
+    if(state.delArm!=='kid:'+dk){state.delArm='kid:'+dk;renderAll(true);return;}
+    state.delArm=null;var dn=kidOf(dk).name;delKid(dk);renderAll(true);toast(dn+'을(를) 지웠어요.');
+  }
   else if(act==='tweak')openModal({type:'tweak',kid:kid,day:b.getAttribute('data-day'),kind:b.getAttribute('data-kind')});
   else if(act==='tweak-save'){
     var tm=state.modal,adds=[];
@@ -2523,7 +2599,7 @@ document.addEventListener('click',function(e){
     if(bad2){$('#lk-err').textContent=bad2;return;}
     commit('family',{type:'links',list:out});lkLoad();renderAll();toast('바로가기를 저장했어요.');
   }
-  else if(act==='ed-add'){var ea=edOf(edPx(b));ea.dirty=true;ea.items.push({t:'',end:'',title:'',note:'',move:false,orig:null});renderAll();var nr=document.querySelector('[data-ed="t"][data-px="'+edPx(b)+'"][data-i="'+(ea.items.length-1)+'"]');if(nr)nr.focus();}
+  else if(act==='ed-add'){var ea=edOf(edPx(b));ea.dirty=true;ea.items.push({t:'',end:'',title:'',note:'',move:false,kind:'etc',orig:null});renderAll();var nr=document.querySelector('[data-ed="t"][data-px="'+edPx(b)+'"][data-i="'+(ea.items.length-1)+'"]');if(nr)nr.focus();}
   else if(act==='ed-del'){var ed0=edOf(edPx(b));ed0.dirty=true;ed0.items.splice(+b.getAttribute('data-i'),1);renderAll();}
   else if(act==='ed-save'){edSave(edPx(b));}
   else if(act==='ed-kid'||act==='ed-w'){
@@ -2701,6 +2777,10 @@ document.addEventListener('submit',function(e){
     err.textContent='';btn.disabled=true;btn.textContent='연결하는 중';
     connect(repo,token).then(function(){state.delArm=null;renderAll();toast(state.noFamily?'연결했어요. 이제 가족 데이터 파일을 넣어 주세요.':'연결했어요.');},
       function(x){btn.disabled=false;btn.textContent='연결';err.textContent=connError(x);});
+  }else if(id==='kid-add'){
+    e.preventDefault();
+    var kn=$('#kid-add-name').value.trim();if(!kn){$('#kid-add-name').focus();return;}
+    var nk=addKid(kn,$('#kid-add-grade').value.trim());renderAll(true);toast(nk?kn+'을(를) 추가했어요. "일정" 탭에서 일정을 넣어 주세요.':'아이는 '+MAX_KIDS+'명까지 넣을 수 있어요.');
   }else if(id==='g-invite'){
     e.preventDefault();
     var em=$('#g-email').value.trim(),ge=$('#g-err'),gb=$('#g-invite-btn');
@@ -2752,10 +2832,12 @@ document.addEventListener('change',function(e){
   }else if(el.id==='ed-both'){
     if(edDirty()){el.checked=!el.checked;toast('고치던 내용을 먼저 저장하거나 수정 취소를 눌러 주세요.');return;}
     state.ed.both=el.checked;state.ed2=null;renderAll();var eb=$('#ed-both');if(eb)eb.focus();
+  }else if(el.id==='ed-pair'){
+    state.edPair=el.value;state.ed2=null;renderAll();
   }else if(el.getAttribute('data-cm')==='move'){
     state.cm.items[+el.getAttribute('data-i')].move=el.checked;state.cm.dirty=true;
-  }else if(el.getAttribute('data-ed')==='move'){
-    var em=edOf(edPx(el));em.items[+el.getAttribute('data-i')].move=el.checked;em.dirty=true;
+  }else if(el.getAttribute('data-ed')==='kind'){
+    var em=edOf(edPx(el)),ri=em.items[+el.getAttribute('data-i')];ri.kind=el.value;ri.move=el.value==='move';em.dirty=true;
   }else if(el.id==='date-link'){
     DATELINK=el.value;if(DATELINK)store.set('fb.datelink',DATELINK);else store.del('fb.datelink');renderAll(true);
   }else if(el.id==='map-link'){

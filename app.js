@@ -285,7 +285,7 @@ var store={
   del:function(k){try{localStorage.removeItem(k);}catch(e){}}
 };
 /* 화면 아래에 보이는 버전. index.html의 app.js?v= 숫자와 같게 올려요 */
-var APP_VER='50';
+var APP_VER='51';
 var GH={cfg:store.get('fb.gh',null),sha:{},etag:{},busy:false,status:'',last:null};
 var OPS=GH.cfg?store.get('fb.ops',[]):[];
 var DB=(GH.cfg&&store.get('fb.db',null))||demoDB();
@@ -527,6 +527,45 @@ function gAutoRenew(e){
 }
 document.addEventListener('click',gAutoRenew,true);
 document.addEventListener('touchend',gAutoRenew,true);
+/* 파일 선택 창(구글 Picker): 다른 사람이 만든 가족 파일은 사용자가 한 번 골라야 앱이 열 수 있어요(구글 규칙).
+   키는 이 사이트 주소에서 Picker에만 쓰도록 제한해 두었어요. */
+var G_KEY='AIzaSyCKCsk7Hly9At_wcsAMI7SuFW8NsIV_ogQ',G_APPID='186106360929',pickReady=null;
+function pLoad(){
+  if(pickReady)return pickReady;
+  pickReady=new Promise(function(ok,no){
+    function fail(){pickReady=null;no(new Error('picker'));}
+    function go(){gapi.load('picker',{callback:ok,onerror:fail});}
+    if(window.gapi&&gapi.load)return go();
+    var sc=document.createElement('script');sc.src='https://apis.google.com/js/api.js';sc.async=true;sc.onload=go;sc.onerror=fail;
+    document.head.appendChild(sc);
+  });
+  return pickReady;
+}
+function gPick(fileId){
+  return pLoad().then(gToken).then(function(tok){
+    return new Promise(function(ok,no){
+      var P=google.picker;
+      var view=new P.DocsView(P.ViewId.DOCS).setMimeTypes('application/json').setIncludeFolders(false).setMode(P.DocsViewMode.LIST);
+      if(fileId&&view.setFileIds)view.setFileIds(fileId);else view.setQuery('같이체크 가족 데이터');
+      new P.PickerBuilder().addView(view).setOAuthToken(tok).setDeveloperKey(G_KEY).setAppId(G_APPID).setLocale('ko')
+        .enableFeature(P.Feature.NAV_HIDDEN).setTitle('같이체크 가족 파일을 눌러 고른 뒤 "선택"을 눌러 주세요')
+        .setCallback(function(d){
+          if(d.action===P.Action.PICKED&&d.docs&&d.docs[0])ok(d.docs[0].id);
+          else if(d.action===P.Action.CANCEL){var e=new Error('pick');e.cancel=true;no(e);}
+        }).build().setVisible(true);
+    });
+  });
+}
+/* 초대받은 가족 파일 열기: 로그인 → (초대 주소의 파일을 바로 열어 보고) 안 열리면 파일 선택 창 → 연결 */
+function joinFlow(code){
+  return gSignIn().then(function(){
+    var first=code?driveJoin(code):Promise.reject({missing:true});
+    return first.catch(function(e){
+      if(!(e&&(e.missing||e.denied)))throw e;
+      return gPick(code).then(function(id){return driveJoin(id);});
+    });
+  }).then(function(){state.joinCode='';noteMember();});
+}
 var DKEY={'family.json':'family','notices.json':'notices','state.json':'state'};
 function dMeta(fresh){
   if(!fresh&&GH.meta&&Date.now()-GH.metaAt<3000)return Promise.resolve(GH.meta);
@@ -617,7 +656,7 @@ function driveMove(){
 }
 /* 가족 초대: 배우자나 아이 계정에 이 파일을 쓸 수 있게 나눔 */
 function driveInvite(email){
-  return gFetch(G_API+'/'+GH.cfg.fileId+'/permissions?sendNotificationEmail=true&emailMessage='+encodeURIComponent('초대 주소: '+inviteLink()+'\n초대 코드: '+GH.cfg.fileId+'\n\n※ 이 메시지 아래의 파일 이름과 "열기" 버튼은 무시해 주세요. 위의 초대 주소를 눌러 같이체크를 열어 주세요.')+'&supportsAllDrives=true',
+  return gFetch(G_API+'/'+GH.cfg.fileId+'/permissions?sendNotificationEmail=false&supportsAllDrives=true',
     {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'user',role:'writer',emailAddress:email})});
 }
 /* 가족 목록: 초대받은 계정이 처음 연결에 성공하면 "접속 확인" 표시를 가족 파일에 한 번만 남겨요(시각과 기기는 남기지 않아요) */
@@ -651,14 +690,21 @@ function memberList(){
   });
   return h+'</ul><p class="hint">"초대 완료"는 그 계정이 같이체크에 한 번이라도 연결에 성공했다는 뜻이에요. 초대를 취소하면 그 계정은 가족 파일을 열 수 없어요.</p><div class="row-btns"><button type="button" class="btn btn-sm" data-act="g-perms">새로 불러오기</button></div></div>';
 }
+var qrReady=null;
+function drawQR(){
+  if(!qrReady)qrReady=new Promise(function(ok,no){if(window.qrcode)return ok();var sc=document.createElement('script');sc.src='qrcode.js?v=1';sc.onload=ok;sc.onerror=function(){qrReady=null;no();};document.head.appendChild(sc);});
+  qrReady.then(function(){var el=$('#g-qr');if(!el)return;var q=qrcode(0,'M');q.addData(inviteLink());q.make();el.innerHTML=q.createSvgTag({cellSize:5,margin:2,scalable:true});},function(){var el=$('#g-qr');if(el)el.textContent='QR 코드를 그리지 못했어요.';});
+}
 function inviteLink(){return location.origin+location.pathname+'#join='+(GH.cfg&&GH.cfg.fileId||'');}
 function driveError(err){
   if(err&&err.message==='gis')return '구글 로그인 창을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.';
+  if(err&&err.cancel)return '가족 파일을 고르지 않았어요. 다시 눌러 "같이체크 가족 데이터" 파일을 골라 주세요.';
+  if(err&&err.message==='picker')return '파일 고르는 창을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.';
   if(err&&err.google==='popup_closed'||err&&err.google==='access_denied')return '구글 로그인을 마치지 않았어요. 다시 눌러 주세요.';
   if(err&&err.google==='popup_failed_to_open')return '로그인 창이 막혔어요. 브라우저의 팝업 차단을 풀고 다시 눌러 주세요.';
   if(err&&err.google)return '구글 로그인이 되지 않았어요. 시험 사용자로 등록된 계정인지 확인해 주세요.';
   if(err&&err.shape)return '같이체크 가족 파일이 아니에요. 받은 초대 코드를 다시 확인해 주세요.';
-  if(err&&(err.missing||err.denied))return '이 계정으로는 그 가족 파일을 열 수 없어요. 초대받은 구글 계정으로 로그인했는지 확인해 주세요.';
+  if(err&&(err.missing||err.denied))return '이 구글 계정으로는 가족 파일을 열 수 없어요. 가족에게 초대받은 구글 계정으로 로그인했는지, 초대가 되어 있는지 확인해 주세요.';
   if(err&&err.auth)return '구글 연결이 끝났어요. 다시 연결해 주세요.';
   return '연결하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.';
 }
@@ -1179,6 +1225,15 @@ function renderSync(){
   b.textContent=note;b.hidden=!note;
   if(note&&state.moved&&GH.cfg&&!isDrive())b.insertAdjacentHTML('beforeend',' <button type="button" class="btn btn-sm btn-primary" data-act="g-moved" id="g-moved">구글로 연결</button>');
   if(note&&GH.status==='auth'&&isDrive())b.insertAdjacentHTML('beforeend',' <button type="button" class="btn btn-sm" data-act="g-again" id="g-again">구글 다시 연결</button>');
+  /* 처음 연 기기와 초대 링크로 연 기기에는 PIN 없이 바로 누를 수 있는 버튼을 보여 줘요 */
+  var invitedHere=state.joinCode&&!(isDrive()&&GH.cfg.fileId===state.joinCode);
+  if(invitedHere){
+    b.textContent='가족에게 초대받았어요. 아래 버튼을 누르고 초대받은 구글 계정으로 로그인한 뒤, 뜨는 창에서 "같이체크 가족 데이터" 파일을 골라 주세요.';b.hidden=false;
+    b.insertAdjacentHTML('beforeend',' <button type="button" class="btn btn-sm btn-primary" data-act="g-join-now">초대받은 가족 파일 열기</button>');
+  }else if(!GH.cfg){
+    b.textContent='예시 화면이에요. 처음이면 "구글로 시작하기", 가족에게 초대받았으면 "초대받은 가족 파일 찾기"를 눌러 주세요.';b.hidden=false;
+    b.insertAdjacentHTML('beforeend',' <button type="button" class="btn btn-sm btn-primary" data-act="g-start">구글로 시작하기</button> <button type="button" class="btn btn-sm" data-act="g-find">초대받은 가족 파일 찾기</button>');
+  }
 }
 
 /* ---------- 그리기: 오늘·내일 ---------- */
@@ -1939,11 +1994,17 @@ function connCard(){
     h+='<div class="row-btns">'+(live?'':'<button type="button" class="btn btn-sm btn-primary" data-act="g-again" id="g-again2">구글 다시 연결</button>')
       +'<button type="button" class="btn btn-sm" data-act="gh-sync" id="gh-sync">지금 새로 받기</button><a class="btn btn-sm" href="https://drive.google.com/file/d/'+esc(GH.cfg.fileId)+'/view" target="_blank" rel="noopener">드라이브에서 파일 보기</a>'
       +'<button type="button" class="btn btn-sm" data-act="gh-off" id="gh-off">'+(state.delArm==='gh'?'정말 끊기':'이 기기 연결 끊기')+'</button></div>';
-    h+='<form class="form" id="g-invite"><h3 class="sub">가족 초대</h3><div class="conn-grid"><div><label for="g-email">함께 쓸 가족의 구글 계정 (배우자, 아이 태블릿 계정)</label><input type="email" id="g-email" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="이름@gmail.com"></div>'
+    h+='<form class="form" id="g-invite"><h3 class="sub">가족 초대</h3><p class="hint" style="margin:0 0 .4rem">1단계: 함께 쓸 가족의 구글 계정을 넣고 "초대하기"를 눌러요. 2단계: 아래 초대 링크를 그 가족에게 보내요.</p><div class="conn-grid"><div><label for="g-email">가족의 구글 계정 (예: 배우자, 아이 태블릿 계정)</label><input type="email" id="g-email" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="이름@gmail.com"></div>'
       +'<div class="cg-btn"><button type="submit" class="btn" id="g-invite-btn">초대하기</button></div></div><p class="err" id="g-err" role="alert"></p>'
-      +(state.invited?'<p class="conn-state"><b>'+esc(state.invited)+'</b> 계정으로 초대 메일을 보냈어요. 받은 메일 위쪽에 초대 주소와 초대 코드가 적혀 있어요.</p>':'')
-      +'<p class="hint">초대하면 그 계정으로 구글 메일이 가요. 메일 위쪽의 초대 주소를 크롬으로 열거나, 초대 코드를 설정의 "초대받은 가족 파일 열기"에 넣어 연결해요. 메일 아래쪽 "열기" 버튼은 원본 파일이 열리니 누르지 않아도 돼요. 메일이 안 가면 "초대 주소 복사"로 직접 보내 주세요.</p>'
-      +'<p class="conn-state">초대 코드: <b class="g-code" id="g-code">'+esc(GH.cfg.fileId)+'</b> <button type="button" class="btn btn-sm" data-act="g-copy" id="g-copy">초대 주소 복사</button></p></form>';
+      +(state.invited?'<p class="conn-state ok-note"><b>'+esc(state.invited)+'</b> 계정을 초대했어요. 이제 아래 초대 링크를 보내 주세요.</p>':'')
+      +'</form>';
+    h+='<div class="form g-share"><h3 class="sub">초대 링크 보내기</h3>'
+      +'<p class="g-link" id="g-link">'+esc(inviteLink())+'</p>'
+      +'<div class="row-btns" style="margin-top:0">'+(navigator.share?'<button type="button" class="btn btn-sm btn-primary" data-act="g-share">공유하기 (카톡·문자·메일)</button>':'')
+      +'<button type="button" class="btn btn-sm'+(navigator.share?'':' btn-primary')+'" data-act="g-copy" id="g-copy">링크 복사</button>'
+      +'<button type="button" class="btn btn-sm" data-act="g-qr">'+(state.showQR?'QR 코드 닫기':'QR 코드 보기')+'</button></div>'
+      +(state.showQR?'<div class="g-qr" id="g-qr" aria-label="초대 링크 QR 코드"></div><p class="hint">가족이 옆에 있으면 휴대폰 카메라로 이 QR 코드를 비추게 하세요.</p>':'')
+      +'<p class="hint">링크를 받은 가족은 링크를 눌러 초대받은 구글 계정으로 로그인하고, 뜨는 창에서 "같이체크 가족 데이터" 파일을 골라 "선택"을 누르면 끝나요. 링크가 없어도 같이체크를 열고 "초대받은 가족 파일 찾기"를 눌러도 돼요.</p></div>';
     h+=memberList();
     return h+'</section>';
   }
@@ -1960,7 +2021,8 @@ function connCard(){
     h+='<div class="form g-start"><h3 class="sub">또는 구글 드라이브로 연결</h3>'
       +'<p class="hint" style="margin:0">구글 계정으로 로그인하면 가족 내용을 그 계정의 드라이브에 파일 하나로 저장해요. 다른 기기와 가족 계정도 같은 파일을 함께 써요.</p>'
       +'<div class="row-btns" style="margin-top:0"><button type="button" class="btn btn-primary" data-act="g-start" id="g-start">구글로 시작하기 (우리 집 파일 만들기)</button></div>'
-      +'<div class="conn-grid"><div><label for="g-join">초대받은 가족 파일 열기 (초대 코드)</label><input type="text" id="g-join" autocomplete="off" autocapitalize="off" spellcheck="false" value="'+esc(state.joinCode||'')+'"></div><div class="cg-btn"><button type="button" class="btn" data-act="g-join" id="g-join-btn">초대 코드로 열기</button></div></div>'
+      +'<h3 class="sub">가족에게 초대받았나요?</h3><div class="row-btns" style="margin-top:0"><button type="button" class="btn btn-primary" data-act="g-find" id="g-find">초대받은 가족 파일 찾기</button></div>'
+      +'<details class="g-code-box"'+(state.joinCode?' open':'')+'><summary>초대 코드가 있으면</summary><div class="conn-grid"><div><label for="g-join">초대 코드</label><input type="text" id="g-join" autocomplete="off" autocapitalize="off" spellcheck="false" value="'+esc(state.joinCode||'')+'"></div><div class="cg-btn"><button type="button" class="btn" data-act="g-join" id="g-join-btn">초대 코드로 열기</button></div></div></details>'
       +'<p class="err" id="g-start-err" role="alert"></p></div>';
   }
   return h+'</section>';
@@ -2484,18 +2546,27 @@ document.addEventListener('click',function(e){
   }else if(act==='place-clear'){
     if(state.delArm!=='place'){state.delArm='place';b.textContent='정말 지우기';return;}
     state.delArm=null;setPlace(null);toast('동네를 지웠어요.');
-  }else if(act==='g-start'||act==='g-join'||act==='g-again'){
+  }else if(act==='g-start'||act==='g-again'){
     var gerr=$('#g-start-err');if(gerr)gerr.textContent='';
-    var code=act==='g-join'?($('#g-join').value||'').trim().replace(/^.*[#?&]join=/,'').replace(/[^\w-]/g,''):'';
-    if(act==='g-join'&&!code){if(gerr)gerr.textContent='받은 초대 코드를 넣어 주세요.';return;}
     b.disabled=true;
     gSignIn().then(function(){
       if(act==='g-again'){GH.status='ok';return syncNow();}
-      return act==='g-join'?driveJoin(code):driveStart();
+      return driveStart();
     }).then(function(how){
       state.delArm=null;state.joinCode='';renderAll();
-      toast(act==='g-again'?'다시 연결했어요.':(how==='new'?'우리 집 파일을 만들었어요. 일정과 아이 이름을 설정에서 바꿔 주세요.':'연결했어요.'));
+      toast(act==='g-again'?'다시 연결했어요.':(how==='new'?'우리 집 파일을 만들었어요. 설정에서 아이 이름과 일정을 넣어 주세요.':'연결했어요.'));
     },function(x){b.disabled=false;var el2=$('#g-start-err');if(el2)el2.textContent=driveError(x);else toast(driveError(x));});
+  }else if(act==='g-join'||act==='g-find'||act==='g-join-now'){
+    var gerr2=$('#g-start-err');if(gerr2)gerr2.textContent='';
+    var jc=act==='g-join'?($('#g-join').value||'').trim().replace(/^.*[#?&]join=/,'').replace(/[^\w-]/g,''):(act==='g-join-now'?state.joinCode:'');
+    b.disabled=true;
+    joinFlow(jc).then(function(){
+      state.delArm=null;renderAll();toast('가족 파일에 연결했어요.');
+    },function(x){b.disabled=false;var el4=$('#g-start-err');var m=driveError(x);if(el4)el4.textContent=m;toast(m);});
+  }else if(act==='g-share'){
+    navigator.share({title:'같이체크 가족 초대',text:'같이체크 가족 초대예요. 링크를 눌러 초대받은 구글 계정으로 로그인해 주세요.',url:inviteLink()}).catch(function(){});
+  }else if(act==='g-qr'){
+    state.showQR=!state.showQR;renderAll(true);if(state.showQR)drawQR();
   }else if(act==='g-move'){
     if(state.delArm!=='move'){state.delArm='move';b.textContent='정말 옮기기';return;}
     state.delArm=null;b.disabled=true;b.textContent='옮기는 중';
@@ -2526,7 +2597,7 @@ document.addEventListener('click',function(e){
       .then(function(){state.perms=undefined;state.permsErr='';toast('초대를 취소했어요.');renderAll(true);},function(){b.disabled=false;toast('초대를 취소하지 못했어요. 구글 연결을 확인해 주세요.');});
   }else if(act==='g-copy'){
     var link=inviteLink();
-    (navigator.clipboard?navigator.clipboard.writeText(link):Promise.reject()).then(function(){toast('초대 주소를 복사했어요.');},function(){toast(link);});
+    (navigator.clipboard?navigator.clipboard.writeText(link):Promise.reject()).then(function(){toast('초대 링크를 복사했어요. 메신저나 메일에 붙여넣어 보내 주세요.');},function(){toast(link);});
   }else if(act==='gh-sync'){syncNow().then(function(){renderAll();toast(GH.status==='ok'?'새로 받았어요.':'받지 못했어요. 연결을 확인해 주세요.');});}
   else if(act==='gh-off'){
     if(state.delArm!=='gh'){state.delArm='gh';b.textContent='정말 끊기';return;}
@@ -2730,7 +2801,7 @@ setInterval(function(){
   if(state.dirty||(state.fakeMin==null&&(state.view==='home'||state.view==='week')))renderAll(true);
 },30000);
 
-(function(){var m=location.hash.match(/join=([\w-]+)/);if(m){state.joinCode=m[1];history.replaceState(null,'',location.pathname+location.search);if(!GH.cfg)toast('초대받은 가족 파일이에요. 설정(처음 PIN 0000) → 설정 → "초대 코드로 열기"를 눌러 주세요.');}})();
+(function(){var m=location.hash.match(/join=([\w-]+)/);if(m){state.joinCode=m[1];history.replaceState(null,'',location.pathname+location.search);}})();
 renderAll();
 if(GH.cfg){GH.status='ok';syncNow();}
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){fit();});

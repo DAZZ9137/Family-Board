@@ -760,3 +760,12 @@ button.nb-time{appearance:none;display:inline-flex;align-items:center;gap:.35rem
 .g-mlist .g-em{font-size:.78rem;color:var(--ink-soft)}
 .g-mlist .g-st{font-size:.8rem;color:var(--ink-soft)}
 .g-mlist .g-st.on{color:#2f7d4f;font-weight:700}
+
+/* 초대 링크 보내기 */
+.g-link{word-break:break-all;font-size:.82rem;background:var(--paper);border:1px dashed var(--rule);border-radius:0.533rem;padding:0.4rem 0.6rem;margin:0 0 0.533rem;user-select:all}
+.g-qr{width:12rem;max-width:70vw;margin:0.533rem 0;background:#fff;padding:0.4rem;border-radius:0.533rem}
+.g-qr svg{width:100%;height:auto;display:block}
+.ok-note{color:#2f7d4f;font-weight:700}
+.g-code-box{margin-top:0.667rem}
+.g-code-box summary{cursor:pointer;font-size:.85rem;color:var(--ink-soft)}
+.banner .btn{margin-top:0.267rem}

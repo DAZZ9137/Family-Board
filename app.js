@@ -357,6 +357,7 @@ function ghRepo(){
   return fetch('https://api.github.com/repos/'+GH.cfg.repo,{headers:ghHeaders(),cache:'no-store'}).then(function(r){if(!r.ok)throw ghError(r);return r.json();});
 }
 function ghGet(path,force){
+  if(GH.cfg&&GH.cfg.kind==='drive')return dGet(path,force);
   var extra={};
   if(!force&&GH.etag[path])extra['If-None-Match']=GH.etag[path];
   return fetch(ghUrl(path),{headers:ghHeaders(extra),cache:'no-store'}).then(function(r){
@@ -368,6 +369,7 @@ function ghGet(path,force){
   });
 }
 function ghPut(path,data,msg){
+  if(GH.cfg&&GH.cfg.kind==='drive')return dPut(path,data);
   var body={message:msg,content:b64enc(JSON.stringify(data,null,1))};
   if(GH.sha[path])body.sha=GH.sha[path];
   return fetch(ghUrl(path),{method:'PUT',headers:ghHeaders({'Content-Type':'application/json'}),body:JSON.stringify(body)}).then(function(r){
@@ -381,6 +383,7 @@ function fail(err){setStatus(err&&err.auth?'auth':(err&&err.denied?'denied':'off
 /* 쌓인 변경을 보냅니다: 최신 내용을 받아 그 위에 적용해서 저장하고, 겹치면 다시 받아 한 번 더 */
 function pump(){
   if(GH.busy||!GH.cfg||!OPS.length)return;
+  if(isDrive()&&!(GTOK&&GTOK.exp>Date.now())){setStatus('auth');return;}
   GH.busy=true;
   var file=OPS[0].file,tries=0;
   function attempt(){
@@ -403,6 +406,7 @@ function pump(){
 /* 다른 기기에서 바뀐 내용을 받아 옵니다 */
 function syncNow(){
   if(!GH.cfg||GH.busy)return Promise.resolve();
+  if(isDrive()&&!(GTOK&&GTOK.exp>Date.now())){setStatus('auth');return Promise.resolve();}
   GH.busy=true;
   var changed=false;
   return ['family','notices','state'].reduce(function(p,file){
@@ -449,9 +453,138 @@ function importData(obj){
     state.noFamily=false;state.real=true;GH.last=new Date();GH.status='ok';persist();
   });
 }
+/* ---------- 구글 드라이브에 저장 (다른 가족용) ----------
+   가족 내용 전체를 그 집 대표자의 드라이브에 파일 하나로 둡니다. 앱이 만든 파일만 다루는 권한(drive.file)만 씁니다.
+   로그인 열쇠(접근 토큰)는 이 기기에만, 한 시간쯤 쓸 수 있고 지나면 "다시 연결"을 눌러요. */
+var G_CLIENT='186106360929-s3jl4g6qqf85kstq9iis4es9p27jlrqn.apps.googleusercontent.com';
+var G_SCOPE='https://www.googleapis.com/auth/drive.file';
+var G_NAME='같이체크 가족 데이터 (지우지 마세요).json';
+var G_API='https://www.googleapis.com/drive/v3/files';
+var GTOK=store.get('fb.gtok',null),gisReady=null,gtc=null,gWait=null;
+function isDrive(){return !!(GH.cfg&&GH.cfg.kind==='drive');}
+function gLoad(){
+  if(gisReady)return gisReady;
+  gisReady=new Promise(function(ok,no){
+    if(window.google&&google.accounts&&google.accounts.oauth2)return ok();
+    var sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.async=true;
+    sc.onload=function(){ok();};sc.onerror=function(){gisReady=null;no(new Error('gis'));};
+    document.head.appendChild(sc);
+  });
+  return gisReady;
+}
+/* 구글 로그인 창을 띄워 열쇠를 받음. 버튼을 누른 순간에 불러야 창이 막히지 않음 */
+function gSignIn(hint){
+  return gLoad().then(function(){
+    return new Promise(function(ok,no){
+      gWait={ok:ok,no:no};
+      if(!gtc)gtc=google.accounts.oauth2.initTokenClient({client_id:G_CLIENT,scope:G_SCOPE,
+        callback:function(r){var w=gWait;gWait=null;if(!w)return;if(r&&r.access_token){GTOK={t:r.access_token,exp:Date.now()+(r.expires_in||3600)*1000-120000};store.set('fb.gtok',GTOK);w.ok(GTOK);}else{var e=new Error('google');e.google=r&&r.error;w.no(e);}},
+        error_callback:function(r){var w=gWait;gWait=null;if(!w)return;var e=new Error('google');e.google=r&&r.type;w.no(e);}});
+      var o={prompt:GTOK?'':'consent'};if(hint)o.hint=hint;
+      gtc.requestAccessToken(o);
+    });
+  });
+}
+function gToken(){
+  if(GTOK&&GTOK.exp>Date.now())return Promise.resolve(GTOK.t);
+  var e=new Error('expired');e.auth=true;e.expired=true;return Promise.reject(e);
+}
+function gFetch(url,opt){
+  return gToken().then(function(t){
+    opt=opt||{};opt.headers=opt.headers||{};opt.headers.Authorization='Bearer '+t;opt.cache='no-store';
+    return fetch(url,opt);
+  }).then(function(r){
+    if(r.status===401){GTOK=null;store.del('fb.gtok');var e=new Error('drive 401');e.auth=true;throw e;}
+    if(r.status===403||r.status===404){var e2=new Error('drive '+r.status);e2.status=r.status;e2.denied=r.status===403;e2.missing=r.status===404;throw e2;}
+    if(!r.ok){var e3=new Error('drive '+r.status);e3.status=r.status;throw e3;}
+    return r;
+  });
+}
+var DKEY={'family.json':'family','notices.json':'notices','state.json':'state'};
+function dMeta(fresh){
+  if(!fresh&&GH.meta&&Date.now()-GH.metaAt<3000)return Promise.resolve(GH.meta);
+  return gFetch(G_API+'/'+GH.cfg.fileId+'?fields=version,modifiedTime&supportsAllDrives=true').then(function(r){return r.json();}).then(function(m){GH.meta=m;GH.metaAt=Date.now();return m;});
+}
+function dDoc(fresh){
+  return dMeta(fresh).then(function(m){
+    if(GH.doc&&GH.docVer===m.version)return GH.doc;
+    return gFetch(G_API+'/'+GH.cfg.fileId+'?alt=media&supportsAllDrives=true').then(function(r){return r.json();}).then(function(doc){GH.doc=doc||{};GH.docVer=m.version;GH.seen={};return GH.doc;});
+  });
+}
+function dGet(path,force){
+  var key=DKEY[path];
+  return dDoc(force).then(function(doc){
+    if(!force&&GH.seen&&GH.seen[key]===GH.docVer)return SAME;
+    GH.seen=GH.seen||{};GH.seen[key]=GH.docVer;
+    return doc[key]===undefined?null:clone(doc[key]);
+  });
+}
+/* 받은 뒤에 다른 기기가 먼저 저장했으면 겹침으로 알려서, 다시 받아 그 위에 적용하게 함 */
+function dPut(path,data){
+  var key=DKEY[path];
+  return dMeta(true).then(function(m){
+    if(GH.docVer&&m.version!==GH.docVer){var e=new Error('drive conflict');e.conflict=true;GH.doc=null;throw e;}
+    var doc=clone(GH.doc||{});doc[key]=data;doc.app='같이체크';doc.v=1;
+    return gFetch('https://www.googleapis.com/upload/drive/v3/files/'+GH.cfg.fileId+'?uploadType=media&fields=version&supportsAllDrives=true',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(doc)})
+      .then(function(r){return r.json();}).then(function(j){GH.doc=doc;GH.docVer=j.version;GH.meta={version:j.version};GH.metaAt=Date.now();GH.seen=GH.seen||{};GH.seen[key]=j.version;});
+  });
+}
+/* 처음 쓰는 집: 예시 일정을 뺀 빈 가족 파일 */
+function starterDoc(){
+  var f=clone(demoDB().family);
+  f.days={};f.study={};f.daily={};f.calendar=[];f.info=[];delete f.place;
+  return {app:'같이체크',v:1,family:f,notices:{},state:{checks:{},rewards:{}}};
+}
+function dUse(fileId,doc,ver){
+  GH.cfg={kind:'drive',fileId:fileId};GH.doc=doc;GH.docVer=ver;GH.seen={};GH.meta=null;
+  store.set('fb.gh',GH.cfg);OPS=[];
+  DB={family:doc.family,notices:doc.notices||{},state:doc.state||emptyFile('state')};
+  state.noFamily=!doc.family;state.real=!!doc.family;GH.last=new Date();GH.status='ok';persist();
+}
+/* 내 드라이브에서 같이체크 파일을 찾고, 없으면 새로 만듦 */
+function driveStart(){
+  var cfg0=GH.cfg;GH.cfg={kind:'drive',fileId:''};
+  var q=encodeURIComponent("name='"+G_NAME.replace(/'/g,"\\'")+"' and trashed=false");
+  return gFetch(G_API+'?q='+q+'&fields=files(id,version,ownedByMe)&orderBy=createdTime&pageSize=5').then(function(r){return r.json();}).then(function(j){
+    var mine=(j.files||[]).filter(function(f){return f.ownedByMe;})[0]||(j.files||[])[0];
+    if(mine){GH.cfg.fileId=mine.id;return gFetch(G_API+'/'+mine.id+'?alt=media').then(function(r){return r.json();}).then(function(doc){dUse(mine.id,doc,mine.version);return 'found';});}
+    var doc=starterDoc(),bd='same-'+Date.now();
+    var body='--'+bd+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify({name:G_NAME,mimeType:'application/json',description:'같이체크 앱의 가족 내용입니다. 지우면 앱의 내용이 사라져요.'})
+      +'\r\n--'+bd+'\r\nContent-Type: application/json\r\n\r\n'+JSON.stringify(doc)+'\r\n--'+bd+'--';
+    return gFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,version',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+bd},body:body})
+      .then(function(r){return r.json();}).then(function(f){dUse(f.id,doc,f.version);return 'new';});
+  }).catch(function(e){GH.cfg=cfg0;throw e;});
+}
+/* 초대받은 가족: 받은 초대 코드(파일 번호)로 바로 열어 봄 */
+function driveJoin(fileId){
+  var cfg0=GH.cfg;GH.cfg={kind:'drive',fileId:fileId};
+  return gFetch(G_API+'/'+fileId+'?fields=version,name&supportsAllDrives=true').then(function(r){return r.json();}).then(function(m){
+    return gFetch(G_API+'/'+fileId+'?alt=media&supportsAllDrives=true').then(function(r){return r.json();}).then(function(doc){
+      if(!doc||doc.app!=='같이체크'){var e=new Error('shape');e.shape=true;throw e;}
+      dUse(fileId,doc,m.version);
+    });
+  }).catch(function(e){GH.cfg=cfg0;throw e;});
+}
+/* 가족 초대: 배우자나 아이 계정에 이 파일을 쓸 수 있게 나눔 */
+function driveInvite(email){
+  return gFetch(G_API+'/'+GH.cfg.fileId+'/permissions?sendNotificationEmail=true&emailMessage='+encodeURIComponent('같이체크 가족 초대예요. 아래 주소를 열고 같은 구글 계정으로 연결해 주세요: '+inviteLink())+'&supportsAllDrives=true',
+    {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'user',role:'writer',emailAddress:email})});
+}
+function inviteLink(){return location.origin+location.pathname+'#join='+(GH.cfg&&GH.cfg.fileId||'');}
+function driveError(err){
+  if(err&&err.message==='gis')return '구글 로그인 창을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.';
+  if(err&&err.google==='popup_closed'||err&&err.google==='access_denied')return '구글 로그인을 마치지 않았어요. 다시 눌러 주세요.';
+  if(err&&err.google==='popup_failed_to_open')return '로그인 창이 막혔어요. 브라우저의 팝업 차단을 풀고 다시 눌러 주세요.';
+  if(err&&err.google)return '구글 로그인이 되지 않았어요. 시험 사용자로 등록된 계정인지 확인해 주세요.';
+  if(err&&err.shape)return '같이체크 가족 파일이 아니에요. 받은 초대 코드를 다시 확인해 주세요.';
+  if(err&&(err.missing||err.denied))return '이 계정으로는 그 가족 파일을 열 수 없어요. 초대받은 구글 계정으로 로그인했는지 확인해 주세요.';
+  if(err&&err.auth)return '구글 연결이 끝났어요. 다시 연결해 주세요.';
+  return '연결하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.';
+}
+
 function disconnect(){
-  store.del('fb.gh');store.del('fb.db');store.del('fb.ops');store.del('fb.wx');WX=null;
-  GH.cfg=null;GH.sha={};GH.etag={};GH.status='';OPS=[];DB=demoDB();state.noFamily=false;state.real=false;
+  store.del('fb.gh');store.del('fb.db');store.del('fb.ops');store.del('fb.wx');store.del('fb.gtok');WX=null;GTOK=null;
+  GH.cfg=null;GH.sha={};GH.etag={};GH.doc=null;GH.docVer=null;GH.meta=null;GH.seen={};GH.status='';OPS=[];DB=demoDB();state.noFamily=false;state.real=false;
 }
 
 /* ---------- 날씨: 동네를 정하면 그 위치의 예보를 Open-Meteo에서 받아 옵니다 ---------- */
@@ -945,13 +1078,16 @@ function renderNow(){
 function renderSync(){
   var el=$('#sync'),b=$('#banner'),text,bad=false,note='';
   if(!GH.cfg){text='예시 화면';note='예시 화면이에요. 설정(PIN 0000)에서 기기를 연결하면 우리 가족 내용이 보여요.';}
+  else if(GH.status==='auth'&&isDrive()){text='구글 연결이 끝났어요.';bad=true;note='구글 연결이 끝나서 새 내용을 받지 못하고 있어요. 옆의 "구글 다시 연결"을 눌러 주세요.'+(OPS.length?' 보낼 것 '+OPS.length+'건은 연결되면 보내요.':'');}
   else if(GH.status==='auth'){text='접근 키가 맞지 않아요.';bad=true;note='접근 키가 맞지 않거나 기한이 지났어요. 설정에서 다시 연결해 주세요.';}
+  else if(GH.status==='denied'&&isDrive()){text='가족 파일을 열 수 없어요.';bad=true;note='이 구글 계정으로는 가족 파일을 열 수 없어요. 파일이 지워졌거나 초대가 취소됐을 수 있어요.';}
   else if(GH.status==='denied'){text='이 접근 키로는 저장할 수 없어요.';bad=true;note='이 접근 키에 데이터 저장소를 읽고 쓰는 권한이 없어요. 권한을 확인하고 설정에서 다시 연결해 주세요.';}
   else if(GH.status==='offline'){text='연결이 끊겼어요. 마지막으로 받은 내용이에요.'+(OPS.length?' 보낼 것 '+OPS.length+'건':'');bad=true;}
   else text='연결됨'+(GH.last?', '+hhmm(GH.last)+'에 받음':'')+(OPS.length?', 보내는 중 '+OPS.length+'건':'');
   if(GH.cfg&&state.noFamily)note='데이터 저장소에 가족 데이터가 아직 없어서 예시가 보여요. 설정에서 가족 데이터 파일을 넣어 주세요.';
   el.textContent=text;el.classList.toggle('is-bad',bad);
   b.textContent=note;b.hidden=!note;
+  if(note&&GH.status==='auth'&&isDrive())b.insertAdjacentHTML('beforeend',' <button type="button" class="btn btn-sm" data-act="g-again" id="g-again">구글 다시 연결</button>');
 }
 
 /* ---------- 그리기: 오늘·내일 ---------- */
@@ -974,8 +1110,18 @@ function phaseOf(kid){
 }
 var FOCUS={morning:['prep'],day:['day'],evening:['todo','prep'],night:['prep'],rest:['todo','prep']};
 function panelOrder(ph){return ph==='morning'?['prep','day','todo','next']:['day','todo','prep','next'];}
+/* 칸 제목 앞의 작은 그림: 어떤 칸인지 한눈에 */
+var SEC_ICO={
+  day:'<rect x="3.5" y="5" width="17" height="15" rx="2.5"></rect><path d="M3.5 10h17M8 3v4M16 3v4"></path><circle cx="12" cy="15" r="1.6" fill="currentColor" stroke="none"></circle>',
+  next:'<rect x="3.5" y="5" width="17" height="15" rx="2.5"></rect><path d="M3.5 10h17M8 3v4M16 3v4M10 13.5l3 2-3 2"></path>',
+  notice:'<rect x="5" y="4" width="14" height="17" rx="2"></rect><path d="M9 4V3h6v1M8.5 10h7M8.5 13.5h7M8.5 17h4"></path>',
+  todo:'<rect x="4" y="4" width="16" height="16" rx="3"></rect><path d="M8 12.2l2.8 2.8L16.5 9"></path>',
+  prep:'<path d="M7 8V6.5A2.5 2.5 0 0 1 9.5 4h5A2.5 2.5 0 0 1 17 6.5V8"></path><rect x="4.5" y="8" width="15" height="12.5" rx="3"></rect><path d="M9 13h6"></path>',
+  tprep:'<path d="M7 8V6.5A2.5 2.5 0 0 1 9.5 4h5A2.5 2.5 0 0 1 17 6.5V8"></path><rect x="4.5" y="8" width="15" height="12.5" rx="3"></rect><path d="M9 14.2l2.2 2.2L15.5 12"></path>'
+};
+function secIco(k){return SEC_ICO[k]?'<span class="sec-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+SEC_ICO[k]+'</svg></span>':'';}
 function head(id,title,meta,tag){
-  return '<div class="sheet-head"><h2 id="'+id+'">'+title+(tag?'<span class="tag-time">'+tag+'</span>':'')+'</h2><span class="sheet-meta">'+(meta||'')+'</span></div>';
+  return '<div class="sheet-head"><h2 id="'+id+'">'+secIco(id.split('-title-')[0])+title+(tag?'<span class="tag-time">'+tag+'</span>':'')+'</h2><span class="sheet-meta">'+(meta||'')+'</span></div>';
 }
 /* 준비물 그림: 이름에 든 낱말로 그림 글자를 고름. 위에서부터 먼저 맞는 것을 쓰고, 맞는 것이 없으면 작은 점 */
 /*SUPPLY-ICONS*/
@@ -1050,7 +1196,7 @@ function accOpen(kid){
   return plan&&nowMin()<toMin(plan.last)?'day':'notice';
 }
 function accHead(kid,sec,title,meta,open,extra){
-  return '<div class="acc-row'+(open?' is-open':'')+'" data-act="acc" data-kid="'+kid+'" data-sec="'+sec+'"><h2 class="acc-h"><button type="button" class="acc-btn" data-act="acc" data-kid="'+kid+'" data-sec="'+sec+'" id="acc-'+sec+'-'+kid+'" aria-expanded="'+open+'"><span class="acc-title" id="'+sec+'-title-'+kid+'">'+title+'</span></button></h2>'
+  return '<div class="acc-row'+(open?' is-open':'')+'" data-act="acc" data-kid="'+kid+'" data-sec="'+sec+'"><h2 class="acc-h"><button type="button" class="acc-btn" data-act="acc" data-kid="'+kid+'" data-sec="'+sec+'" id="acc-'+sec+'-'+kid+'" aria-expanded="'+open+'"><span class="acc-title" id="'+sec+'-title-'+kid+'">'+secIco(sec)+title+'</span></button></h2>'
     +(extra||'')+'<span class="sheet-meta">'+meta+'</span>'+CHEV+'</div>';
 }
 /* 부모 화면의 "고치기": 칸 제목 줄 오른쪽에 작게 붙여 칸 높이를 늘리지 않음. row는 접히는 칸(오늘 일정)처럼 제목 줄에 못 넣을 때 */
@@ -1089,20 +1235,22 @@ function secTodo(kid){
     +(s.items.length?'<ul class="checks two" data-group="todo" data-kid="'+kid+'">'+s.items.map(function(it,i){return checkRow('chk-'+kid+'-todo-'+i,it);}).join('')+'</ul>':'<p class="empty">오늘 할 일이 아직 없어요.</p>')
     +line+(state.mode==='parent'?confirmHTML(kid):'');
 }
+/* 오늘 일정이 진행 중일 때(학교·학원에 있는 동안)는 오늘 챙긴 것을 칸 맨 위에 */
+function tprepTop(kid){var d=today(),plan=dayPlan(kid,d);return !!plan&&isSchool(d)&&nowMin()>=540&&nowMin()<toMin(plan.last);}
 function secPrep(kid){
-  var p=prepInfo(kid),w=p.weather,when=ymd(p.date)===ymd(today())?'오늘':nextLabel(p.date);
-  return head('prep-title-'+kid,p.title,fmtMD(p.date)+' '+DOW[p.date.getDay()]+', '+p.done+' / '+p.items.length+' 챙김'+tweakBtn(kid,p.date,'prep'),p.tag)
+  var p=prepInfo(kid),w=p.weather,when=ymd(p.date)===ymd(today())?'오늘':nextLabel(p.date),isToday=ymd(p.date)===ymd(today()),top=!isToday&&tprepTop(kid);
+  return (top?todayPrepHTML(kid,true):'')+head('prep-title-'+kid,p.title,fmtMD(p.date)+' '+DOW[p.date.getDay()]+', '+p.done+' / '+p.items.length+' 챙김'+tweakBtn(kid,p.date,'prep'),p.tag)
     +(w.none?'<p class="hint wx-none">'+esc(w.none)+'</p>':'<div class="prep-weather">'+icon(w.sky)+'<span><b class="wx-day">'+when+' 날씨</b> '+esc(w.label)+tempsHTML(w)+'</span></div>')
     +(p.items.length?'<ul class="checks cols" data-group="prep" data-kid="'+kid+'">'+p.items.map(function(it,i){return checkRow('chk-'+kid+'-prep-'+i,it);}).join('')+'</ul>':'<p class="empty">따로 챙길 것이 없어요.</p>')
     +(p.hot.length?'<h3 class="sub">알아둘 것</h3><ul class="notes">'+p.hot.map(function(x){return '<li class="is-hot">'+esc(x)+'</li>';}).join('')+'</ul>':'')
-    +(ymd(p.date)===ymd(today())?prevNoticeHTML(kid):todayPrepHTML(kid));
+    +(isToday?prevNoticeHTML(kid):(top?'':todayPrepHTML(kid)));
 }
 /* 등교한 뒤에는 준비 칸이 다음 날로 넘어가므로, 오늘 챙긴 것은 접어서 아래에 둠. 펼치면 다시 체크할 수 있음 */
-function todayPrepHTML(kid){
+function todayPrepHTML(kid,top){
   var d=today(),items=isSchool(d)&&dayPlan(kid,d)?prepItems(kid,d):[];
   if(!items.length)return '';
   var open=!!(state.tprep||{})[kid],done=items.filter(function(i){return checked(i.key);}),miss=items.filter(function(i){return !checked(i.key);});
-  var h='<div class="ynote tprep"><button type="button" class="acc-btn" data-act="tprep" data-kid="'+kid+'" id="tprep-'+kid+'" aria-expanded="'+open+'"><span class="ynote-title">오늘 챙긴 것</span><span class="sheet-meta">'+done.length+' / '+items.length+' 챙김</span>'+CHEV+'</button>';
+  var h='<div class="ynote tprep'+(top?' is-top':'')+'"><button type="button" class="acc-btn" data-act="tprep" data-kid="'+kid+'" id="tprep-'+kid+'" aria-expanded="'+open+'"><span class="ynote-title">'+secIco('tprep')+'오늘 챙긴 것</span><span class="sheet-meta">'+done.length+' / '+items.length+' 챙김</span>'+CHEV+'</button>';
   if(open)return h+'<ul class="checks cols" data-group="tprep" data-kid="'+kid+'">'+items.map(function(it,i){return checkRow('chk-'+kid+'-tprep-'+i,it);}).join('')+'</ul></div>';
   return h+(miss.length?'<p class="ynote-keys"><span class="tp-lab">안 챙긴 것</span>'+miss.map(function(it){return '<span class="is-hot">'+esc(it.text)+'</span>';}).join('')+'</p>':'<p class="ynote-keys"><span class="tp-lab">다 챙겼어요</span></p>')+'</div>';
 }
@@ -1110,7 +1258,7 @@ function prevNoticeHTML(kid){
   var d=today(),pd=prevSchool(d),items=(DB.notices[kid]||{})[ymd(pd)],open=!!state.ynote[kid];
   if(!items||!items.length)return '';
   var label=addDays(d,-1).getTime()===pd.getTime()?'어제':DOW[pd.getDay()]+'요일';
-  var h='<div class="ynote"><button type="button" class="acc-btn" data-act="ynote" data-kid="'+kid+'" id="ynote-'+kid+'" aria-expanded="'+open+'"><span class="ynote-title">'+label+' 알림장</span><span class="sheet-meta">'+fmtMD(pd)+', '+items.length+'줄</span>'+CHEV+'</button>';
+  var h='<div class="ynote"><button type="button" class="acc-btn" data-act="ynote" data-kid="'+kid+'" id="ynote-'+kid+'" aria-expanded="'+open+'"><span class="ynote-title">'+secIco('notice')+label+' 알림장</span><span class="sheet-meta">'+fmtMD(pd)+', '+items.length+'줄</span>'+CHEV+'</button>';
   if(open)return h+'<ol class="note-lines is-small">'+items.map(function(it){return '<li><span class="line">'+esc(it.raw)+'</span></li>';}).join('')+'</ol></div>';
   return h+'<p class="ynote-keys">'+items.filter(function(it){return it.kind!=='info';}).map(function(it){
     return '<span class="'+(it.kind==='supply'||it.kind==='note'?'is-hot':'')+'">'+esc(it.text.length>15?it.text.slice(0,14)+'…':it.text)+'</span>';
@@ -1619,7 +1767,19 @@ function screenCard(){
   return h+'</section>';
 }
 function connCard(){
-  var h='<section class="sheet" aria-labelledby="conn-title"><div class="sheet-head"><h2 id="conn-title">기기 연결</h2><span class="sheet-meta">'+(GH.cfg?'연결됨':'연결 전')+'</span></div>';
+  var h='<section class="sheet" aria-labelledby="conn-title"><div class="sheet-head"><h2 id="conn-title">기기 연결</h2><span class="sheet-meta">'+(GH.cfg?(isDrive()?'구글 드라이브':'GitHub')+'에 연결됨':'연결 전')+'</span></div>';
+  if(isDrive()){
+    var live=GTOK&&GTOK.exp>Date.now();
+    h+='<p class="conn-state">가족 내용이 구글 드라이브의 "'+esc(G_NAME)+'" 파일에 저장돼요. '+(live?'지금 연결되어 있어요.':'구글 연결이 끝났어요. 다시 연결해 주세요.')+'</p>';
+    h+='<div class="row-btns">'+(live?'':'<button type="button" class="btn btn-sm btn-primary" data-act="g-again" id="g-again2">구글 다시 연결</button>')
+      +'<button type="button" class="btn btn-sm" data-act="gh-sync" id="gh-sync">지금 새로 받기</button><a class="btn btn-sm" href="https://drive.google.com/file/d/'+esc(GH.cfg.fileId)+'/view" target="_blank" rel="noopener">드라이브에서 파일 보기</a>'
+      +'<button type="button" class="btn btn-sm" data-act="gh-off" id="gh-off">'+(state.delArm==='gh'?'정말 끊기':'이 기기 연결 끊기')+'</button></div>';
+    h+='<form class="form" id="g-invite"><h3 class="sub">가족 초대</h3><div class="conn-grid"><div><label for="g-email">함께 쓸 가족의 구글 계정 (배우자, 아이 태블릿 계정)</label><input type="email" id="g-email" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="이름@gmail.com"></div>'
+      +'<div class="cg-btn"><button type="submit" class="btn" id="g-invite-btn">초대하기</button></div></div><p class="err" id="g-err" role="alert"></p>'
+      +'<p class="hint">초대하면 그 계정으로 안내 메일이 가요. 초대받은 기기에서는 같이체크를 열고 설정의 "초대받은 가족 파일 열기"에 아래 초대 코드를 넣거나, 메일 속 주소를 누르면 돼요.</p>'
+      +'<p class="conn-state">초대 코드: <b class="g-code" id="g-code">'+esc(GH.cfg.fileId)+'</b> <button type="button" class="btn btn-sm" data-act="g-copy" id="g-copy">초대 주소 복사</button></p></form>';
+    return h+'</section>';
+  }
   if(GH.cfg){
     h+='<p class="conn-state">데이터 저장소: '+esc(GH.cfg.repo)+'</p>';
     if(state.noFamily)h+='<div class="form"><p style="margin:0">저장소에 가족 데이터가 아직 없어요. 받은 가족 데이터 파일을 골라 넣어 주세요.</p><label for="gh-import">가족 데이터 파일 (.json)</label><input type="file" id="gh-import" accept=".json,application/json"><p class="err" id="gh-err" role="alert"></p></div>';
@@ -1628,6 +1788,11 @@ function connCard(){
     h+='<form class="form" id="gh-form"><div class="conn-grid"><div><label for="gh-repo">데이터 저장소 (계정이름/저장소이름)</label><input type="text" id="gh-repo" autocomplete="off" autocapitalize="off" spellcheck="false"></div>'
       +'<div><label for="gh-token">접근 키</label><input type="password" id="gh-token" autocomplete="off"></div><div class="cg-btn"><button type="submit" class="btn btn-primary" id="gh-connect">연결</button></div></div>'
       +'<p class="err" id="gh-err" role="alert"></p><p class="hint">비공개 데이터 저장소의 이름과, 그 저장소만 읽고 쓸 수 있는 접근 키를 넣어요. 키는 이 기기에만 저장돼요.</p></form>';
+    h+='<div class="form g-start"><h3 class="sub">또는 구글 드라이브로 연결</h3>'
+      +'<p class="hint" style="margin:0">구글 계정으로 로그인하면 가족 내용을 그 계정의 드라이브에 파일 하나로 저장해요. 다른 기기와 가족 계정도 같은 파일을 함께 써요.</p>'
+      +'<div class="row-btns" style="margin-top:0"><button type="button" class="btn btn-primary" data-act="g-start" id="g-start">구글로 시작하기 (우리 집 파일 만들기)</button></div>'
+      +'<div class="conn-grid"><div><label for="g-join">초대받은 가족 파일 열기 (초대 코드)</label><input type="text" id="g-join" autocomplete="off" autocapitalize="off" spellcheck="false" value="'+esc(state.joinCode||'')+'"></div><div class="cg-btn"><button type="button" class="btn" data-act="g-join" id="g-join-btn">초대 코드로 열기</button></div></div>'
+      +'<p class="err" id="g-start-err" role="alert"></p></div>';
   }
   return h+'</section>';
 }
@@ -1654,6 +1819,7 @@ function infoView(){
     +kids().map(function(k){
       var r=rw(k.id);
       return '<div class="rw-row form" data-kid="'+k.id+'"><div class="rw-name">'+esc(k.name)+' '+Math.min(goal,stickerCount(r,now))+' / '+goal+'</div>'
+        +'<div><label for="kid-name-'+k.id+'">이름</label><input type="text" id="kid-name-'+k.id+'" data-kidset="name" data-kid="'+k.id+'" value="'+esc(k.name)+'" autocomplete="off" maxlength="12"></div>'
         +'<div><label for="kid-color-'+k.id+'">색</label><select id="kid-color-'+k.id+'" data-kidset="color" data-kid="'+k.id+'">'+Object.keys(COLOR_NAME).map(function(c){return '<option value="'+c+'"'+(c===k.color?' selected':'')+'>'+COLOR_NAME[c]+'</option>';}).join('')+'</select></div>'
         +'<div><label for="rw-pet-'+k.id+'">펫</label><select id="rw-pet-'+k.id+'" data-rw="pet" data-kid="'+k.id+'">'+PET_ORDER.map(function(p){return '<option value="'+p+'"'+(r.pet===p?' selected':'')+'>'+PET_NAME[p]+'</option>';}).join('')+'</select></div></div>';
     }).join('')
@@ -2138,6 +2304,21 @@ document.addEventListener('click',function(e){
   }else if(act==='place-clear'){
     if(state.delArm!=='place'){state.delArm='place';b.textContent='정말 지우기';return;}
     state.delArm=null;setPlace(null);toast('동네를 지웠어요.');
+  }else if(act==='g-start'||act==='g-join'||act==='g-again'){
+    var gerr=$('#g-start-err');if(gerr)gerr.textContent='';
+    var code=act==='g-join'?($('#g-join').value||'').trim().replace(/^.*[#?&]join=/,'').replace(/[^\w-]/g,''):'';
+    if(act==='g-join'&&!code){if(gerr)gerr.textContent='받은 초대 코드를 넣어 주세요.';return;}
+    b.disabled=true;
+    gSignIn().then(function(){
+      if(act==='g-again'){GH.status='ok';return syncNow();}
+      return act==='g-join'?driveJoin(code):driveStart();
+    }).then(function(how){
+      state.delArm=null;state.joinCode='';renderAll();
+      toast(act==='g-again'?'다시 연결했어요.':(how==='new'?'우리 집 파일을 만들었어요. 일정과 아이 이름을 설정에서 바꿔 주세요.':'연결했어요.'));
+    },function(x){b.disabled=false;var el2=$('#g-start-err');if(el2)el2.textContent=driveError(x);else toast(driveError(x));});
+  }else if(act==='g-copy'){
+    var link=inviteLink();
+    (navigator.clipboard?navigator.clipboard.writeText(link):Promise.reject()).then(function(){toast('초대 주소를 복사했어요.');},function(){toast(link);});
   }else if(act==='gh-sync'){syncNow().then(function(){renderAll();toast(GH.status==='ok'?'새로 받았어요.':'받지 못했어요. 연결을 확인해 주세요.');});}
   else if(act==='gh-off'){
     if(state.delArm!=='gh'){state.delArm='gh';b.textContent='정말 끊기';return;}
@@ -2159,6 +2340,12 @@ document.addEventListener('submit',function(e){
     err.textContent='';btn.disabled=true;btn.textContent='연결하는 중';
     connect(repo,token).then(function(){state.delArm=null;renderAll();toast(state.noFamily?'연결했어요. 이제 가족 데이터 파일을 넣어 주세요.':'연결했어요.');},
       function(x){btn.disabled=false;btn.textContent='연결';err.textContent=connError(x);});
+  }else if(id==='g-invite'){
+    e.preventDefault();
+    var em=$('#g-email').value.trim(),ge=$('#g-err'),gb=$('#g-invite-btn');
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){ge.textContent='구글 계정 이메일 주소를 적어 주세요.';return;}
+    ge.textContent='';gb.disabled=true;
+    driveInvite(em).then(function(){gb.disabled=false;$('#g-email').value='';toast(em+' 계정을 초대했어요.');},function(x){gb.disabled=false;ge.textContent=x&&x.auth?'구글 연결이 끝났어요. 다시 연결하고 초대해 주세요.':'초대하지 못했어요. 주소를 확인하고 다시 눌러 주세요.';});
   }else if(id==='ev-form'){
     e.preventDefault();
     var title=$('#ev-title').value.trim(),from=e.target.getAttribute('data-day'),to=$('#ev-end').value,ev;
@@ -2234,6 +2421,7 @@ document.addEventListener('change',function(e){
     else commit('family',{type:'reward',kid:el.getAttribute('data-kid'),field:el.getAttribute('data-rw'),value:el.value});
     renderAll(true);
   }else if(el.hasAttribute('data-kidset')){
+    if(el.getAttribute('data-kidset')==='name'){el.value=el.value.trim();if(!el.value){renderAll(true);return;}}
     commit('family',{type:'kid',id:el.getAttribute('data-kid'),field:el.getAttribute('data-kidset'),value:el.value});renderAll(true);
   }else if(el.id==='info-file'&&el.files&&el.files[0]){
     var reader=new FileReader(),cid=state.editInfo;
@@ -2328,6 +2516,7 @@ setInterval(function(){
   if(state.dirty||(state.fakeMin==null&&(state.view==='home'||state.view==='week')))renderAll(true);
 },30000);
 
+(function(){var m=location.hash.match(/join=([\w-]+)/);if(m){state.joinCode=m[1];history.replaceState(null,'',location.pathname+location.search);if(!GH.cfg)toast('초대받은 가족 파일이에요. 설정(처음 PIN 0000) → 설정 → "초대 코드로 열기"를 눌러 주세요.');}})();
 renderAll();
 if(GH.cfg){GH.status='ok';syncNow();}
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){fit();});

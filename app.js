@@ -484,9 +484,9 @@ function gSignIn(hint){
     return new Promise(function(ok,no){
       gWait={ok:ok,no:no};
       if(!gtc)gtc=google.accounts.oauth2.initTokenClient({client_id:G_CLIENT,scope:G_SCOPE,
-        callback:function(r){var w=gWait;gWait=null;if(!w)return;if(r&&r.access_token){GTOK={t:r.access_token,exp:Date.now()+(r.expires_in||3600)*1000-120000};store.set('fb.gtok',GTOK);w.ok(GTOK);}else{var e=new Error('google');e.google=r&&r.error;w.no(e);}},
+        callback:function(r){var w=gWait;gWait=null;if(!w)return;if(r&&r.access_token){GTOK={t:r.access_token,exp:Date.now()+(r.expires_in||3600)*1000-120000};store.set('fb.gtok',GTOK);store.set('fb.gok',true);w.ok(GTOK);gRemember();}else{var e=new Error('google');e.google=r&&r.error;w.no(e);}},
         error_callback:function(r){var w=gWait;gWait=null;if(!w)return;var e=new Error('google');e.google=r&&r.type;w.no(e);}});
-      var o={prompt:GTOK?'':'consent'};if(hint)o.hint=hint;
+      var o={prompt:store.get('fb.gok',false)?'':'consent'};hint=hint||store.get('fb.ghint','');if(hint)o.hint=hint;
       gtc.requestAccessToken(o);
     });
   });
@@ -506,6 +506,24 @@ function gFetch(url,opt){
     return r;
   });
 }
+/* 로그인 풀림을 덜 불편하게: 한 번 로그인한 계정을 기억해 두었다가, 열쇠가 곧 끝나거나 끝난 뒤 화면을 처음 누를 때
+   조용히 다시 받아요(이미 허락한 계정이면 창이 잠깐 떴다 바로 닫혀요). 실패하면 5분 동안은 다시 시도하지 않고 기존 "다시 연결" 안내를 써요. */
+function gRemember(){
+  fetch('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)',{headers:{Authorization:'Bearer '+GTOK.t},cache:'no-store'})
+    .then(function(r){return r.ok?r.json():null;}).then(function(j){if(j&&j.user&&j.user.emailAddress)store.set('fb.ghint',j.user.emailAddress);}).catch(function(){});
+}
+var gRenewAt=0;
+function gAutoRenew(e){
+  if(!isDrive()||gWait||!store.get('fb.gok',false))return;
+  if(e&&e.target&&e.target.closest&&e.target.closest('[data-act^="g-"]'))return;
+  var left=GTOK?GTOK.exp-Date.now():-1;
+  if(left>300000)return;
+  var now=Date.now();if(now-gRenewAt<300000)return;
+  gRenewAt=now;
+  gSignIn().then(function(){GH.status='ok';renderSync();return syncNow();}).then(function(){pump();softRender();},function(){});
+}
+document.addEventListener('click',gAutoRenew,true);
+document.addEventListener('touchend',gAutoRenew,true);
 var DKEY={'family.json':'family','notices.json':'notices','state.json':'state'};
 function dMeta(fresh){
   if(!fresh&&GH.meta&&Date.now()-GH.metaAt<3000)return Promise.resolve(GH.meta);

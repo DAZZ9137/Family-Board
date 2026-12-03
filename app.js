@@ -285,7 +285,7 @@ var store={
   del:function(k){try{localStorage.removeItem(k);}catch(e){}}
 };
 /* 화면 아래에 보이는 버전. index.html의 app.js?v= 숫자와 같게 올려요 */
-var APP_VER='47';
+var APP_VER='48';
 var GH={cfg:store.get('fb.gh',null),sha:{},etag:{},busy:false,status:'',last:null};
 var OPS=GH.cfg?store.get('fb.ops',[]):[];
 var DB=(GH.cfg&&store.get('fb.db',null))||demoDB();
@@ -652,7 +652,8 @@ function memberList(){
   return h+'</ul><p class="hint">"초대 완료"는 그 계정이 같이체크에 한 번이라도 연결에 성공했다는 뜻이에요. 초대를 취소하면 그 계정은 가족 파일을 열 수 없어요.</p><div class="row-btns"><button type="button" class="btn btn-sm" data-act="g-perms">새로 불러오기</button></div></div>';
 }
 function inviteMailto(em){
-  var body='같이체크 가족 초대예요.\n\n1) 아래 주소를 크롬에서 눌러 열어 주세요.\n'+inviteLink()+'\n\n2) 앱에서 부모 화면(처음 PIN 0000) → 설정 → 기기 연결 → "초대받은 가족 파일 열기"를 누르고, 이 메일을 받은 구글 계정으로 로그인해 주세요.';
+  var code=(GH.cfg&&GH.cfg.fileId)||'';
+  var body='같이체크 가족 초대예요.\n\n1) 아래 주소를 크롬에서 눌러 열어 주세요.\n'+inviteLink()+'\n\n2) 주소가 열리지 않으면 아래 초대 코드를 길게 눌러 복사한 뒤, 앱의 부모 화면 → 설정 → 기기 연결 → "초대받은 가족 파일 열기" 칸에 붙여넣어 주세요.\n\n초대 코드: '+code+'\n\n3) 연결할 때 이 메일을 받은 구글 계정으로 로그인해 주세요.';
   return 'mailto:'+encodeURIComponent(em).replace(/%40/g,'@')+'?subject='+encodeURIComponent('같이체크 가족 초대')+'&body='+encodeURIComponent(body);
 }
 function inviteLink(){return location.origin+location.pathname+'#join='+(GH.cfg&&GH.cfg.fileId||'');}

@@ -285,7 +285,7 @@ var store={
   del:function(k){try{localStorage.removeItem(k);}catch(e){}}
 };
 /* 화면 아래에 보이는 버전. index.html의 app.js?v= 숫자와 같게 올려요 */
-var APP_VER='59';
+var APP_VER='60';
 var GH={cfg:store.get('fb.gh',null),sha:{},etag:{},busy:false,status:'',last:null};
 var OPS=GH.cfg?store.get('fb.ops',[]):[];
 var DB=(GH.cfg&&store.get('fb.db',null))||demoDB();
@@ -1388,6 +1388,12 @@ function tlRows(items,nn,m){
 }
 function span12(plan){return plan.first===plan.last?t12ap(plan.first):t12ap(plan.first)+' ~ '+t12ap(plan.last);}
 /* 오늘 일정과 알림장은 한 칸을 나눠 씁니다. 일정 중에는 일정이, 끝난 뒤에는 알림장이 펼쳐지고, 하나를 펼치면 다른 하나는 접힙니다 */
+/* 오늘 일정과 알림장은 따로 접고 펼쳐요. 알림장은 기본으로 펼침, 오늘 일정은 일정이 끝나면 기본으로 접힘 */
+function secOpen(kid,sec){
+  var k=kid+'|'+sec;if(state.closed&&k in state.closed)return !state.closed[k];
+  if(sec==='day'){var plan=dayPlan(kid,today());return !!plan&&nowMin()<toMin(plan.last);}
+  return true;
+}
 function accOpen(kid){
   if(state.acc[kid])return state.acc[kid];
   var plan=dayPlan(kid,today());
@@ -1405,7 +1411,7 @@ function tweakBtn(kid,date,kind,row){
   return row?'<div class="tw-row">'+b+'</div>':' '+b;
 }
 function secDay(kid){
-  var d=today(),nn=nowNext(kid),notes=notesFor(kid,d),open=accOpen(kid)==='day';
+  var d=today(),nn=nowNext(kid),notes=notesFor(kid,d),open=secOpen(kid,'day');
   var h=accHead(kid,'day','오늘 일정',nn.plan?span12(nn.plan):(holiday(d)||'쉬는 날'),open);
   if(notes.length)h+=notesUl(kid,d,notes,'is-today');
   if(!open)return h+'<p class="acc-sum">'+(nn.rest?'오늘은 쉬는 날이에요.':'지금 '+esc(nn.text)+(nn.sub?' '+nn.sub:''))+'</p>';
@@ -1477,7 +1483,7 @@ function prevNoticeHTML(kid){
 function noticeDay(){var d=today();return ymd(isSchool(d)?d:prevSchool(d));}
 function noticeNow(kid){var day=noticeDay(),items=(DB.notices[kid]||{})[day];return items&&items.length?{day:day,items:items}:null;}
 function secNotice(kid){
-  var n=noticeNow(kid),open=accOpen(kid)==='notice',parent=state.mode==='parent';
+  var n=noticeNow(kid),open=secOpen(kid,'notice'),parent=state.mode==='parent';
   var h=accHead(kid,'notice','알림장',n?fmtMD(fromYmd(n.day))+', '+n.items.length+'줄':'아직 없음',open,linkChips(kid));
   if(!open)return h;
   if(n)return h+'<ol class="note-lines is-small">'+n.items.map(function(it){return '<li><span class="line">'+esc(it.raw)+'</span></li>';}).join('')+'</ol>'
@@ -2530,8 +2536,8 @@ document.addEventListener('click',function(e){
   else if(act==='ed-ask-save'){var to2=state.modal.to;closeModal();var okA=!state.ed.dirty||edSave(''),okB=!(edBoth()&&state.ed2&&state.ed2.dirty)||edSave('2');if(okA&&okB)edGo(to2.kid,to2.w);}
   else if(act==='note-edit'){state.modal.edit=true;$('#modal-box').innerHTML=noteModal(state.modal.kid);renderDraft();$('#paste-text').focus();}
   else if(act==='acc'){
-    var sec=b.getAttribute('data-sec'),was=accOpen(kid);
-    state.acc[kid]=was===sec?(sec==='day'?'notice':'day'):sec;
+    var sec=b.getAttribute('data-sec');state.closed=state.closed||{};
+    state.closed[kid+'|'+sec]=secOpen(kid,sec);
     renderAll();var again=document.getElementById('acc-'+sec+'-'+kid);if(again)again.focus();
   }
   else if(act==='wx-open'){var url=wxLink();if(url)openLink(url);}

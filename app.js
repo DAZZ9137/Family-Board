@@ -285,7 +285,7 @@ var store={
   del:function(k){try{localStorage.removeItem(k);}catch(e){}}
 };
 /* 화면 아래에 보이는 버전. index.html의 app.js?v= 숫자와 같게 올려요 */
-var APP_VER='52';
+var APP_VER='53';
 var GH={cfg:store.get('fb.gh',null),sha:{},etag:{},busy:false,status:'',last:null};
 var OPS=GH.cfg?store.get('fb.ops',[]):[];
 var DB=(GH.cfg&&store.get('fb.db',null))||demoDB();
@@ -898,8 +898,24 @@ function eventsOn(date,ks){
     if(e.who&&ks.indexOf(e.who)<0)return;
     out.push({kind:'cal',text:e.t,who:e.who||'',start:t===e.d,id:e.id||'',range:e.end&&e.end>e.d?fmtMD(fromYmd(e.d))+' ~ '+fmtMD(fromYmd(e.end)):''});
   });
-  ks.forEach(function(kid){eachItem(kid,function(day,it){if(it.kind==='note'&&it.date===t)out.push({kind:'note',text:it.text,who:kid});});});
+  /* 같은 날 알림장 항목이 여러 날 알림장에 똑같이 적혀 있으면 한 번만, 부모가 숨긴 항목은 빼요 */
+  ks.forEach(function(kid){
+    var seen={},hide={};tweakOf(kid,date,'note').skip.forEach(function(x){hide[noteKey(x)]=1;});
+    eachItem(kid,function(day,it){
+      if(it.kind!=='note'||it.date!==t)return;
+      var k=noteKey(it.text);if(!k||seen[k]||hide[k])return;seen[k]=1;
+      out.push({kind:'note',text:it.text,who:kid});
+    });
+  });
   return out;
+}
+function noteKey(x){return String(x||'').replace(/[\s.,·!?~]/g,'').toLowerCase();}
+/* 알림장에서 온 '알아둘 것' 목록. 부모 화면에서는 항목마다 숨기기 단추가 나와요 */
+function notesUl(kid,date,notes,cls){
+  var par=state.mode==='parent',t=ymd(date);
+  return '<ul class="notes'+(cls?' '+cls:'')+'">'+notes.map(function(x){
+    return '<li class="is-hot">'+esc(x)+(par?' <button type="button" class="note-x" data-act="note-hide" data-kid="'+kid+'" data-day="'+t+'" data-text="'+esc(x)+'" aria-label="'+esc(x)+' 숨기기" title="이 날 화면에서 숨기기">×</button>':'')+'</li>';
+  }).join('')+'</ul>';
 }
 function notesFor(kid,date){return eventsOn(date,[kid]).filter(function(e){return e.kind!=='hol';}).map(function(e){return e.text;});}
 function extraSupplies(kid,date,raw){
@@ -1356,7 +1372,7 @@ function tweakBtn(kid,date,kind,row){
 function secDay(kid){
   var d=today(),nn=nowNext(kid),notes=notesFor(kid,d),open=accOpen(kid)==='day';
   var h=accHead(kid,'day','오늘 일정',nn.plan?span12(nn.plan):(holiday(d)||'쉬는 날'),open);
-  if(notes.length)h+='<ul class="notes is-today">'+notes.map(function(x){return '<li class="is-hot">'+esc(x)+'</li>';}).join('')+'</ul>';
+  if(notes.length)h+=notesUl(kid,d,notes,'is-today');
   if(!open)return h+'<p class="acc-sum">'+(nn.rest?'오늘은 쉬는 날이에요.':'지금 '+esc(nn.text)+(nn.sub?' '+nn.sub:''))+'</p>';
   if(nn.rest)return h+'<p class="empty">오늘은 정해진 일정이 없어요.</p>'+tweakBtn(kid,d,'day',true);
   return h+tlRows(nn.plan.items,nn,nowMin())+tweakBtn(kid,d,'day',true);
@@ -1391,7 +1407,7 @@ function secPrep(kid){
   return head('prep-title-'+kid,p.title,(isToday?'':fmtMD(p.date)+' '+DOW[p.date.getDay()]+', ')+p.done+' / '+p.items.length+' 챙김'+tweakBtn(kid,p.date,'prep'),p.tag)
     +(w.none?'<p class="hint wx-none">'+esc(w.none)+'</p>':'<div class="prep-weather">'+icon(w.sky)+'<span><b class="wx-day">'+when+' 날씨</b> '+esc(w.label)+tempsHTML(w)+'</span></div>')
     +(p.items.length?'<ul class="checks cols" data-group="prep" data-kid="'+kid+'">'+p.items.map(function(it,i){return checkRow('chk-'+kid+'-prep-'+i,it);}).join('')+'</ul>':'<p class="empty">따로 챙길 것이 없어요.</p>')
-    +(p.hot.length?'<h3 class="sub">알아둘 것</h3><ul class="notes">'+p.hot.map(function(x){return '<li class="is-hot">'+esc(x)+'</li>';}).join('')+'</ul>':'')
+    +(p.hot.length?'<h3 class="sub">알아둘 것</h3>'+notesUl(kid,p.date,p.hot,''):'')
     ;
 }
 /* 등교한 뒤에는 준비 칸이 다음 날로 넘어가므로, 오늘 챙긴 것은 접어서 아래에 둠. 펼치면 다시 체크할 수 있음 */
@@ -1609,7 +1625,7 @@ function daySecs(kid,date){
   var todo=todoItems(kid,date),need=todo.filter(function(i){return !i.opt;}),done=need.filter(function(i){return checked(i.key);}).length;
   var sup=suppliesFor(kid,date).map(function(it){it.key=kid+'|prep|'+t+'|'+it.text;return it;}),notes=notesFor(kid,date),n=(DB.notices[kid]||{})[t],r=rw(kid);
   return [
-    head('d-day-'+kid,'일정',(plan?span12(plan):(holiday(date)||'쉬는 날'))+tweakBtn(kid,date,'day'))+(notes.length?'<ul class="notes is-today">'+notes.map(function(x){return '<li class="is-hot">'+esc(x)+'</li>';}).join('')+'</ul>':'')
+    head('d-day-'+kid,'일정',(plan?span12(plan):(holiday(date)||'쉬는 날'))+tweakBtn(kid,date,'day'))+(notes.length?notesUl(kid,date,notes,'is-today'):'')
       +(plan?tlRows(plan.items,null,0):'<p class="empty">정해진 일정이 없는 날이에요.</p>'),
     head('d-todo-'+kid,'할 일',(need.length?done+' / '+need.length+' 완료'+(r.stickers[t]?' · 스티커':''):'')+tweakBtn(kid,date,'todo'))
       +(todo.length?'<ul class="checks two" data-group="day" data-kid="'+kid+'">'+todo.map(function(it,i){return checkRow('chk-'+kid+'-dtodo-'+i,it);}).join('')+'</ul>':'<p class="empty">할 일이 없는 날이에요.</p>'),
@@ -2191,6 +2207,8 @@ function tweakModal(m){
   var date=fromYmd(m.day),name={day:'일정',todo:'할 일',prep:'준비물'}[m.kind],base=tweakBase(m.kid,date,m.kind),b=m.buf;
   var h='<div class="sheet-head"><h2 id="modal-title">'+esc(kidOf(m.kid).name)+' '+name+', 이 날만 고치기</h2><span class="sheet-meta">'+fmtFull(date)+'</span></div>'
     +'<p class="hint" style="margin:0 0 .4rem">이 날 하루만 바뀌어요. 매주 반복되는 내용은 설정의 "매주 반복되는 일정, 준비물, 공부"에서 고쳐요.</p><div class="form">';
+  var hid=m.kind==='day'?tweakOf(m.kid,date,'note').skip:[];
+  if(hid.length)h+='<h3 class="sub">숨긴 알림장 항목</h3><ul class="notes">'+hid.map(function(x){return '<li>'+esc(x)+' <button type="button" class="btn btn-sm" data-act="note-show" data-kid="'+m.kid+'" data-day="'+m.day+'" data-text="'+esc(x)+'">다시 보이기</button></li>';}).join('')+'</ul>';
   h+='<h3 class="sub tw-sub">이 날은 뺄 것에 체크'+(base.length>1?'<button type="button" class="btn btn-sm" data-act="tw-all" id="tw-all">'+(b.skip.length>=base.length?'모두 풀기':'모두 빼기')+'</button>':'')+'</h3>'+(base.length?'<ul class="checks tw-list">'+base.map(function(x,i){
     return '<li><label class="check is-setting" for="tw-skip-'+i+'"><input type="checkbox" id="tw-skip-'+i+'" data-skip="'+esc(x.key)+'"'+(b.skip.indexOf(x.key)>=0?' checked':'')+'><span class="box" aria-hidden="true"></span><span class="txt">'+esc(x.label)+'</span></label></li>';
   }).join('')+'</ul>':'<p class="empty">원래 정해진 것이 없는 날이에요.</p>');
@@ -2363,6 +2381,16 @@ document.addEventListener('click',function(e){
   else if(act==='pat-set'){openModal({type:'pat-set'});}
   else if(act==='modal-close')closeModal();
   else if(act==='note')openModal({type:'note',kid:kid,day:b.getAttribute('data-day')||null});
+  else if(act==='note-hide'){
+    var nk=b.getAttribute('data-kid'),nd=b.getAttribute('data-day'),tw0=tweakOf(nk,fromYmd(nd),'note');
+    commit('family',{type:'tweak',kid:nk,day:nd,kind:'note',skip:tw0.skip.concat([b.getAttribute('data-text')]),add:[]});
+    renderAll(true);toast('이 날 화면에서 숨겼어요. 그 날 일정의 "내용수정"에서 다시 보이게 할 수 있어요.');
+  }
+  else if(act==='note-show'){
+    var sk=b.getAttribute('data-kid'),sd=b.getAttribute('data-day'),tw1=tweakOf(sk,fromYmd(sd),'note'),txt=b.getAttribute('data-text');
+    commit('family',{type:'tweak',kid:sk,day:sd,kind:'note',skip:tw1.skip.filter(function(x){return x!==txt;}),add:[]});
+    closeModal();renderAll(true);toast('다시 보이게 했어요.');
+  }
   else if(act==='tweak')openModal({type:'tweak',kid:kid,day:b.getAttribute('data-day'),kind:b.getAttribute('data-kind')});
   else if(act==='tweak-save'){
     var tm=state.modal,adds=[];

@@ -769,3 +769,7 @@ button.nb-time{appearance:none;display:inline-flex;align-items:center;gap:.35rem
 .g-code-box{margin-top:0.667rem}
 .g-code-box summary{cursor:pointer;font-size:.85rem;color:var(--ink-soft)}
 .banner .btn{margin-top:0.267rem}
+
+/* 알림장 항목 숨기기 단추(부모 화면) */
+.note-x{border:0;background:transparent;color:var(--ink-soft);font-size:1.05em;line-height:1;padding:0 .3em;cursor:pointer;vertical-align:middle}
+.note-x:hover{color:var(--stamp)}

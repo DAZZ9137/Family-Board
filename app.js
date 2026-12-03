@@ -345,7 +345,7 @@ function applyOp(d,op){
   else if(t==='cal-add'){d.calendar=d.calendar||[];d.calendar.push(op.ev);}
   else if(t==='cal-del'){d.calendar=(d.calendar||[]).filter(function(e){return e.id!==op.id;});}
   else if(t==='place'){if(op.place)d.place=op.place;else delete d.place;}
-  else if(t==='member'){d.members=d.members||{};d.members[op.key]={at:op.at,dev:op.dev};}
+  else if(t==='member'){d.members=d.members||{};if(!d.members[op.key])d.members[op.key]=1;}
 }
 function commit(file,op){
   /* 가족 내용을 구글 드라이브로 옮긴 뒤에는 GitHub로 연결된 기기에서 고치지 않게 함(고쳐도 드라이브에 안 감) */
@@ -618,16 +618,13 @@ function driveInvite(email){
   return gFetch(G_API+'/'+GH.cfg.fileId+'/permissions?sendNotificationEmail=false&supportsAllDrives=true',
     {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'user',role:'writer',emailAddress:email})});
 }
-/* 가족 목록: 이 기기가 연결에 성공하면 "누가 언제 어떤 기기로 접속했는지"를 가족 파일에 한 줄 남겨요(30분에 한 번) */
-var DEVNAME={kid:'아이용',parent:'부모용',view:'보기용'};
+/* 가족 목록: 초대받은 계정이 처음 연결에 성공하면 "접속 확인" 표시를 가족 파일에 한 번만 남겨요(시각과 기기는 남기지 않아요) */
 function noteMember(){
-  var em=store.get('fb.ghint','');
+  var em=(store.get('fb.ghint','')||'').toLowerCase();
   if(!em||!isDrive()||state.noFamily||!DB.state)return;
-  var now=Date.now();if(now-store.get('fb.mrec',0)<1800000)return;
-  store.set('fb.mrec',now);
-  commit('state',{type:'member',key:em.toLowerCase(),at:new Date().toISOString(),dev:DEVNAME[ROLE]||''});
+  if(DB.state.members&&DB.state.members[em])return;
+  commit('state',{type:'member',key:em});
 }
-function fmtAt(iso){var t=new Date(iso);if(isNaN(t))return '';var z=function(n){return (n<10?'0':'')+n;};return (t.getMonth()+1)+'/'+t.getDate()+' '+z(t.getHours())+':'+z(t.getMinutes());}
 function loadPerms(){
   if(!isDrive()||state.permsBusy||!(GTOK&&GTOK.exp>Date.now()))return;
   state.permsBusy=true;
@@ -645,12 +642,12 @@ function memberList(){
   h+='<ul class="g-mlist">';
   state.perms.forEach(function(p){
     var em=p.emailAddress||'',rec=mem[em.toLowerCase()],isOwner=p.role==='owner';
-    var st=rec?('접속함 · '+fmtAt(rec.at)+(rec.dev?' · '+esc(rec.dev):'')):(isOwner?'접속 기록 없음':'초대만 함 (아직 접속 안 함)');
-    h+='<li><div><b>'+esc(p.displayName||em)+'</b> <span class="g-em">'+esc(em)+'</span><br><span class="g-st'+(rec?' on':'')+'">'+(isOwner?'소유자':'편집자')+' · '+st+'</span></div>';
+    var st=rec?'초대 완료 (접속 확인)':'초대 대기 (아직 접속 안 함)';
+    h+='<li><div><b>'+esc(p.displayName||em)+'</b> <span class="g-em">'+esc(em)+'</span><br><span class="g-st'+(rec?' on':'')+'">'+(isOwner?'소유자':'편집자 · '+st)+'</span></div>';
     if(canCancel&&!isOwner)h+='<button type="button" class="btn btn-sm" data-act="g-uninvite" data-id="'+esc(p.id)+'">'+(state.delArm==='perm:'+p.id?'정말 취소':'초대 취소')+'</button>';
     h+='</li>';
   });
-  return h+'</ul><p class="hint">접속 시각은 그 계정이 같이체크에 연결에 성공한 마지막 시점이에요(30분 단위). 초대를 취소하면 그 계정은 가족 파일을 열 수 없어요.</p><div class="row-btns"><button type="button" class="btn btn-sm" data-act="g-perms">새로 불러오기</button></div></div>';
+  return h+'</ul><p class="hint">"초대 완료"는 그 계정이 같이체크에 한 번이라도 연결에 성공했다는 뜻이에요. 초대를 취소하면 그 계정은 가족 파일을 열 수 없어요.</p><div class="row-btns"><button type="button" class="btn btn-sm" data-act="g-perms">새로 불러오기</button></div></div>';
 }
 function inviteMailto(em){
   var body='같이체크 가족 초대예요.\n\n1) 아래 주소를 크롬에서 눌러 열어 주세요.\n'+inviteLink()+'\n\n2) 앱에서 부모 화면(처음 PIN 0000) → 설정 → 기기 연결 → "초대받은 가족 파일 열기"를 누르고, 이 메일을 받은 구글 계정으로 로그인해 주세요.';

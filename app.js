@@ -285,7 +285,7 @@ var store={
   del:function(k){try{localStorage.removeItem(k);}catch(e){}}
 };
 /* 화면 아래에 보이는 버전. index.html의 app.js?v= 숫자와 같게 올려요 */
-var APP_VER='53';
+var APP_VER='54';
 var GH={cfg:store.get('fb.gh',null),sha:{},etag:{},busy:false,status:'',last:null};
 var OPS=GH.cfg?store.get('fb.ops',[]):[];
 var DB=(GH.cfg&&store.get('fb.db',null))||demoDB();
@@ -489,7 +489,7 @@ function gSignIn(hint){
       if(!gtc)gtc=google.accounts.oauth2.initTokenClient({client_id:G_CLIENT,scope:G_SCOPE,
         callback:function(r){var w=gWait;gWait=null;if(!w)return;if(r&&r.access_token){GTOK={t:r.access_token,exp:Date.now()+(r.expires_in||3600)*1000-120000};store.set('fb.gtok',GTOK);store.set('fb.gok',true);w.ok(GTOK);gRemember();}else{var e=new Error('google');e.google=r&&r.error;w.no(e);}},
         error_callback:function(r){var w=gWait;gWait=null;if(!w)return;var e=new Error('google');e.google=r&&r.type;w.no(e);}});
-      var o={prompt:store.get('fb.gok',false)?'':'consent'};hint=hint||store.get('fb.ghint','');if(hint)o.hint=hint;
+      var o={prompt:gKnown()?'':'consent'};hint=hint||store.get('fb.ghint','');if(hint)o.hint=hint;
       gtc.requestAccessToken(o);
     });
   });
@@ -515,9 +515,11 @@ function gRemember(){
   fetch('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)',{headers:{Authorization:'Bearer '+GTOK.t},cache:'no-store'})
     .then(function(r){return r.ok?r.json():null;}).then(function(j){if(j&&j.user&&j.user.emailAddress){store.set('fb.ghint',j.user.emailAddress);noteMember();}}).catch(function(){});
 }
+/* 이 기기가 이미 구글 드라이브에 연결된 적이 있으면(옛 버전에서 연결한 기기 포함) 자동으로 다시 연결해요 */
+function gKnown(){return store.get('fb.gok',false)||isDrive();}
 var gRenewAt=0;
 function gAutoRenew(e){
-  if(!isDrive()||gWait||!store.get('fb.gok',false))return;
+  if(!isDrive()||gWait||!gKnown())return;
   if(e&&e.target&&e.target.closest&&e.target.closest('[data-act^="g-"]'))return;
   var left=GTOK?GTOK.exp-Date.now():-1;
   if(left>300000)return;
@@ -1229,7 +1231,7 @@ function renderNow(){
 function renderSync(){
   var el=$('#sync'),b=$('#banner'),text,bad=false,note='';
   if(!GH.cfg){text='예시 화면';note='예시 화면이에요. 설정(PIN 0000)에서 기기를 연결하면 우리 가족 내용이 보여요.';}
-  else if(GH.status==='auth'&&isDrive()){text='구글 연결이 끝났어요.';bad=true;note='구글 연결이 끝나서 새 내용을 받지 못하고 있어요. 옆의 "구글 다시 연결"을 눌러 주세요.'+(OPS.length?' 보낼 것 '+OPS.length+'건은 연결되면 보내요.':'');}
+  else if(GH.status==='auth'&&isDrive()){text='구글 연결이 끝났어요.';bad=true;note='구글 로그인은 약 1시간마다 새로 받아야 해요. 화면을 아무 곳이나 한 번 누르면 다시 연결돼요. 안 되면 옆의 "구글 다시 연결"을 눌러 주세요.'+(OPS.length?' 보낼 것 '+OPS.length+'건은 연결되면 보내요.':'');}
   else if(GH.status==='auth'){text='접근 키가 맞지 않아요.';bad=true;note='접근 키가 맞지 않거나 기한이 지났어요. 설정에서 다시 연결해 주세요.';}
   else if(GH.status==='denied'&&isDrive()){text='가족 파일을 열 수 없어요.';bad=true;note='이 구글 계정으로는 가족 파일을 열 수 없어요. 파일이 지워졌거나 초대가 취소됐을 수 있어요.';}
   else if(GH.status==='denied'){text='이 접근 키로는 저장할 수 없어요.';bad=true;note='이 접근 키에 데이터 저장소를 읽고 쓰는 권한이 없어요. 권한을 확인하고 설정에서 다시 연결해 주세요.';}

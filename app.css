@@ -703,3 +703,11 @@ button.nb-time{appearance:none;display:inline-flex;align-items:center;gap:.35rem
 .kc-sec.is-focus + .kc-sec,.kc-sec + .kc-sec.is-focus{border-top-color:transparent}
 .ynote-title .sec-ico{font-size:.7em}
 .tprep.is-top{margin:0 0 .55rem;padding:0 0 .35rem;border-top:0;border-bottom:1px dashed var(--rule)}
+
+/* 접히는 칸: 제목 옆 작은 삼각형, 펼치면 위로 */
+.tri{display:inline-grid;place-items:center;width:1.25rem;height:1.25rem;margin-left:.3rem;border-radius:50%;background:var(--kid-tint);color:var(--kid);flex:none;transition:transform .15s}
+.tri svg{width:.7rem;height:.7rem;display:block}
+.acc-btn[aria-expanded="true"] .tri{transform:rotate(180deg)}
+.acc-extra{display:inline-flex;margin-left:1rem;margin-right:auto}
+.acc-row .sheet-meta{margin-left:auto}
+.ynote .acc-btn .tri{margin-right:.2rem}

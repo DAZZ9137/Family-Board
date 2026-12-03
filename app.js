@@ -285,7 +285,7 @@ var store={
   del:function(k){try{localStorage.removeItem(k);}catch(e){}}
 };
 /* 화면 아래에 보이는 버전. index.html의 app.js?v= 숫자와 같게 올려요 */
-var APP_VER='49';
+var APP_VER='50';
 var GH={cfg:store.get('fb.gh',null),sha:{},etag:{},busy:false,status:'',last:null};
 var OPS=GH.cfg?store.get('fb.ops',[]):[];
 var DB=(GH.cfg&&store.get('fb.db',null))||demoDB();
@@ -617,7 +617,7 @@ function driveMove(){
 }
 /* 가족 초대: 배우자나 아이 계정에 이 파일을 쓸 수 있게 나눔 */
 function driveInvite(email){
-  return gFetch(G_API+'/'+GH.cfg.fileId+'/permissions?sendNotificationEmail=true&emailMessage='+encodeURIComponent('초대 주소: '+inviteLink()+'\n초대 코드: '+GH.cfg.fileId)+'&supportsAllDrives=true',
+  return gFetch(G_API+'/'+GH.cfg.fileId+'/permissions?sendNotificationEmail=true&emailMessage='+encodeURIComponent('초대 주소: '+inviteLink()+'\n초대 코드: '+GH.cfg.fileId+'\n\n※ 이 메시지 아래의 파일 이름과 "열기" 버튼은 무시해 주세요. 위의 초대 주소를 눌러 같이체크를 열어 주세요.')+'&supportsAllDrives=true',
     {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'user',role:'writer',emailAddress:email})});
 }
 /* 가족 목록: 초대받은 계정이 처음 연결에 성공하면 "접속 확인" 표시를 가족 파일에 한 번만 남겨요(시각과 기기는 남기지 않아요) */

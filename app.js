@@ -285,7 +285,7 @@ var store={
   del:function(k){try{localStorage.removeItem(k);}catch(e){}}
 };
 /* 화면 아래에 보이는 버전. index.html의 app.js?v= 숫자와 같게 올려요 */
-var APP_VER='48';
+var APP_VER='49';
 var GH={cfg:store.get('fb.gh',null),sha:{},etag:{},busy:false,status:'',last:null};
 var OPS=GH.cfg?store.get('fb.ops',[]):[];
 var DB=(GH.cfg&&store.get('fb.db',null))||demoDB();
@@ -617,7 +617,7 @@ function driveMove(){
 }
 /* 가족 초대: 배우자나 아이 계정에 이 파일을 쓸 수 있게 나눔 */
 function driveInvite(email){
-  return gFetch(G_API+'/'+GH.cfg.fileId+'/permissions?sendNotificationEmail=false&supportsAllDrives=true',
+  return gFetch(G_API+'/'+GH.cfg.fileId+'/permissions?sendNotificationEmail=true&emailMessage='+encodeURIComponent('초대 주소: '+inviteLink()+'\n초대 코드: '+GH.cfg.fileId)+'&supportsAllDrives=true',
     {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'user',role:'writer',emailAddress:email})});
 }
 /* 가족 목록: 초대받은 계정이 처음 연결에 성공하면 "접속 확인" 표시를 가족 파일에 한 번만 남겨요(시각과 기기는 남기지 않아요) */
@@ -650,11 +650,6 @@ function memberList(){
     h+='</li>';
   });
   return h+'</ul><p class="hint">"초대 완료"는 그 계정이 같이체크에 한 번이라도 연결에 성공했다는 뜻이에요. 초대를 취소하면 그 계정은 가족 파일을 열 수 없어요.</p><div class="row-btns"><button type="button" class="btn btn-sm" data-act="g-perms">새로 불러오기</button></div></div>';
-}
-function inviteMailto(em){
-  var code=(GH.cfg&&GH.cfg.fileId)||'';
-  var body='같이체크 가족 초대예요.\n\n1) 아래 주소를 크롬에서 눌러 열어 주세요.\n'+inviteLink()+'\n\n2) 주소가 열리지 않으면 아래 초대 코드를 길게 눌러 복사한 뒤, 앱의 부모 화면 → 설정 → 기기 연결 → "초대받은 가족 파일 열기" 칸에 붙여넣어 주세요.\n\n초대 코드: '+code+'\n\n3) 연결할 때 이 메일을 받은 구글 계정으로 로그인해 주세요.';
-  return 'mailto:'+encodeURIComponent(em).replace(/%40/g,'@')+'?subject='+encodeURIComponent('같이체크 가족 초대')+'&body='+encodeURIComponent(body);
 }
 function inviteLink(){return location.origin+location.pathname+'#join='+(GH.cfg&&GH.cfg.fileId||'');}
 function driveError(err){
@@ -1946,8 +1941,8 @@ function connCard(){
       +'<button type="button" class="btn btn-sm" data-act="gh-off" id="gh-off">'+(state.delArm==='gh'?'정말 끊기':'이 기기 연결 끊기')+'</button></div>';
     h+='<form class="form" id="g-invite"><h3 class="sub">가족 초대</h3><div class="conn-grid"><div><label for="g-email">함께 쓸 가족의 구글 계정 (배우자, 아이 태블릿 계정)</label><input type="email" id="g-email" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="이름@gmail.com"></div>'
       +'<div class="cg-btn"><button type="submit" class="btn" id="g-invite-btn">초대하기</button></div></div><p class="err" id="g-err" role="alert"></p>'
-      +(state.invited?'<p class="conn-state"><b>'+esc(state.invited)+'</b> 계정을 초대했어요. 이제 이 계정으로 안내를 보내 주세요. <a class="btn btn-sm btn-primary" href="'+esc(inviteMailto(state.invited))+'">안내 메일 보내기</a></p>':'')
-      +'<p class="hint">초대하면 구글이 보내는 메일은 없어요. 초대한 뒤 "안내 메일 보내기"나 "초대 주소 복사"로 주소를 보내 주세요. 초대받은 기기에서는 그 주소를 크롬으로 열고, 설정의 "초대받은 가족 파일 열기"에서 연결하면 돼요.</p>'
+      +(state.invited?'<p class="conn-state"><b>'+esc(state.invited)+'</b> 계정으로 초대 메일을 보냈어요. 받은 메일 위쪽에 초대 주소와 초대 코드가 적혀 있어요.</p>':'')
+      +'<p class="hint">초대하면 그 계정으로 구글 메일이 가요. 메일 위쪽의 초대 주소를 크롬으로 열거나, 초대 코드를 설정의 "초대받은 가족 파일 열기"에 넣어 연결해요. 메일 아래쪽 "열기" 버튼은 원본 파일이 열리니 누르지 않아도 돼요. 메일이 안 가면 "초대 주소 복사"로 직접 보내 주세요.</p>'
       +'<p class="conn-state">초대 코드: <b class="g-code" id="g-code">'+esc(GH.cfg.fileId)+'</b> <button type="button" class="btn btn-sm" data-act="g-copy" id="g-copy">초대 주소 복사</button></p></form>';
     h+=memberList();
     return h+'</section>';
@@ -2558,7 +2553,7 @@ document.addEventListener('submit',function(e){
     var em=$('#g-email').value.trim(),ge=$('#g-err'),gb=$('#g-invite-btn');
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){ge.textContent='구글 계정 이메일 주소를 적어 주세요.';return;}
     ge.textContent='';gb.disabled=true;
-    driveInvite(em).then(function(){gb.disabled=false;$('#g-email').value='';state.invited=em;state.perms=undefined;state.permsErr='';renderAll();toast(em+' 계정을 초대했어요. 아래 "안내 메일 보내기"를 눌러 주소를 보내 주세요.');},function(x){gb.disabled=false;ge.textContent=x&&x.auth?'구글 연결이 끝났어요. 다시 연결하고 초대해 주세요.':'초대하지 못했어요. 주소를 확인하고 다시 눌러 주세요.';});
+    driveInvite(em).then(function(){gb.disabled=false;$('#g-email').value='';state.invited=em;state.perms=undefined;state.permsErr='';renderAll();toast(em+' 계정으로 초대 메일을 보냈어요.');},function(x){gb.disabled=false;ge.textContent=x&&x.auth?'구글 연결이 끝났어요. 다시 연결하고 초대해 주세요.':'초대하지 못했어요. 주소를 확인하고 다시 눌러 주세요.';});
   }else if(id==='ev-form'){
     e.preventDefault();
     var title=$('#ev-title').value.trim(),from=e.target.getAttribute('data-day'),to=$('#ev-end').value,ev;

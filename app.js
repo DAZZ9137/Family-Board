@@ -285,7 +285,7 @@ var store={
   del:function(k){try{localStorage.removeItem(k);}catch(e){}}
 };
 /* 화면 아래에 보이는 버전. index.html의 app.js?v= 숫자와 같게 올려요 */
-var APP_VER='55';
+var APP_VER='56';
 var GH={cfg:store.get('fb.gh',null),sha:{},etag:{},busy:false,status:'',last:null};
 var OPS=GH.cfg?store.get('fb.ops',[]):[];
 var DB=(GH.cfg&&store.get('fb.db',null))||demoDB();
@@ -1296,7 +1296,8 @@ function phaseOf(kid){
 }
 var FOCUS={morning:['prep'],day:['day'],evening:['todo','prep'],night:['prep'],rest:['todo','prep']};
 /* 아침에는 나갈 준비에 필요한 것만: 어제 알림장과 나가기 전 준비, 오늘 일정, 오늘 할 일. 내일 일정과 오늘 알림장은 빼요 */
-function panelOrder(ph){return ph==='morning'?['prep','day','todo']:['day','todo','prep','next'];}
+/* 학교·학원에 있는 낮 시간에는 오늘 것만: 다음 날 준비와 다음 날 일정은 오늘 일정이 끝난 뒤(저녁)부터 보여요 */
+function panelOrder(ph){return ph==='morning'?['prep','day','todo']:(ph==='day'?['day','todo']:['day','todo','prep','next']);}
 /* 칸 제목 앞의 작은 그림: 어떤 칸인지 한눈에 */
 var SEC_ICO={
   day:'<rect x="3.5" y="5" width="17" height="15" rx="2.5"></rect><path d="M3.5 10h17M8 3v4M16 3v4"></path><circle cx="12" cy="15" r="1.6" fill="currentColor" stroke="none"></circle>',

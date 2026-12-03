@@ -285,7 +285,7 @@ var store={
   del:function(k){try{localStorage.removeItem(k);}catch(e){}}
 };
 /* 화면 아래에 보이는 버전. index.html의 app.js?v= 숫자와 같게 올려요 */
-var APP_VER='57';
+var APP_VER='58';
 var GH={cfg:store.get('fb.gh',null),sha:{},etag:{},busy:false,status:'',last:null};
 var OPS=GH.cfg?store.get('fb.ops',[]):[];
 var DB=(GH.cfg&&store.get('fb.db',null))||demoDB();
@@ -1479,7 +1479,10 @@ function secNotice(kid){
 }
 function panel(kid,name,cls){
   function box(h,cls){return h?'<div class="sbox'+(cls?' '+cls:'')+'">'+h+'</div>':'';}
-  var body={day:function(k){return box(secTprep(k),'is-tprep')+box(secDay(k))+(phaseOf(k)==='morning'?'':box(secNotice(k)));},todo:secTodo,prep:function(k){var y=secYnote(k);return y?box(y,'is-ynote')+box(secPrep(k)):secPrep(k);},next:secNext}[name](kid);
+  /* 학교에 있는 낮 시간(하교 전)에는 알림장을 오늘의 할 일 아래에 둬요. 아침에는 알림장을 빼고, 하교 뒤에는 오늘 일정 아래에 둬요 */
+  var noteUnderTodo=function(k){return phaseOf(k)==='day'&&nowMin()<schoolOut(k);};
+  var body={day:function(k){return box(secTprep(k),'is-tprep')+box(secDay(k))+(phaseOf(k)==='morning'||noteUnderTodo(k)?'':box(secNotice(k)));},
+    todo:function(k){return noteUnderTodo(k)?box(secTodo(k))+box(secNotice(k)):secTodo(k);},prep:function(k){var y=secYnote(k);return y?box(y,'is-ynote')+box(secPrep(k)):secPrep(k);},next:secNext}[name](kid);
   return '<section class="sheet '+cls+'" data-panel="'+name+'" aria-labelledby="'+name+'-title-'+kid+'">'+body+'</section>';
 }
 function petPickHTML(kid,r){

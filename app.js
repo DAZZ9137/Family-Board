@@ -285,7 +285,7 @@ var store={
   del:function(k){try{localStorage.removeItem(k);}catch(e){}}
 };
 /* 화면 아래에 보이는 버전. index.html의 app.js?v= 숫자와 같게 올려요 */
-var APP_VER='56';
+var APP_VER='57';
 var GH={cfg:store.get('fb.gh',null),sha:{},etag:{},busy:false,status:'',last:null};
 var OPS=GH.cfg?store.get('fb.ops',[]):[];
 var DB=(GH.cfg&&store.get('fb.db',null))||demoDB();
@@ -1296,8 +1296,18 @@ function phaseOf(kid){
 }
 var FOCUS={morning:['prep'],day:['day'],evening:['todo','prep'],night:['prep'],rest:['todo','prep']};
 /* 아침에는 나갈 준비에 필요한 것만: 어제 알림장과 나가기 전 준비, 오늘 일정, 오늘 할 일. 내일 일정과 오늘 알림장은 빼요 */
-/* 학교·학원에 있는 낮 시간에는 오늘 것만: 다음 날 준비와 다음 날 일정은 오늘 일정이 끝난 뒤(저녁)부터 보여요 */
-function panelOrder(ph){return ph==='morning'?['prep','day','todo']:(ph==='day'?['day','todo']:['day','todo','prep','next']);}
+/* 학교에 있는 시간에는 오늘 것만: 다음 날 준비와 다음 날 일정은 하교한 뒤부터 보여요 */
+function panelOrder(ph,kid){
+  if(ph==='morning')return ['prep','day','todo'];
+  if(ph==='day'&&kid&&nowMin()<schoolOut(kid))return ['day','todo'];
+  return ['day','todo','prep','next'];
+}
+/* 하교 시각: 오늘 일정 중 학교·유치원, 방과후, 돌봄 칸이 가장 늦게 끝나는 시각. 그런 칸이 없으면 오늘 일정의 마지막 시각 */
+function schoolOut(kid){
+  var plan=dayPlan(kid,today());if(!plan)return 0;
+  var out=-1;(plan.items||[]).forEach(function(it){if(it.kind==='school'||it.kind==='after'||it.kind==='care')out=Math.max(out,toMin(it.end||it.t));});
+  return out>=0?out:toMin(plan.last);
+}
 /* 칸 제목 앞의 작은 그림: 어떤 칸인지 한눈에 */
 var SEC_ICO={
   day:'<rect x="3.5" y="5" width="17" height="15" rx="2.5"></rect><path d="M3.5 10h17M8 3v4M16 3v4"></path><circle cx="12" cy="15" r="1.6" fill="currentColor" stroke="none"></circle>',
@@ -1516,7 +1526,7 @@ function petPanel(kid){
     +'<div class="pet-side">'+stick+albumBtn(kid,r)+'</div></div></section>';
 }
 function homeKid(kid){
-  var ph=phaseOf(kid),f=FOCUS[ph],order=panelOrder(ph);
+  var ph=phaseOf(kid),f=FOCUS[ph],order=panelOrder(ph,kid);
   return '<div class="home" data-kid="'+kid+'" data-phase="'+ph+'" data-focus="'+f.join(' ')+'"><div class="panels" style="--cols:'+order.map(function(n){return f.indexOf(n)>=0?'minmax(0,1.2fr)':'minmax(0,1fr)';}).join(' ')+'">'
     +order.map(function(n){return panel(kid,n,'p-'+n+(f.indexOf(n)>=0?' is-focus':''));}).join('')+petPanel(kid)+'</div></div>';
 }

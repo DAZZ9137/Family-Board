@@ -285,7 +285,7 @@ var store={
   del:function(k){try{localStorage.removeItem(k);}catch(e){}}
 };
 /* 화면 아래에 보이는 버전. index.html의 app.js?v= 숫자와 같게 올려요 */
-var APP_VER='54';
+var APP_VER='55';
 var GH={cfg:store.get('fb.gh',null),sha:{},etag:{},busy:false,status:'',last:null};
 var OPS=GH.cfg?store.get('fb.ops',[]):[];
 var DB=(GH.cfg&&store.get('fb.db',null))||demoDB();
@@ -348,6 +348,7 @@ function applyOp(d,op){
   else if(t==='cal-del'){d.calendar=(d.calendar||[]).filter(function(e){return e.id!==op.id;});}
   else if(t==='place'){if(op.place)d.place=op.place;else delete d.place;}
   else if(t==='member'){d.members=d.members||{};if(!d.members[op.key])d.members[op.key]=1;}
+  else if(t==='member-role'){d.roles=d.roles||{};if(op.role)d.roles[op.key]=op.role;else delete d.roles[op.key];}
 }
 function commit(file,op){
   /* 가족 내용을 구글 드라이브로 옮긴 뒤에는 GitHub로 연결된 기기에서 고치지 않게 함(고쳐도 드라이브에 안 감) */
@@ -513,7 +514,7 @@ function gFetch(url,opt){
    조용히 다시 받아요(이미 허락한 계정이면 창이 잠깐 떴다 바로 닫혀요). 실패하면 5분 동안은 다시 시도하지 않고 기존 "다시 연결" 안내를 써요. */
 function gRemember(){
   fetch('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)',{headers:{Authorization:'Bearer '+GTOK.t},cache:'no-store'})
-    .then(function(r){return r.ok?r.json():null;}).then(function(j){if(j&&j.user&&j.user.emailAddress){store.set('fb.ghint',j.user.emailAddress);noteMember();}}).catch(function(){});
+    .then(function(r){return r.ok?r.json():null;}).then(function(j){if(j&&j.user&&j.user.emailAddress){store.set('fb.ghint',j.user.emailAddress);noteMember();applyMyRole();}}).catch(function(){});
 }
 /* 이 기기가 이미 구글 드라이브에 연결된 적이 있으면(옛 버전에서 연결한 기기 포함) 자동으로 다시 연결해요 */
 function gKnown(){return store.get('fb.gok',false)||isDrive();}
@@ -566,7 +567,7 @@ function joinFlow(code){
       if(!(e&&(e.missing||e.denied)))throw e;
       return gPick(code).then(function(id){return driveJoin(id);});
     });
-  }).then(function(){state.joinCode='';noteMember();});
+  }).then(function(){state.joinCode='';noteMember();applyMyRole();});
 }
 var DKEY={'family.json':'family','notices.json':'notices','state.json':'state'};
 function dMeta(fresh){
@@ -676,21 +677,42 @@ function loadPerms(){
     .then(function(j){state.perms=j.permissions||[];state.permsErr='';},function(){state.permsErr='가족 목록을 불러오지 못했어요. 구글 연결을 확인해 주세요.';})
     .then(function(){state.permsBusy=false;renderAll(true);});
 }
+/* 가족 목록: 집 대표 → 부모 → 아이 순서. 같이체크 안의 역할(부모/어느 아이)은 집 대표가 정해요.
+   구글 드라이브 권한은 모두 '편집 가능'이어야 해요(아이도 체크 기록을 저장하니까). 고치는 것은 부모 잠금(PIN·패턴)이 막아요. */
+function roleOf(em){return ((fam().roles||{})[String(em||'').toLowerCase()])||'';}
+function roleName(r){if(r==='parent')return '부모';var k=r&&kids().filter(function(x){return x.id===r;})[0];return k?'아이 · '+k.name:'역할 미정';}
+function roleRank(p){if(p.role==='owner')return 0;var r=roleOf(p.emailAddress);if(r==='parent')return 1;var ix=kids().map(function(k){return k.id;}).indexOf(r);return ix>=0?2+ix:9;}
+function roleSelect(key,cur,id){
+  return '<select class="g-role" '+(id?'id="'+id+'" ':'')+(key?'data-mrole="'+esc(key)+'" ':'')+'aria-label="같이체크에서의 역할">'
+    +[['parent','부모']].concat(kids().map(function(k){return [k.id,'아이 · '+k.name];})).concat(key?[['','역할 미정']]:[])
+      .map(function(o){return '<option value="'+o[0]+'"'+(o[0]===cur?' selected':'')+'>'+esc(o[1])+'</option>';}).join('')+'</select>';
+}
 function memberList(){
   var me=(store.get('fb.ghint','')||'').toLowerCase(),mem=(DB.state&&DB.state.members)||{};
   var h='<div class="g-members"><h3 class="sub">가족 목록</h3>';
   if(state.perms===undefined&&!state.permsErr){setTimeout(loadPerms,0);return h+'<p class="hint">불러오는 중이에요.</p></div>';}
   if(!state.perms)return h+'<p class="err" role="alert">'+esc(state.permsErr||'')+'</p><div class="row-btns"><button type="button" class="btn btn-sm" data-act="g-perms">다시 불러오기</button></div></div>';
-  var canCancel=!me||state.perms.some(function(p){return p.role==='owner'&&(p.emailAddress||'').toLowerCase()===me;});
+  var owner=!me||state.perms.some(function(p){return p.role==='owner'&&(p.emailAddress||'').toLowerCase()===me;});
+  var list=state.perms.slice().sort(function(a,b){return roleRank(a)-roleRank(b);});
   h+='<ul class="g-mlist">';
-  state.perms.forEach(function(p){
-    var em=p.emailAddress||'',rec=mem[em.toLowerCase()],isOwner=p.role==='owner';
-    var st=rec?'초대 완료 (접속 확인)':'초대 대기 (아직 접속 안 함)';
-    h+='<li><div><b>'+esc(p.displayName||em)+'</b> <span class="g-em">'+esc(em)+'</span><br><span class="g-st'+(rec?' on':'')+'">'+(isOwner?'소유자':'편집자 · '+st)+'</span></div>';
-    if(canCancel&&!isOwner)h+='<button type="button" class="btn btn-sm" data-act="g-uninvite" data-id="'+esc(p.id)+'">'+(state.delArm==='perm:'+p.id?'정말 취소':'초대 취소')+'</button>';
+  list.forEach(function(p){
+    var em=p.emailAddress||'',key=em.toLowerCase(),rec=mem[key],isOwner=p.role==='owner',r=roleOf(em);
+    var st=isOwner?'':(rec?'접속 확인':'초대 대기 (아직 접속 안 함)');
+    h+='<li><div><span class="g-badge'+(isOwner?' is-owner':(r==='parent'?' is-parent':(r?' is-kid':'')))+'">'+(isOwner?'집 대표':esc(roleName(r)))+'</span> <b>'+esc(p.displayName||em)+'</b> <span class="g-em">'+esc(em)+'</span>'
+      +(st?'<br><span class="g-st'+(rec?' on':'')+'">'+st+'</span>':'')+'</div>';
+    if(owner&&!isOwner)h+='<div class="g-acts">'+roleSelect(key,r)+'<button type="button" class="btn btn-sm" data-act="g-uninvite" data-id="'+esc(p.id)+'">'+(state.delArm==='perm:'+p.id?'정말 취소':'초대 취소')+'</button></div>';
     h+='</li>';
   });
-  return h+'</ul><p class="hint">"초대 완료"는 그 계정이 같이체크에 한 번이라도 연결에 성공했다는 뜻이에요. 초대를 취소하면 그 계정은 가족 파일을 열 수 없어요.</p><div class="row-btns"><button type="button" class="btn btn-sm" data-act="g-perms">새로 불러오기</button></div></div>';
+  return h+'</ul><p class="hint">역할은 같이체크 안에서만 쓰여요. "아이"로 정한 계정은 처음 연결할 때 그 아이 화면(아이용)으로 열리고, 설정은 부모 잠금(PIN·패턴)을 알아야 들어갈 수 있어요. 구글 드라이브에서는 아이도 체크 기록을 저장해야 해서 모두 "편집자"로 보여요.</p><div class="row-btns"><button type="button" class="btn btn-sm" data-act="g-perms">새로 불러오기</button></div></div>';
+}
+/* 처음 연결한 기기: 집 대표가 정해 둔 역할대로 이 기기 화면(부모용/아이용, 어느 아이)을 맞춰요. 이미 정한 기기는 그대로 */
+function applyMyRole(){
+  var em=(store.get('fb.ghint','')||'').toLowerCase();
+  if(!em||store.get('fb.role',null)!==null)return;
+  var r=roleOf(em);if(!r)return;
+  if(r==='parent'){ROLE='parent';store.set('fb.role','parent');}
+  else{ROLE='kid';store.set('fb.role','kid');state.kid=r;store.set('fb.kid',r);}
+  armLock();renderAll(true);
 }
 var qrReady=null;
 function drawQR(){
@@ -2012,7 +2034,7 @@ function connCard(){
     h+='<div class="row-btns">'+(live?'':'<button type="button" class="btn btn-sm btn-primary" data-act="g-again" id="g-again2">구글 다시 연결</button>')
       +'<button type="button" class="btn btn-sm" data-act="gh-sync" id="gh-sync">지금 새로 받기</button><a class="btn btn-sm" href="https://drive.google.com/file/d/'+esc(GH.cfg.fileId)+'/view" target="_blank" rel="noopener">드라이브에서 파일 보기</a>'
       +'<button type="button" class="btn btn-sm" data-act="gh-off" id="gh-off">'+(state.delArm==='gh'?'정말 끊기':'이 기기 연결 끊기')+'</button></div>';
-    h+='<form class="form" id="g-invite"><h3 class="sub">가족 초대</h3><p class="hint" style="margin:0 0 .4rem">1단계: 함께 쓸 가족의 구글 계정을 넣고 "초대하기"를 눌러요. 2단계: 아래 초대 링크를 그 가족에게 보내요.</p><div class="conn-grid"><div><label for="g-email">가족의 구글 계정 (예: 배우자, 아이 태블릿 계정)</label><input type="email" id="g-email" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="이름@gmail.com"></div>'
+    h+='<form class="form" id="g-invite"><h3 class="sub">가족 초대</h3><p class="hint" style="margin:0 0 .4rem">1단계: 함께 쓸 가족의 구글 계정을 넣고 "초대하기"를 눌러요. 2단계: 아래 초대 링크를 그 가족에게 보내요.</p><div class="conn-grid"><div><label for="g-email">가족의 구글 계정 (예: 배우자, 아이 태블릿 계정)</label><input type="email" id="g-email" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="이름@gmail.com"></div><div><label for="g-role-new">이 사람은</label>'+roleSelect('',state.inviteRole||'parent','g-role-new')+'</div>'
       +'<div class="cg-btn"><button type="submit" class="btn" id="g-invite-btn">초대하기</button></div></div><p class="err" id="g-err" role="alert"></p>'
       +(state.invited?'<p class="conn-state ok-note"><b>'+esc(state.invited)+'</b> 계정을 초대했어요. 이제 아래 초대 링크를 보내 주세요.</p>':'')
       +'</form>';
@@ -2654,7 +2676,8 @@ document.addEventListener('submit',function(e){
     var em=$('#g-email').value.trim(),ge=$('#g-err'),gb=$('#g-invite-btn');
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){ge.textContent='구글 계정 이메일 주소를 적어 주세요.';return;}
     ge.textContent='';gb.disabled=true;
-    driveInvite(em).then(function(){gb.disabled=false;$('#g-email').value='';state.invited=em;state.perms=undefined;state.permsErr='';renderAll();toast(em+' 계정으로 초대 메일을 보냈어요.');},function(x){gb.disabled=false;ge.textContent=x&&x.auth?'구글 연결이 끝났어요. 다시 연결하고 초대해 주세요.':'초대하지 못했어요. 주소를 확인하고 다시 눌러 주세요.';});
+    var nr=($('#g-role-new')||{}).value||'parent';state.inviteRole=nr;
+    driveInvite(em).then(function(){commit('family',{type:'member-role',key:em.toLowerCase(),role:nr});gb.disabled=false;$('#g-email').value='';state.invited=em;state.perms=undefined;state.permsErr='';renderAll();toast(em+' 계정을 초대했어요. 아래 초대 링크를 보내 주세요.');},function(x){gb.disabled=false;ge.textContent=x&&x.auth?'구글 연결이 끝났어요. 다시 연결하고 초대해 주세요.':'초대하지 못했어요. 주소를 확인하고 다시 눌러 주세요.';});
   }else if(id==='ev-form'){
     e.preventDefault();
     var title=$('#ev-title').value.trim(),from=e.target.getAttribute('data-day'),to=$('#ev-end').value,ev;
@@ -2683,6 +2706,9 @@ document.addEventListener('submit',function(e){
 });
 
 document.addEventListener('change',function(e){
+  if(e.target&&e.target.getAttribute&&e.target.getAttribute('data-mrole')!==null&&e.target.hasAttribute('data-mrole')){
+    commit('family',{type:'member-role',key:e.target.getAttribute('data-mrole'),role:e.target.value});renderAll(true);toast('역할을 바꿨어요.');return;
+  }
   var el=e.target;armLock();
   if(el.matches('input[type="checkbox"][data-key]')){
     var group=el.closest('.checks'),kid=group.getAttribute('data-kid');

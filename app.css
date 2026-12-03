@@ -773,3 +773,11 @@ button.nb-time{appearance:none;display:inline-flex;align-items:center;gap:.35rem
 /* 알림장 항목 숨기기 단추(부모 화면) */
 .note-x{border:0;background:transparent;color:var(--ink-soft);font-size:1.05em;line-height:1;padding:0 .3em;cursor:pointer;vertical-align:middle}
 .note-x:hover{color:var(--stamp)}
+
+/* 가족 목록 역할 */
+.g-badge{display:inline-block;font-size:.72rem;font-weight:700;border-radius:999px;padding:.1rem .5rem;background:#eceff3;color:#555;margin-right:.2rem}
+.g-badge.is-owner{background:#1F5FAD;color:#fff}
+.g-badge.is-parent{background:#dfeee4;color:#2f7d4f}
+.g-badge.is-kid{background:#fde8ef;color:#b0386b}
+.g-acts{display:flex;gap:.4rem;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.g-role{min-height:2.267rem;border:1px solid var(--rule);border-radius:.533rem;background:var(--paper);padding:0 .4rem}

@@ -321,7 +321,7 @@ var store={
   del:function(k){try{localStorage.removeItem(k);}catch(e){}}
 };
 /* 화면 아래에 보이는 버전. index.html의 app.js?v= 숫자와 같게 올려요 */
-var APP_VER='63';
+var APP_VER='64';
 var GH={cfg:store.get('fb.gh',null),sha:{},etag:{},busy:false,status:'',last:null};
 var OPS=GH.cfg?store.get('fb.ops',[]):[];
 var DB=(GH.cfg&&store.get('fb.db',null))||demoDB();
@@ -2253,7 +2253,7 @@ function aiPrompt(){
 '- 시각은 24시간 "HH:MM" (예: "07:50", "15:30"). 끝나는 시각이 없으면 "end"를 빼.',
 '- 요일 키: mon, tue, wed, thu, fri, sat, sun',
 '- kind(종류)는 다음 중 하나: school(학교·유치원 수업), after(방과후), care(돌봄), academy(학원), move(이동), home(귀가·하원), etc(기타)',
-'- 아이 이름은 위 [우리 집 아이]의 이름을 그대로 써. 아이는 최대 4명.',
+'- 아이 이름은 위 [우리 집 아이]의 이름을 그대로 써. 아이는 최대 4명. 이름 칸에는 한 명씩만 써("지우, 서준"처럼 붙여 쓰지 마). 여러 아이가 함께 하는 일정은 common의 kids에 이름을 하나씩 넣고, 정보 카드가 아이들 모두의 것이면 who를 빈 칸("")으로 둬.',
 '- 정보 카드 kind는 학교, 유치원, 돌봄, 방과후, 학원, 기타 중 하나. lines는 "항목: 내용" 모양의 줄 목록.',
 '- 여러 요일이나 여러 아이에게 똑같은 일정(예: 평일 07:30 집에서 출발)은 common에 한 번만 적어.',
 '',
@@ -2288,16 +2288,37 @@ function parseImport(text){
   var a=text.indexOf('{'),b=text.lastIndexOf('}'),j;
   if(a<0||b<a){res.errs.push('AI가 준 결과를 찾지 못했어요. 코드 블록 안의 내용을 통째로 붙여넣어 주세요.');return res;}
   try{j=JSON.parse(text.slice(a,b+1).replace(/[“”]/g,'"').replace(/,\s*([}\]])/g,'$1'));}catch(e){res.errs.push('결과 모양이 맞지 않아요. AI에게 "JSON 형식 그대로 다시 출력해 줘"라고 한 뒤 다시 붙여넣어 주세요.');return res;}
-  var have=kids().map(function(k){return {id:k.id,name:k.name};}),slots=MAX_KIDS-have.length;
-  function kidId(name){
-    name=String(name||'').trim();if(!name)return null;
-    if(res.map[name])return res.map[name];
-    var f=have.filter(function(k){return k.name===name;})[0];
-    if(f)return res.map[name]=f.id;
-    if(res.kidsNew.length>=slots){res.errs.push('"'+name+'": 아이는 '+MAX_KIDS+'명까지만 넣을 수 있어요.');return res.map[name]=null;}
-    res.kidsNew.push({name:name,grade:''});return res.map[name]='new:'+name;
+  /* 아이 이름 맞추기: "지우, 서준"·"둘 다"처럼 여러 명을 한 칸에 쓴 것은 나눠 읽고,
+     앱에 없는 이름은 아직 결과에 안 나온 앱의 아이(예: 첫째, 둘째)에 순서대로 이름을 바꿔 붙여요. 남으면 새 아이로 더해요 */
+  var have=kids().map(function(k){return {id:k.id,name:k.name};}),ALL='*';
+  res.renames=[];
+  function splitNames(raw){
+    var t=String(raw||'').trim();if(!t)return [];
+    if(/^(둘\s*다|모두|전체|다|아이들|both|all)$/i.test(t))return [ALL];
+    return t.split(/\s*(?:,|，|·|\/|&|\+|와|과|랑|및|그리고)\s*/).map(function(x){return x.replace(/(이|가|는|은|이는)$/,'').trim();}).filter(Boolean);
   }
-  (j.kids||[]).forEach(function(k){var id=kidId(k.name);var nk=res.kidsNew.filter(function(x){return x.name===String(k.name).trim();})[0];if(nk&&k.grade)nk.grade=String(k.grade);});
+  var names=[];function note(raw){splitNames(raw).forEach(function(n){if(n!==ALL&&names.indexOf(n)<0)names.push(n);});}
+  (j.kids||[]).forEach(function(k){note(k.name);});Object.keys(j.week||{}).forEach(note);Object.keys(j.daily||{}).forEach(note);
+  (j.common||[]).forEach(function(c){(c.kids||[]).forEach(note);});
+  var unknown=names.filter(function(n){return !have.some(function(k){return k.name===n;});});
+  var spare=have.filter(function(k){return names.indexOf(k.name)<0;});
+  unknown.forEach(function(n){
+    var sp=spare.shift();
+    if(sp){res.map[n]=sp.id;res.renames.push({id:sp.id,from:sp.name,to:n});return;}
+    if(have.length+res.kidsNew.length>=MAX_KIDS){res.errs.push('아이 "'+n+'"를 넣을 자리가 없어요. 아이는 '+MAX_KIDS+'명까지만 넣을 수 있어요.');res.map[n]=null;return;}
+    res.kidsNew.push({name:n,grade:''});res.map[n]='new:'+n;
+  });
+  have.forEach(function(k){if(!(k.name in res.map))res.map[k.name]=k.id;});
+  function kidIds(raw){
+    var ns=splitNames(raw);if(ns.indexOf(ALL)>=0)return have.map(function(k){return k.id;}).concat(res.kidsNew.map(function(k){return 'new:'+k.name;}));
+    return ns.map(function(n){return res.map[n];}).filter(Boolean);
+  }
+  function kidId(raw){var ids=kidIds(raw);return ids.length===1?ids[0]:null;}
+  (j.kids||[]).forEach(function(k){
+    var ids=kidIds(k.name);if(ids.length!==1||!k.grade)return;
+    var nk=res.kidsNew.filter(function(x){return 'new:'+x.name===ids[0];})[0];if(nk)nk.grade=String(k.grade);
+    var rn=res.renames.filter(function(r){return r.id===ids[0];})[0];if(rn)rn.grade=String(k.grade);
+  });
   function items(list,where){
     var out=[];(list||[]).forEach(function(r){
       var t=hhmm(r.start||r.t),en=r.end?hhmm(r.end):'',title=String(r.title||'').trim(),kind=KIND_KEYS.indexOf(r.kind)>=0?r.kind:'etc';
@@ -2312,7 +2333,7 @@ function parseImport(text){
   }
   function list(x){return (Array.isArray(x)?x:String(x||'').split(',')).map(function(s){return String(s).trim();}).filter(Boolean);}
   Object.keys(j.week||{}).forEach(function(nm){
-    var id=kidId(nm);if(!id)return;
+    kidIds(nm).forEach(function(id){
     Object.keys(j.week[nm]||{}).forEach(function(dk){
       var w=DAY_KEYS[String(dk).toLowerCase().slice(0,3)];if(w===undefined){res.warns.push(nm+': 알 수 없는 요일 "'+dk+'"은 뺐어요');return;}
       var d=j.week[nm][dk]||{},where=nm+' '+DAY_KO[w]+'요일';
@@ -2320,10 +2341,11 @@ function parseImport(text){
       if(d.study)(res.study[id]=res.study[id]||{})[w]=list(d.study);
       if(d.chores)(res.chores[id]=res.chores[id]||{})[w]=list(d.chores);
     });
+    });
   });
-  Object.keys(j.daily||{}).forEach(function(nm){var id=kidId(nm);if(id)res.daily[id]=list(j.daily[nm]);});
+  Object.keys(j.daily||{}).forEach(function(nm){kidIds(nm).forEach(function(id){res.daily[id]=list(j.daily[nm]);});});
   if(Array.isArray(j.common)){res.common=[];j.common.forEach(function(c,i){
-    var t=hhmm(c.start||c.t),title=String(c.title||'').trim(),ks=(c.kids||[]).map(kidId).filter(Boolean),ds=(c.days||[]).map(function(x){return DAY_KEYS[String(x).toLowerCase().slice(0,3)];}).filter(function(x){return x!==undefined;});
+    var t=hhmm(c.start||c.t),title=String(c.title||'').trim(),ks=[].concat.apply([],(c.kids||[]).map(kidIds)).filter(function(x,i,a){return a.indexOf(x)===i;}),ds=(c.days||[]).map(function(x){return DAY_KEYS[String(x).toLowerCase().slice(0,3)];}).filter(function(x){return x!==undefined;});
     if(!t||!title||!ks.length||!ds.length){res.warns.push('공통 일정 '+(title||(i+1)+'번째')+': 시각·이름·아이·요일 중 빠진 것이 있어 뺐어요');return;}
     var x={id:'cm'+Date.now().toString(36)+i,t:t,title:title,kids:ks,days:ds.sort(),kind:KIND_KEYS.indexOf(c.kind)>=0?c.kind:'etc'};
     if(x.kind==='move')x.move=true;var en=c.end?hhmm(c.end):'';if(en&&en>t)x.end=en;if(c.note)x.note=String(c.note).trim();
@@ -2331,19 +2353,20 @@ function parseImport(text){
   });}
   (j.info||[]).forEach(function(c,i){
     var title=String(c.title||'').trim();if(!title)return;
-    var who=c.who?kidId(c.who):'';
+    var who=c.who?(kidId(c.who)||''):'';
     res.info.push({id:'i'+Date.now().toString(36)+i,title:title,kind:INFO_KIND_OK.indexOf(c.kind)>=0?c.kind:'기타',who:who||'',lines:list(c.lines).join('\n').replace(/\n/g,'\n'),addr:c.address?String(c.address):'',url:c.url?String(c.url):''});
   });
   res.info.forEach(function(c){c.lines=(Array.isArray(c.lines)?c.lines:[c.lines]).join('\n');});
   return res;
 }
-function kidName(id){if(String(id).indexOf('new:')===0)return id.slice(4);return kidOf(id).name;}
+function kidName(id,res){if(String(id).indexOf('new:')===0)return id.slice(4);var r=res&&(res.renames||[]).filter(function(x){return x.id===id;})[0];return r?r.to:kidOf(id).name;}
 function importPreview(res){
   if(res.errs.length)return '<div class="imp-err">'+res.errs.map(function(e){return '<p>'+esc(e)+'</p>';}).join('')+'</div>';
   var h='<div class="imp-prev">';
+  if((res.renames||[]).length)h+='<p><b>이름을 바꿀 아이:</b> '+res.renames.map(function(r){return esc(r.from)+' → '+esc(r.to);}).join(', ')+'</p>';
   if(res.kidsNew.length)h+='<p><b>새로 넣을 아이:</b> '+res.kidsNew.map(function(k){return esc(k.name)+(k.grade?'('+esc(k.grade)+')':'');}).join(', ')+'</p>';
   Object.keys(res.days).forEach(function(id){
-    h+='<h4>'+esc(kidName(id))+'</h4><ul>';
+    h+='<h4>'+esc(kidName(id,res))+'</h4><ul>';
     Object.keys(res.days[id]).sort(function(x,y){return ((+x||7)-(+y||7));}).forEach(function(w){
       var d=res.days[id][w];
       h+='<li><b>'+DAY_KO[w]+'</b> '+d.items.map(function(it){return esc(it.t+(it.end?'~'+it.end:'')+' '+it.title)+'<span class="imp-k">'+KIND_OPTS.filter(function(o){return o[0]===it.kind;})[0][1]+'</span>';}).join(', ')
@@ -2361,6 +2384,7 @@ function importPreview(res){
 function applyImport(res){
   var f=fam(),snap={kids:clone(f.kids),days:clone(f.days||{}),study:clone(f.study||{}),chores:clone(f.chores||{}),daily:clone(f.daily||{}),common:clone(f.common||[]),info:clone(f.info||[])};
   store.set('fb.importUndo',{at:Date.now(),snap:snap});
+  (res.renames||[]).forEach(function(r){commit('family',{type:'kid',id:r.id,field:'name',value:r.to});if(r.grade)commit('family',{type:'kid',id:r.id,field:'grade',value:r.grade});});
   res.kidsNew.forEach(function(k){var nk=addKid(k.name,k.grade);if(nk)Object.keys(res.map).forEach(function(n){if(res.map[n]==='new:'+k.name)res.map[n]=nk.id;});});
   function rid(id){return String(id).indexOf('new:')===0?res.map[id.slice(4)]:id;}
   var g=fam(),days=clone(g.days||{}),study=clone(g.study||{}),chores=clone(g.chores||{}),daily=clone(g.daily||{}),info=clone(g.info||[]);

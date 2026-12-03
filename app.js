@@ -1643,7 +1643,7 @@ function infoView(){
       groups.forEach(function(g){g.cards=cards.filter(function(c){return (c.who||'')===g.who;});g.cards.forEach(function(c){seen[c.id]=1;});});
       groups[groups.length-1].cards=groups[groups.length-1].cards.concat(cards.filter(function(c){return !seen[c.id];}));
       body='<div class="info-cols">'+groups.filter(function(g){return g.cards.length;}).map(function(g){
-        return '<section class="info-col" data-kid="'+(g.who||'both')+'" aria-labelledby="info-col-'+(g.who||'all')+'"><h3 class="info-col-h" id="info-col-'+(g.who||'all')+'">'+(g.who?'<span class="kid-dot"></span>':'')+esc(g.name)+'<span class="info-col-n">'+g.cards.length+'</span></h3><div class="info-grid is-col">'+g.cards.map(infoCard).join('')+'</div></section>';
+        return '<section class="info-col" style="--n:'+g.cards.length+'" data-kid="'+(g.who||'both')+'" aria-labelledby="info-col-'+(g.who||'all')+'"><h3 class="info-col-h" id="info-col-'+(g.who||'all')+'">'+(g.who?'<span class="kid-dot"></span>':'')+esc(g.name)+'<span class="info-col-n">'+g.cards.length+'</span></h3><div class="info-grid is-col">'+g.cards.map(infoCard).join('')+'</div></section>';
       }).join('')+'</div>'+(fresh?'<div class="info-grid">'+fresh+'</div>':'');
     }
     return (cards.length||state.editCard?'':'<p class="empty">아직 적어 둔 정보가 없어요. 학교, 학원, 연락처를 적어 두면 여기서 바로 볼 수 있어요.</p>')

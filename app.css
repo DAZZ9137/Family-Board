@@ -682,3 +682,8 @@ button.nb-time{appearance:none;display:inline-flex;align-items:center;gap:.35rem
   .ed-side > :not(.ed-f){grid-column:1 / -1}
 }
 [data-form="phone"] .pet-side{grid-column:1 / -1}
+
+/* 정보: 묶음마다 카드를 옆으로 늘어놓고, 카드가 적은 묶음은 같은 줄에 이어 붙임 */
+.info-cols{display:flex;flex-wrap:wrap;gap:var(--gap);align-items:flex-start}
+.info-col{flex:var(--n,1) 1 calc(var(--n,1) * 14rem + (var(--n,1) - 1) * var(--gap));max-width:min(100%,calc(var(--n,1) * 24rem))}
+.info-grid.is-col{grid-template-columns:repeat(auto-fit,minmax(14rem,1fr))}

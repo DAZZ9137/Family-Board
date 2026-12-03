@@ -1120,7 +1120,8 @@ function phaseOf(kid){
   return done||m>=1230?'night':'evening';
 }
 var FOCUS={morning:['prep'],day:['day'],evening:['todo','prep'],night:['prep'],rest:['todo','prep']};
-function panelOrder(ph){return ph==='morning'?['prep','day','todo','next']:['day','todo','prep','next'];}
+/* 아침에는 나갈 준비에 필요한 것만: 어제 알림장과 나가기 전 준비, 오늘 일정, 오늘 할 일. 내일 일정과 오늘 알림장은 빼요 */
+function panelOrder(ph){return ph==='morning'?['prep','day','todo']:['day','todo','prep','next'];}
 /* 칸 제목 앞의 작은 그림: 어떤 칸인지 한눈에 */
 var SEC_ICO={
   day:'<rect x="3.5" y="5" width="17" height="15" rx="2.5"></rect><path d="M3.5 10h17M8 3v4M16 3v4"></path><circle cx="12" cy="15" r="1.6" fill="currentColor" stroke="none"></circle>',
@@ -1292,7 +1293,7 @@ function secNotice(kid){
 }
 function panel(kid,name,cls){
   function box(h,cls){return h?'<div class="sbox'+(cls?' '+cls:'')+'">'+h+'</div>':'';}
-  var body={day:function(k){return box(secTprep(k),'is-tprep')+box(secDay(k))+box(secNotice(k));},todo:secTodo,prep:function(k){var y=secYnote(k);return y?box(y,'is-ynote')+box(secPrep(k)):secPrep(k);},next:secNext}[name](kid);
+  var body={day:function(k){return box(secTprep(k),'is-tprep')+box(secDay(k))+(phaseOf(k)==='morning'?'':box(secNotice(k)));},todo:secTodo,prep:function(k){var y=secYnote(k);return y?box(y,'is-ynote')+box(secPrep(k)):secPrep(k);},next:secNext}[name](kid);
   return '<section class="sheet '+cls+'" data-panel="'+name+'" aria-labelledby="'+name+'-title-'+kid+'">'+body+'</section>';
 }
 function petPickHTML(kid,r){
@@ -1359,7 +1360,7 @@ function chipsNext(kid){
     +chips(np.plan.items,null);
 }
 function kidCard(kid){
-  var k=kidOf(kid),nn=nowNext(kid),ph=phaseOf(kid),f=FOCUS[ph].concat(['ynote','tprep']),r=rw(kid),d=today(),order=ph==='morning'?['ynote','prep','day','todo','notice','next']:['tprep','day','todo','prep','notice','next'];
+  var k=kidOf(kid),nn=nowNext(kid),ph=phaseOf(kid),f=FOCUS[ph].concat(['ynote','tprep']),r=rw(kid),d=today(),order=ph==='morning'?['ynote','prep','day','todo']:['tprep','day','todo','prep','notice','next'];
   var S={ynote:secYnote,tprep:secTprep,day:secDay,todo:secTodo,prep:secPrep,notice:secNotice,next:chipsNext};
   /* 분류마다 옅은 테두리 박스, 지금 시간대에 볼 칸들은 진한 테두리 하나로 묶음 */
   var secs=order.map(function(n){var h=S[n](kid);return h?{n:n,f:f.indexOf(n)>=0&&FOCUS[ph].length>0,h:'<div class="kc-sec" data-panel="'+n+'">'+h+'</div>'}:null;}).filter(Boolean),body='',grp='';

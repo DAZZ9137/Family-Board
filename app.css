@@ -752,3 +752,4 @@ button.nb-time{appearance:none;display:inline-flex;align-items:center;gap:.35rem
 .cm-days button[aria-pressed="true"]{background:#2F6B57;color:#fff}
 [data-form="phone"] .cm-days{flex:1 1 100%}
 [data-form="phone"] .cm-days button{flex:1 1 0;min-width:0;padding:0}
+[data-cols="2"] .home[data-phase="morning"] .panels > [data-panel="day"]{grid-row:span 2}

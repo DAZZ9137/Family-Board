@@ -65,7 +65,21 @@ button.nb-wx{appearance:none;border:1px solid var(--board-line);background:trans
 .top-two .tabs{justify-self:start;max-width:100%}
 .top-two .tabs button{padding:0 1.15rem}
 .top-three .top{grid-template-areas:"who . lock set" "now now now now" "tabs tabs tabs tabs"}
-.top-three .nowbar{flex-wrap:wrap;white-space:normal;padding:.35rem .8rem}
+/* 좁은 화면: 날짜·시각·날씨를 각각 버튼 모양으로 한 줄에, 줄 높이도 줄임 */
+.top-three .top{gap:.3rem .35rem}
+.top-three .seg{padding:.1rem}
+.top-three .seg button{min-height:max(2.15rem,34px)}
+.top-three .who .nm{font-size:1.2rem}
+.top-three .parent-btn,.top-three .icon-btn.lock-btn{min-height:max(2.35rem,34px)}
+.top-three .nowbar{flex-wrap:nowrap;white-space:nowrap;overflow:visible;padding:0;min-height:0;gap:.3rem;background:transparent;border:0}
+.top-three .nowbar>.nb-date,.top-three .nowbar>.nb-time,.top-three .nowbar>.nb-wx,.top-three .nowbar>.nb-timer{flex:1 1 auto;display:flex;align-items:center;justify-content:center;min-height:max(2.3rem,34px);min-width:0;margin:0;padding:0 .5rem;background:var(--board);color:var(--chalk);border:1px solid var(--board-edge);border-radius:.8rem;box-shadow:0 2px 0 rgba(0,0,0,.18)}
+.top-three .nowbar>.nb-time{flex:0 0 auto}
+.top-three .nowbar>.nb-timer{flex:0 0 auto}
+.top-three .nb-date{font-size:1.05rem}
+.top-three .nb-time{font-size:1.35rem}
+.top-three .nb-time svg,.top-three .nb-yr,.top-three .nb-lab,.top-three .nb-wx .sample{display:none}
+.top-three .nb-wx{font-size:.9rem;gap:.2rem}
+.top-three .nb-range{margin-left:0}
 .top-three .tabs{justify-self:stretch}
 .top-three .tabs button{flex:1 1 auto;min-width:0;padding:0 .25rem;font-size:.95rem}
 .main{display:grid;gap:var(--gap);grid-template-columns:minmax(0,1fr)}

@@ -46,6 +46,7 @@ function ymd(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+
 function fromYmd(s){var p=s.split('-');return new Date(+p[0],+p[1]-1,+p[2]);}
 function fmtMD(d){return (d.getMonth()+1)+'월 '+d.getDate()+'일';}
 function fmtFull(d){return fmtMD(d)+' '+DOW[d.getDay()]+'요일';}
+function fmtDotY(d){return '<span class="nb-yr">'+d.getFullYear()+'.</span>'+('0'+(d.getMonth()+1)).slice(-2)+'.'+('0'+d.getDate()).slice(-2)+'.('+DOW[d.getDay()]+')';}
 function fmtDot(d){return d.getFullYear()+'.'+('0'+(d.getMonth()+1)).slice(-2)+'.'+('0'+d.getDate()).slice(-2)+'.('+DOW[d.getDay()]+')';}
 function hhmm(d){return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);}
 function today(){return new Date();}
@@ -321,7 +322,7 @@ var store={
   del:function(k){try{localStorage.removeItem(k);}catch(e){}}
 };
 /* 화면 아래에 보이는 버전. index.html의 app.js?v= 숫자와 같게 올려요 */
-var APP_VER='69';
+var APP_VER='70';
 var GH={cfg:store.get('fb.gh',null),sha:{},etag:{},busy:false,status:'',last:null};
 var OPS=GH.cfg?store.get('fb.ops',[]):[];
 var DB=(GH.cfg&&store.get('fb.db',null))||demoDB();
@@ -1318,11 +1319,11 @@ function openLink(url){if(/^https?:/.test(url))window.open(url,'_blank','noopene
 function renderNow(){
   var d=today(),m=nowMin(),w=weatherFor(d),p=place(),cur=p&&WX&&WX.key===wxKey(p)&&WX.now&&Date.now()-WX.at<5400000?WX.now:null,wx;
   if(w.none)wx=esc(p?w.none:'날씨 설정 전');
-  else if(cur){var k=WMO[cur.code]||['cloud','흐림'];wx=icon(k[0])+'<b>지금 '+cur.t+'°</b> '+k[1]+'<span class="nb-range">'+w.low+'° / '+w.high+'°</span>';}
-  else wx=icon(w.sky)+esc(w.label)+'<span class="nb-range">'+w.low+'° / '+w.high+'°</span>'+(w.sample?'<span class="sample">예시</span>':'');
+  else if(cur){var k=WMO[cur.code]||['cloud','흐림'];wx=icon(k[0])+'<b>지금 '+cur.t+'°</b> <span class="nb-lab">'+k[1]+'</span><span class="nb-range">'+w.low+'° / '+w.high+'°</span>';}
+  else wx=icon(w.sky)+'<span class="nb-lab">'+esc(w.label)+'</span><span class="nb-range">'+w.low+'° / '+w.high+'°</span>'+(w.sample?'<span class="sample">예시</span>':'');
   var h=Math.floor(m/60),link=wxLink();
   var dfull=d.getFullYear()+'년 '+fmtFull(d);
-  $('#nowbar').innerHTML=(dateLink()?'<button type="button" class="nb-date is-link" data-act="date-open" id="date-open" aria-label="'+dfull+', 캘린더 열기">'+fmtDot(d)+'</button>':'<span class="nb-date" aria-label="'+dfull+'">'+fmtDot(d)+'</span>')
+  $('#nowbar').innerHTML=(dateLink()?'<button type="button" class="nb-date is-link" data-act="date-open" id="date-open" aria-label="'+dfull+', 캘린더 열기">'+fmtDotY(d)+'</button>':'<span class="nb-date" aria-label="'+dfull+'">'+fmtDotY(d)+'</span>')
     +'<button type="button" class="nb-time" data-act="timer-open" id="timer-open" aria-label="'+(h<12?'오전':'오후')+' '+(h%12||12)+'시 '+(m%60)+'분. 타이머 열기" title="타이머">'+CLOCK_ICON+'<span class="nb-clock"><small>'+(h<12?'오전':'오후')+'</small> '+(h%12||12)+':'+('0'+m%60).slice(-2)+'</span></button>'
     +(TIMER?'<button type="button" class="nb-timer'+(TIMER.done?' is-done':'')+'" data-act="timer-open" id="timer-chip" aria-label="타이머">'+TM_ICON+'<span id="timer-chip-t">'+tmText()+'</span></button>':'')
     +(link?'<button type="button" class="nb-wx is-link" data-act="wx-open" id="wx-open" aria-label="날씨 자세히 보기">'+wx+'</button>':'<span class="nb-wx">'+wx+'</span>');

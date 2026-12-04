@@ -321,7 +321,7 @@ var store={
   del:function(k){try{localStorage.removeItem(k);}catch(e){}}
 };
 /* 화면 아래에 보이는 버전. index.html의 app.js?v= 숫자와 같게 올려요 */
-var APP_VER='65';
+var APP_VER='66';
 var GH={cfg:store.get('fb.gh',null),sha:{},etag:{},busy:false,status:'',last:null};
 var OPS=GH.cfg?store.get('fb.ops',[]):[];
 var DB=(GH.cfg&&store.get('fb.db',null))||demoDB();
@@ -1328,7 +1328,7 @@ function renderSync(){
   else if(GH.status==='denied'&&isDrive()){text='가족 파일을 열 수 없어요.';bad=true;note='이 구글 계정으로는 가족 파일을 열 수 없어요. 파일이 지워졌거나 초대가 취소됐을 수 있어요.';}
   else if(GH.status==='denied'){text='이 접근 키로는 저장할 수 없어요.';bad=true;note='이 접근 키에 데이터 저장소를 읽고 쓰는 권한이 없어요. 권한을 확인하고 설정에서 다시 연결해 주세요.';}
   else if(GH.status==='offline'){text='연결이 끊겼어요. 마지막으로 받은 내용이에요.'+(OPS.length?' 보낼 것 '+OPS.length+'건':'');bad=true;}
-  else text='연결됨'+(GH.last?', '+hhmm(GH.last)+'에 받음':'')+(OPS.length?', 보내는 중 '+OPS.length+'건':'');
+  else text='연결됨'+(OPS.length?', 보내는 중 '+OPS.length+'건':'');
   if(state.moved&&GH.cfg&&!isDrive()){text='구글 드라이브로 옮겨졌어요.';bad=true;note='가족 내용을 구글 드라이브로 옮겼어요. 이 기기도 이어서 쓰려면 초대받은 구글 계정으로 연결해 주세요. 그 전까지는 보기만 돼요.';}
   if(GH.cfg&&state.noFamily)note='데이터 저장소에 가족 데이터가 아직 없어서 예시가 보여요. 설정에서 가족 데이터 파일을 넣어 주세요.';
   el.textContent=text+' · 버전 '+APP_VER;el.classList.toggle('is-bad',bad);
@@ -1367,10 +1367,13 @@ function phaseOf(kid){
 var FOCUS={morning:['prep'],day:['day'],evening:['todo','prep'],night:['prep'],rest:['todo','prep']};
 /* 아침에는 나갈 준비에 필요한 것만: 어제 알림장과 나가기 전 준비, 오늘 일정, 오늘 할 일. 내일 일정과 오늘 알림장은 빼요 */
 /* 학교에 있는 시간에는 오늘 것만: 다음 날 준비와 다음 날 일정은 하교한 뒤부터 보여요 */
+/* 칸 순서는 시간대가 바뀌어도 같게: 오늘 일정, 알림장, 오늘의 할 일, 준비. 아침(9시 전)만 나갈 준비를 맨 앞에 둠.
+   하교 전에는 준비(다음 날 준비와 다음 날 일정)를 숨기고, 어제 알림장은 칸 위에 접어서 따로 둠 */
+function preOut(kid){return !!kid&&phaseOf(kid)==='day'&&nowMin()<schoolOut(kid);}
 function panelOrder(ph,kid){
   if(ph==='morning')return ['prep','day','todo'];
-  if(ph==='day'&&kid&&nowMin()<schoolOut(kid))return ['day','todo'];
-  return ['day','todo','prep','notice'];
+  if(preOut(kid))return ['day','notice','todo'];
+  return ['day','notice','todo','prep'];
 }
 /* 하교 시각: 오늘 일정 중 학교·유치원, 방과후, 돌봄 칸이 가장 늦게 끝나는 시각. 그런 칸이 없으면 오늘 일정의 마지막 시각 */
 function schoolOut(kid){
@@ -1563,11 +1566,9 @@ function secNotice(kid){
 }
 function panel(kid,name,cls){
   function box(h,cls){return h?'<div class="sbox'+(cls?' '+cls:'')+'">'+h+'</div>':'';}
-  /* 학교에 있는 낮 시간(하교 전)에는 알림장을 오늘의 할 일 아래에 둬요. 아침에는 알림장을 빼고, 하교 뒤에는 오늘 일정 아래에 둬요 */
-  var noteUnderTodo=function(k){return phaseOf(k)==='day'&&nowMin()<schoolOut(k);};
-  /* 하교 뒤에는 다음 날 준비 아래에 다음 날 일정을 접어 두고, 알림장은 따로 한 칸으로 */
+  /* 알림장은 오늘 일정 다음 칸. 하교 뒤에는 다음 날 준비 아래에 다음 날 일정을 접어 둬요 */
   var body={day:function(k){return box(secTprep(k),'is-tprep')+box(secDay(k));},
-    todo:function(k){return noteUnderTodo(k)?box(secTodo(k))+box(secNotice(k)):secTodo(k);},
+    todo:secTodo,
     notice:function(k){return box(secNotice(k));},prep:function(k){var y=secYnote(k),after=phaseOf(k)!=='morning';return (y?box(y,'is-ynote')+box(secPrep(k)):(after?box(secPrep(k)):secPrep(k)))+(after?box(nextFold(k),'is-fold'):'');},next:secNext}[name](kid);
   return '<section class="sheet '+cls+'" data-panel="'+name+'" aria-labelledby="'+name+'-title-'+kid+'">'+body+'</section>';
 }
@@ -1615,8 +1616,8 @@ function petPanel(kid){
     +'<div class="pet-side">'+stick+albumBtn(kid,r)+'</div></div></section>';
 }
 function homeKid(kid){
-  var ph=phaseOf(kid),f=FOCUS[ph],order=panelOrder(ph,kid);
-  return '<div class="home" data-kid="'+kid+'" data-phase="'+ph+'" data-focus="'+f.join(' ')+'"><div class="panels" style="--cols:'+order.map(function(n){return f.indexOf(n)>=0?'minmax(0,1.2fr)':'minmax(0,1fr)';}).join(' ')+'">'
+  var ph=phaseOf(kid),f=FOCUS[ph],order=panelOrder(ph,kid),yn=ph!=='morning'&&preOut(kid)?prevNoticeHTML(kid):'';
+  return '<div class="home" data-kid="'+kid+'" data-phase="'+ph+'" data-focus="'+f.join(' ')+'">'+(yn?'<div class="yn-top">'+yn+'</div>':'')+'<div class="panels" data-n="'+order.length+'" style="--cols:'+order.map(function(n){return f.indexOf(n)>=0?'minmax(0,1.2fr)':'minmax(0,1fr)';}).join(' ')+'">'
     +order.map(function(n){return panel(kid,n,'p-'+n+(f.indexOf(n)>=0?' is-focus':''));}).join('')+petPanel(kid)+'</div></div>';
 }
 /* "둘 다" 화면: 두 아이를 나란히. 순서는 오늘 일정, 오늘 할 일, 내일 준비, 알림장, 내일 일정 */
@@ -1635,8 +1636,9 @@ function chipsNext(kid){
     +chips(np.plan.items,null);
 }
 function kidCard(kid){
-  var k=kidOf(kid),nn=nowNext(kid),ph=phaseOf(kid),f=FOCUS[ph].concat(['ynote','tprep']),r=rw(kid),d=today(),order=ph==='morning'?['ynote','prep','day','todo']:['tprep','day','todo','prep','notice','next'];
-  var S={ynote:secYnote,tprep:secTprep,day:secDay,todo:secTodo,prep:secPrep,notice:secNotice,next:chipsNext};
+  var k=kidOf(kid),nn=nowNext(kid),ph=phaseOf(kid),pre=ph!=='morning'&&preOut(kid),f=FOCUS[ph].concat(ph==='morning'?['ynote','tprep']:['tprep']),r=rw(kid),d=today(),
+    order=ph==='morning'?['ynote','prep','day','todo']:(pre?['ynote2','tprep','day','notice','todo']:['tprep','day','notice','todo','prep','next']);
+  var S={ynote:secYnote,ynote2:prevNoticeHTML,tprep:secTprep,day:secDay,todo:secTodo,prep:secPrep,notice:secNotice,next:chipsNext};
   /* 분류마다 옅은 테두리 박스, 지금 시간대에 볼 칸들은 진한 테두리 하나로 묶음 */
   var secs=order.map(function(n){var h=S[n](kid);return h?{n:n,f:f.indexOf(n)>=0&&FOCUS[ph].length>0,h:'<div class="kc-sec" data-panel="'+n+'">'+h+'</div>'}:null;}).filter(Boolean),body='',grp='';
   secs.forEach(function(x,i){
@@ -2168,6 +2170,15 @@ function connCard(){
   }
   return h+'</section>';
 }
+/* 설정의 펫 둘러보기: 모든 펫을 알부터 어른까지 한눈에. 아이 화면은 바뀌지 않아요 */
+function petGallery(){
+  return '<section class="sheet" aria-labelledby="pg-title"><div class="sheet-head"><h2 id="pg-title">펫 둘러보기</h2><span class="sheet-meta">펫 '+PET_ORDER.length+'종, 알부터 어른까지</span></div>'
+    +'<div class="pg">'+PET_ORDER.map(function(k){
+      return '<div class="pg-pet"><h3 class="sub">'+esc(PET_NAME[k]||k)+'</h3><div class="pg-stages">'+STAGE_NAME.map(function(n,i){
+        return '<figure class="pg-st"><div class="pg-art">'+petSVG(k,i)+'</div><figcaption>'+esc(n)+'</figcaption></figure>';
+      }).join('')+'</div></div>';
+    }).join('')+'</div></section>';
+}
 function infoView(){
   var tab=state.infoTab||'info',cards=fam().info||[];
   if(tab==='plan')return aiCard()+baseCard();
@@ -2184,7 +2195,7 @@ function infoView(){
       }).join('')+'</div>'+(fresh?'<div class="info-grid">'+fresh+'</div>':'');
     }
     return (cards.length||state.editCard?'':'<p class="empty">아직 적어 둔 정보가 없어요. 학교, 학원, 연락처를 적어 두면 여기서 바로 볼 수 있어요.</p>')
-      +body+'<div class="row-btns" style="margin-top:0;align-items:center"><button type="button" class="btn" data-act="info-add" id="info-add">새 정보 추가</button>'+(cards.length>1?'<span class="hint" style="margin:0">카드 오른쪽 위 손잡이를 끌면 '+(wide?'같은 묶음 안에서 ':'')+'순서를 바꿀 수 있어요.</span>':'')+'</div>';
+      +body+'<div class="row-btns" style="margin-top:0;align-items:center"><button type="button" class="btn" data-act="info-add" id="info-add">새 정보 추가</button>'+(cards.length>1?'<span class="hint" style="margin:0">카드 오른쪽 위 손잡이를 끌면 '+(wide?'같은 묶음 안에서 ':'')+'순서를 바꿀 수 있어요.</span>':'')+'</div>'+aiCard();
   }
   var h='',now=today(),goal=monthGoal(now);
   h+='<section class="sheet" aria-labelledby="rw-title"><div class="sheet-head"><h2 id="rw-title">아이별 색, 칭찬 스티커, 펫</h2><span class="sheet-meta">이번 달 목표 '+goal+'개 (평일 수)</span></div>'
@@ -2199,6 +2210,7 @@ function infoView(){
     }).join('')
     +(kids().length<MAX_KIDS?'<form class="form kid-add" id="kid-add"><div class="conn-grid"><div><label for="kid-add-name">새 아이 이름</label><input type="text" id="kid-add-name" maxlength="12" autocomplete="off"></div><div><label for="kid-add-grade">학년·나이</label><input type="text" id="kid-add-grade" maxlength="10" autocomplete="off" placeholder="예: 5살"></div><div class="cg-btn"><button type="submit" class="btn">아이 추가</button></div></div><p class="hint">아이는 '+MAX_KIDS+'명까지 넣을 수 있어요. 색은 겹치지 않게 정해지고, 위에서 바꿀 수 있어요.</p></form>':'<p class="hint">아이는 '+MAX_KIDS+'명까지 넣을 수 있어요.</p>')
     +'<p class="hint">아이가 할 일을 다 체크하면 물을 줄 수 있고, 부모가 확인하면 먹이를 줄 수 있으면서 스티커가 1개 찍혀요. 스티커 판은 달마다 새로 시작해요. 새 달이 되면 아이가 키울 친구를 새로 고르고, 지난달 친구는 "지난 친구들" 앨범에 남아요. 여기서 펫을 바꾸면 이번 달 친구만 바뀌고 자란 정도는 그대로예요.</p></section>';
+  h+=petGallery();
   h+=linksCard();
   h+=placeCard();
   h+=connCard();
@@ -2209,6 +2221,7 @@ function infoView(){
     +'<p class="err" id="pin-new-err" role="alert"></p><p class="hint">'+(GH.cfg&&!state.noFamily?'바꾸면 연결된 모든 기기에 똑같이 적용돼요.':'예시 화면에서는 새로 고치면 처음 PIN(0000)으로 돌아가요.')+'</p></form></section>';
   h+='<section class="sheet" aria-labelledby="gcal-title"><div class="sheet-head"><h2 id="gcal-title">구글 캘린더</h2><span class="sheet-meta">아직 연결 전</span></div>'
     +'<p style="margin:0">연결하면 두 분이 구글 캘린더의 아이들 분류에 적은 일정이 주간, 월간, 연간에 나옵니다.</p></section>';
+  h+='<p class="hint credit-line">날씨 예보는 <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>에서 받아 와요.</p>';
   return h;
 }
 
@@ -2362,6 +2375,24 @@ function parseImport(text){
   return res;
 }
 function kidName(id,res){if(String(id).indexOf('new:')===0)return id.slice(4);var r=res&&(res.renames||[]).filter(function(x){return x.id===id;})[0];return r?r.to:kidOf(id).name;}
+/* 같은 이름의 정보 카드가 이미 있으면 AI가 채운 칸만 바꾸고, 비어 있는 칸은 기존 값을 그대로 둠 */
+var INFO_LAB={kind:'분류',who:'아이',lines:'내용',addr:'주소',url:'링크'};
+function infoMerge(old,c){
+  var out=clone(old),ch=[];
+  ['kind','who','lines','addr','url'].forEach(function(k){
+    var nv=c[k];
+    if(nv===''||nv==null||(k==='kind'&&nv==='기타'&&old.kind))return;
+    if(String(old[k]||'')!==String(nv)){out[k]=nv;ch.push(k);}
+  });
+  return {card:out,ch:ch};
+}
+/* 미리 보기용: 일정과 정보에서 무엇이 새로 들어가고 무엇이 바뀌는지 */
+function importDiff(res){
+  var f=fam(),oi=f.info||[],oc=f.common||[],d={infoNew:[],infoChg:[],cmNew:[],cmChg:[]};
+  res.info.forEach(function(c){var o=oi.filter(function(x){return x.title===c.title;})[0];if(!o)d.infoNew.push(c.title);else d.infoChg.push({title:c.title,ch:infoMerge(o,c).ch});});
+  (res.common||[]).forEach(function(c){var o=oc.filter(function(x){return x.t===c.t&&x.title===c.title;})[0];(o?d.cmChg:d.cmNew).push(c.t+' '+c.title);});
+  return d;
+}
 function importPreview(res){
   if(res.errs.length)return '<div class="imp-err">'+res.errs.map(function(e){return '<p>'+esc(e)+'</p>';}).join('')+'</div>';
   var h='<div class="imp-prev">';
@@ -2377,11 +2408,15 @@ function importPreview(res){
     h+='</ul>';
     if(res.daily[id])h+='<p>매일 준비물: '+esc(res.daily[id].join(', '))+'</p>';
   });
-  if(res.common&&res.common.length)h+='<p><b>공통 일정 '+res.common.length+'개:</b> '+res.common.map(function(c){return esc(c.t+' '+c.title);}).join(', ')+'</p>';
-  if(res.info.length)h+='<p><b>정보 카드 '+res.info.length+'개:</b> '+res.info.map(function(c){return esc(c.title);}).join(', ')+'</p>';
+  var df=importDiff(res);
+  if(res.common&&res.common.length)h+='<p><b>공통 일정</b> 새로 '+df.cmNew.length+'개'+(df.cmNew.length?' ('+esc(df.cmNew.join(', '))+')':'')+', 바뀌는 것 '+df.cmChg.length+'개'+(df.cmChg.length?' ('+esc(df.cmChg.join(', '))+')':'')+'</p>';
+  if(res.info.length){
+    h+='<p><b>정보 카드</b> 새로 '+df.infoNew.length+'개'+(df.infoNew.length?' ('+esc(df.infoNew.join(', '))+')':'')+', 바뀌는 것 '+df.infoChg.length+'개</p>';
+    if(df.infoChg.length)h+='<ul>'+df.infoChg.map(function(x){return '<li>'+esc(x.title)+': '+(x.ch.length?'바뀌는 칸 '+x.ch.map(function(k){return INFO_LAB[k];}).join(', '):'바뀌는 내용 없음')+'</li>';}).join('')+'</ul>';
+  }
   if(res.warns.length)h+='<div class="imp-warn"><b>확인해 주세요</b>'+res.warns.map(function(w){return '<p>'+esc(w)+'</p>';}).join('')+'</div>';
   if(!Object.keys(res.days).length&&!res.info.length&&!(res.common&&res.common.length)&&!Object.keys(res.daily).length)h+='<p>넣을 내용이 없어요.</p>';
-  return h+'<p class="hint">적용하면 위에 나온 아이와 요일의 일정만 바뀌고, 나머지는 그대로예요. 정보 카드는 같은 이름이면 고치고 없으면 더해요.</p></div>';
+  return h+'<p class="hint">적용하면 위에 나온 아이와 요일의 일정만 바뀌고, 나머지는 그대로예요. 정보 카드와 공통 일정은 같은 것이 있으면 AI가 채운 칸만 바꾸고, 비어 있는 칸은 지금 값을 그대로 둬요.</p></div>';
 }
 function applyImport(res){
   var f=fam(),snap={kids:clone(f.kids),days:clone(f.days||{}),study:clone(f.study||{}),chores:clone(f.chores||{}),daily:clone(f.daily||{}),common:clone(f.common||[]),info:clone(f.info||[])};
@@ -2394,14 +2429,15 @@ function applyImport(res){
   Object.keys(res.study).forEach(function(id){var k=rid(id);if(!k)return;study[k]=study[k]||{};Object.keys(res.study[id]).forEach(function(w){study[k][w]=res.study[id][w];});});
   Object.keys(res.chores).forEach(function(id){var k=rid(id);if(!k)return;chores[k]=chores[k]||{};Object.keys(res.chores[id]).forEach(function(w){chores[k][w]=res.chores[id][w];});});
   Object.keys(res.daily).forEach(function(id){var k=rid(id);if(k)daily[k]=res.daily[id];});
-  res.info.forEach(function(c){c.who=c.who?rid(c.who)||'':'';var i=info.map(function(x){return x.title;}).indexOf(c.title);if(i>=0){c.id=info[i].id;info[i]=c;}else info.push(c);});
+  res.info.forEach(function(c){c.who=c.who?rid(c.who)||'':'';var i=info.map(function(x){return x.title;}).indexOf(c.title);if(i>=0)info[i]=infoMerge(info[i],c).card;else info.push(c);});
   var fields={days:days,study:study,chores:chores,daily:daily,info:info};
-  if(res.common)fields.common=res.common.map(function(c){c.kids=c.kids.map(rid).filter(Boolean);return c;});
+  if(res.common){var cm=clone(g.common||[]);res.common.forEach(function(c){c.kids=c.kids.map(rid).filter(Boolean);var i=cm.map(function(x){return x.t+'|'+x.title;}).indexOf(c.t+'|'+c.title);if(i>=0){var o=cm[i];c.id=o.id;if(!c.end&&o.end)c.end=o.end;if(!c.note&&o.note)c.note=o.note;cm[i]=c;}else cm.push(c);});fields.common=cm;}
   commit('family',{type:'family-set',fields:fields});
 }
 function aiCard(){
   var undo=store.get('fb.importUndo',null);
   return '<section class="sheet" id="ai-card" aria-labelledby="ai-title"><div class="sheet-head"><h2 id="ai-title">AI로 한 번에 입력</h2><span class="sheet-meta">시간표 사진, 엑셀, 말로 설명한 것을 정리해 넣어요</span></div><div class="form">'
+    +'<p class="hint" style="margin:0 0 .4rem">일정 탭과 정보 탭 어디에서 넣어도 일정과 정보가 함께 반영돼요.</p>'
     +'<ol class="ai-steps"><li><button type="button" class="btn btn-primary" data-act="ai-copy">AI에게 줄 안내문 복사</button> 내가 쓰는 AI(ChatGPT, 제미나이, 클로드 등) 새 대화에 붙여넣고 보내요.</li>'
     +'<li>AI가 묻는 대로 시간표 사진·엑셀을 올리거나 말로 알려 줘요.</li>'
     +'<li>AI가 마지막에 준 결과(코드 블록)를 복사해서 아래에 붙여넣고 [미리 보기]를 눌러요.</li></ol>'
@@ -2410,7 +2446,7 @@ function aiCard(){
     +(state.aiRes&&!state.aiRes.errs.length?'<button type="button" class="btn btn-primary" data-act="ai-apply">'+(state.delArm==='ai'?'정말 적용하기':'적용하기')+'</button>':'')
     +(undo?'<button type="button" class="btn" data-act="ai-undo">'+(state.delArm==='ai-undo'?'정말 되돌리기':'마지막 적용 되돌리기')+'</button>':'')+'</div>'
     +(state.aiRes?importPreview(state.aiRes):'')
-    +'<p class="hint">시간표나 연락처 사진은 내가 고른 AI 서비스로 보내져요. 적용한 뒤에는 아래 요일별 일정에서 틀린 곳만 고치면 돼요.</p></div></section>';
+    +'<p class="hint">시간표나 연락처 사진은 내가 고른 AI 서비스로 보내져요. 적용한 뒤에는 일정 탭의 요일별 일정과 정보 카드에서 틀린 곳만 고치면 돼요.</p></div></section>';
 }
 
 /* ---------- 그리기: 큰 틀 ---------- */
@@ -2433,7 +2469,7 @@ function renderProto(){
   $('#proto-tools').hidden=state.mode!=='parent';
   var p=place(),c=$('#wx-credit');
   c.hidden=!p;
-  if(p)c.textContent='날씨: '+p.name+' 기준, Open-Meteo 자료';
+  if(p)c.textContent='날씨: '+p.name+' 기준';
 }
 /* 맨 윗줄이 한 줄에 안 들어가면 두 줄, 그래도 안 되면 세 줄로 */
 function topRows(){
@@ -3083,7 +3119,6 @@ document.addEventListener('change',function(e){
     else{store.del('fb.full');if(fullEl()){var out=document.exitFullscreen||document.webkitExitFullscreen;if(out)out.call(document);}}
     renderAll(true);
   }else if(el.id==='time-preview'){state.fakeMin=el.value===''?null:+el.value;renderAll();}
-  else if(el.id==='stage-preview'){state.fakeStage=el.value===''?null:+el.value;renderAll();}
   else if(el.id==='paste-date'){if($('#paste-text').value.trim()){state.draft={date:el.value,items:parseNotice($('#paste-text').value,fromYmd(el.value)).items};drawDraft();}}
   else if(el.matches('select[data-i]')&&state.draft){
     var it=state.draft.items[+el.getAttribute('data-i')];

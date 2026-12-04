@@ -322,7 +322,7 @@ var store={
   del:function(k){try{localStorage.removeItem(k);}catch(e){}}
 };
 /* 화면 아래에 보이는 버전. index.html의 app.js?v= 숫자와 같게 올려요 */
-var APP_VER='74';
+var APP_VER='75';
 var GH={cfg:store.get('fb.gh',null),sha:{},etag:{},busy:false,status:'',last:null};
 var OPS=GH.cfg?store.get('fb.ops',[]):[];
 var DB=(GH.cfg&&store.get('fb.db',null))||demoDB();
@@ -1611,16 +1611,16 @@ function petPanel(kid){
   if(q.pick)return '<section class="sheet p-pet" id="pet-'+kid+'" data-panel="pet" aria-label="내 친구와 칭찬 스티커"><div class="pet-row is-pick">'+petPickHTML(kid,r)+'<div class="pet-side">'+stick+albumBtn(kid,r)+'</div></div></section>';
   var pct=real>=4?100:Math.round((r.points-STAGE_AT[real])/(STAGE_AT[real+1]-STAGE_AT[real])*100),say;
   if(q.canWater)say=egg?'알을 쓰다듬어 주세요.':'목이 말라요. 물 주세요!';
-  else if(q.canFood)say=egg?'먹이를 주세요.':'배고파요. 밥 주세요!';
+  else if(q.canFood)say=egg?'따뜻하게 품어 주세요.':'배고파요. 밥 주세요!';
   else if(q.care.water&&q.care.food)say='오늘도 고마워요!';
-  else if(q.care.water)say=egg?'부모님이 확인해 주시면 먹이를 줄 수 있어요.':'부모님이 확인해 주시면 밥을 먹을 수 있어요.';
+  else if(q.care.water)say=egg?'부모님이 확인해 주시면 품어 줄 수 있어요.':'부모님이 확인해 주시면 밥을 먹을 수 있어요.';
   else say=egg?'할 일을 다 하면 알을 쓰다듬어 줄 수 있어요.':'할 일을 다 하면 물을 줄 수 있어요.';
   return '<section class="sheet p-pet" id="pet-'+kid+'" data-panel="pet" aria-label="내 친구와 칭찬 스티커"><div class="pet-row">'
     +'<div class="pet-art'+(state.happy===kid?' is-happy':'')+'">'+petSVG(r.pet,st)+'</div>'
     +'<div class="pet-info"><p class="pet-say">'+say+'</p><div class="bar" role="img" aria-label="다음 모습까지 '+pct+'퍼센트"><i style="width:'+pct+'%"></i></div>'
     +'<p class="pet-next"><span class="sheet-meta">'+(PET_NAME[r.pet]||'강아지')+', '+STAGE_NAME[st]+'</span> '+(real>=4?'다 자랐어요.':'다음 모습까지 '+(STAGE_AT[real+1]-r.points)+'번 더')+'</p>'
     +'<div class="care"><button type="button" class="btn btn-sm" data-act="care" data-care="water" data-kid="'+kid+'" id="care-water-'+kid+'"'+(q.canWater&&!off?'':' disabled')+'>'+(egg?'쓰다듬어 주기':'물 주기')+'</button>'
-    +'<button type="button" class="btn btn-sm" data-act="care" data-care="food" data-kid="'+kid+'" id="care-food-'+kid+'"'+(q.canFood&&!off?'':' disabled')+'>'+'먹이 주기'+'</button></div></div>'
+    +'<button type="button" class="btn btn-sm" data-act="care" data-care="food" data-kid="'+kid+'" id="care-food-'+kid+'"'+(q.canFood&&!off?'':' disabled')+'>'+(egg?'품어 주기':'먹이 주기')+'</button></div></div>'
     +'<div class="pet-side">'+stick+albumBtn(kid,r)+'</div></div></section>';
 }
 function homeKid(kid){

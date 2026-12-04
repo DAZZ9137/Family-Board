@@ -322,7 +322,7 @@ var store={
   del:function(k){try{localStorage.removeItem(k);}catch(e){}}
 };
 /* 화면 아래에 보이는 버전. index.html의 app.js?v= 숫자와 같게 올려요 */
-var APP_VER='71';
+var APP_VER='72';
 var GH={cfg:store.get('fb.gh',null),sha:{},etag:{},busy:false,status:'',last:null};
 var OPS=GH.cfg?store.get('fb.ops',[]):[];
 var DB=(GH.cfg&&store.get('fb.db',null))||demoDB();
@@ -1319,7 +1319,7 @@ function openLink(url){if(/^https?:/.test(url))window.open(url,'_blank','noopene
 function renderNow(){
   var d=today(),m=nowMin(),w=weatherFor(d),p=place(),cur=p&&WX&&WX.key===wxKey(p)&&WX.now&&Date.now()-WX.at<5400000?WX.now:null,wx;
   if(w.none)wx=esc(p?w.none:'날씨 설정 전');
-  else if(cur){var k=WMO[cur.code]||['cloud','흐림'];wx=icon(k[0])+'<b>지금 '+cur.t+'°</b> <span class="nb-lab">'+k[1]+'</span><span class="nb-range">'+w.low+'° / '+w.high+'°</span>';}
+  else if(cur){var k=WMO[cur.code]||['cloud','흐림'];wx=icon(k[0])+'<span class="nb-now">지금</span> <b>'+cur.t+'°</b> <span class="nb-lab">'+k[1]+'</span><span class="nb-range">'+w.low+'° / '+w.high+'°</span>';}
   else wx=icon(w.sky)+'<span class="nb-lab">'+esc(w.label)+'</span><span class="nb-range">'+w.low+'° / '+w.high+'°</span>'+(w.sample?'<span class="sample">예시</span>':'');
   var h=Math.floor(m/60),link=wxLink();
   var dfull=d.getFullYear()+'년 '+fmtFull(d);

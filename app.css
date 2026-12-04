@@ -856,3 +856,15 @@ button.nb-time{appearance:none;display:inline-flex;align-items:center;gap:.35rem
 #app[data-kid="both"] .tabs{background:#646B76;border-color:#4A5059}
 #app[data-kid="both"] .tabs button{color:#fff}
 #app[data-kid="both"] .tabs button[aria-pressed="true"]{background:#fff;color:#3B4048;font-weight:700}
+
+/* v72: 넓은 화면도 날짜·시각·날씨를 버튼 3개로. 날씨 글자는 "지금"만 가늘게, 나머지는 굵게 */
+.nowbar{background:transparent;border:0;padding:0;gap:.55rem;overflow:visible;min-height:0;flex-wrap:nowrap}
+.nowbar>.nb-date,.nowbar>.nb-time,.nowbar>.nb-wx,.nowbar>.nb-timer{flex:1 1 auto;display:flex;align-items:center;justify-content:center;gap:.5rem;min-height:max(2.5rem,36px);min-width:0;margin:0;padding:0 1rem;background:var(--board);color:var(--chalk);border:1px solid var(--board-edge);border-radius:.8rem;box-shadow:0 2px 0 rgba(0,0,0,.18)}
+.nowbar>.nb-date{gap:0}
+.nowbar>.nb-time,.nowbar>.nb-timer{flex:0 0 auto}
+.nb-wx{font-family:var(--font-display);font-weight:700}
+.nb-wx b{font-weight:700}
+.nb-wx .nb-now{font-weight:400}
+.top-three .nowbar>.nb-date,.top-three .nowbar>.nb-time,.top-three .nowbar>.nb-wx,.top-three .nowbar>.nb-timer{padding:0 .5rem;gap:.2rem}
+.top-three .nowbar>.nb-date{gap:0}
+.top-slimmer .nb-now~.nb-range{display:none}

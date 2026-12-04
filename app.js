@@ -321,7 +321,7 @@ var store={
   del:function(k){try{localStorage.removeItem(k);}catch(e){}}
 };
 /* 화면 아래에 보이는 버전. index.html의 app.js?v= 숫자와 같게 올려요 */
-var APP_VER='68';
+var APP_VER='69';
 var GH={cfg:store.get('fb.gh',null),sha:{},etag:{},busy:false,status:'',last:null};
 var OPS=GH.cfg?store.get('fb.ops',[]):[];
 var DB=(GH.cfg&&store.get('fb.db',null))||demoDB();
@@ -2566,6 +2566,7 @@ function noteModal(kid){
     if(chips)h+='<div class="quick-row"><span class="hint">복사해 올 앱</span>'+chips+'</div>';
     h+='<div class="paste form is-first"><label for="paste-text">'+(n?'알림장을 고쳐 주세요':'하이클래스에서 복사한 글을 여기에 붙여넣으세요')+'</label><textarea id="paste-text" placeholder="1. 받아쓰기 연습&#10;2.(수)받아쓰기 시험&#10;3.독서록 목요일까지 써 오기">'+(n?esc(n.items.map(function(it,i){return (i+1)+'. '+it.raw;}).join('\n')):'')+'</textarea>'
       +'<label for="paste-date">어느 날 알림장인가요</label><select id="paste-date">'+dates.map(function(x){return '<option value="'+x+'"'+(x===day?' selected':'')+'>'+fmtFull(fromYmd(x))+(x===t?' (오늘)':'')+'</option>';}).join('')+'</select>'
+      +'<p class="hint paste-check" id="paste-check" hidden>앱이 자동으로 나눈 초안이에요. 분류(할 일, 준비물, 알아둘 것, 안내만)가 맞는지 확인하고, 틀린 줄은 오른쪽 선택칸에서 고쳐 주세요.</p>'
       +'<ul class="paste-preview" id="paste-preview"></ul>'
       +'<p class="hint">줄마다 요일과 기한을 읽어서 할 일, 준비물, 알아둘 것으로 나눠요. 잘못 읽은 줄은 저장 전에 바꿀 수 있어요.</p></div>';
   }
@@ -2625,7 +2626,7 @@ function closeModal(){
 }
 function renderDraft(){
   var text=$('#paste-text').value,sel=$('#paste-date');
-  if(!text.trim()){state.draft=null;$('#paste-preview').innerHTML='';$('#paste-save').disabled=true;return;}
+  if(!text.trim()){state.draft=null;$('#paste-preview').innerHTML='';$('#paste-check').hidden=true;$('#paste-save').disabled=true;return;}
   var res=parseNotice(text,fromYmd(sel.value));
   if(res.date&&sel.querySelector('option[value="'+res.date+'"]')&&sel.value!==res.date)sel.value=res.date;
   state.draft={date:sel.value,items:res.items};
@@ -2640,6 +2641,7 @@ function drawDraft(){
     return '<li><span>'+esc(it.text)+(when?'<span class="pv-when">'+when+'</span>':'')+'</span>'
       +'<select id="paste-kind-'+i+'" data-i="'+i+'" aria-label="'+(i+1)+'번 줄 종류">'+opts.map(function(o){return '<option value="'+o[0]+'"'+(o[0]===it.kind?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select></li>';
   }).join('');
+  $('#paste-check').hidden=!state.draft.items.length;
   $('#paste-save').disabled=!state.draft.items.length;
 }
 

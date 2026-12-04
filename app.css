@@ -834,3 +834,4 @@ button.nb-time{appearance:none;display:inline-flex;align-items:center;gap:.35rem
 .set-tabs .btn[aria-pressed="true"]{background:var(--ink,#1f2d27);color:#fff;border-color:transparent}
 .linkbtn{background:none;border:0;padding:0;margin:0;font:inherit;color:var(--accent,#2563eb);text-decoration:underline;cursor:pointer}
 .plan-top{margin:0 0 .6rem}
+.paste-check{margin:.4rem 0 .3rem;font-weight:600}

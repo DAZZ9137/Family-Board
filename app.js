@@ -322,7 +322,7 @@ var store={
   del:function(k){try{localStorage.removeItem(k);}catch(e){}}
 };
 /* 화면 아래에 보이는 버전. index.html의 app.js?v= 숫자와 같게 올려요 */
-var APP_VER='75';
+var APP_VER='76';
 var GH={cfg:store.get('fb.gh',null),sha:{},etag:{},busy:false,status:'',last:null};
 var OPS=GH.cfg?store.get('fb.ops',[]):[];
 var DB=(GH.cfg&&store.get('fb.db',null))||demoDB();
@@ -353,9 +353,19 @@ function applyOp(d,op){
   else if(t==='pet-new'){
     /* 지난달 펫은 앨범에 넣고, 새 펫은 알부터 */
     r=prog(d,op.kid);
-    if(r.month===op.month)return;
-    if(r.month){r.history=r.history||{};r.history[r.month]={pet:r.pet||op.prev,points:r.points};}
-    r.pet=op.pet;r.points=0;r.month=op.month;
+    if(op.v2){
+      /* 다 자란 펫만 보냅니다. 다른 기기가 같은 일을 먼저 했으면(점수가 0으로 돌아와 있음) 건너뜁니다 */
+      if(stageOf(r.points||0)<STAGE_AT.length-1)return;
+      r.history=r.history||{};
+      var hk=r.month||op.month,hn=2;
+      while(r.history[hk])hk=(r.month||op.month)+'-'+(hn++);
+      r.history[hk]={pet:r.pet||op.prev,points:r.points};
+      r.pet=op.pet;r.points=0;r.month=op.month;
+    }else{
+      if(r.month===op.month)return;
+      if(r.month){r.history=r.history||{};r.history[r.month]={pet:r.pet||op.prev,points:r.points};}
+      r.pet=op.pet;r.points=0;r.month=op.month;
+    }
   }
   else if(t==='notice'){d[op.kid]=d[op.kid]||{};d[op.kid][op.day]=op.items;}
   else if(t==='info-save'){d.info=d.info||[];for(i=0;i<d.info.length;i++)if(d.info[i].id===op.card.id)break;d.info[i]=op.card;}
@@ -937,7 +947,8 @@ function studyNames(kid,w){return studyList(kid,w).map(function(s){return s.opt?
 function subjColor(name){var S=fam().subjects||{};for(var k in S){if(name.indexOf(k)===0)return S[k];}return '';}
 function curMonth(){return ymd(today()).slice(0,7);}
 /* 지난달에 키우던 펫이 있고 이번 달 펫을 아직 안 골랐으면 고르기부터 */
-function needPick(r){return !!r.month&&r.month<curMonth();}
+/* 달이 바뀌어도 펫은 그대로. 어른(마지막 단계)까지 다 키우면 다음 친구를 고릅니다 */
+function needPick(r){return stageOf(r.points||0)>=STAGE_AT.length-1;}
 function checked(key){return !!(DB.state.checks||{})[key];}
 function rw(kid){
   var s=(fam().rewards||{})[kid]||{},p=prog(DB.state,kid);
@@ -1581,8 +1592,8 @@ function panel(kid,name,cls){
   return '<section class="sheet '+cls+'" data-panel="'+name+'" aria-labelledby="'+name+'-title-'+kid+'">'+body+'</section>';
 }
 function petPickHTML(kid,r){
-  var off=readOnly(),prev=PET_NAME[r.pet]||'강아지',m=today().getMonth()+1;
-  return '<div class="pet-pick"><p class="pet-say">'+m+'월에 키울 친구를 골라요. 지난달 친구 '+prev+'는 앨범에 들어가요.</p>'
+  var off=readOnly(),prev=PET_NAME[r.pet]||'강아지';
+  return '<div class="pet-pick"><div class="pet-art">'+petSVG(r.pet,4)+'</div><p class="pet-say">'+prev+'가 다 자랐어요! 다음에 키울 친구를 골라요. '+prev+'는 앨범에 들어가요.</p>'
     +(off?'<p class="hint">아이 기기나 부모 화면에서 고를 수 있어요.</p>':'')
     +'<div class="pet-opts" role="group" aria-label="이번 달에 키울 친구">'+PET_ORDER.map(function(k){
       return '<button type="button" class="pet-opt" data-act="pet-pick" data-kid="'+kid+'" data-pet="'+k+'" id="pet-pick-'+kid+'-'+k+'"'+(off?' disabled':'')+'>'+petSVG(k,3)+'<span>'+PET_NAME[k]+'</span></button>';
@@ -1590,14 +1601,28 @@ function petPickHTML(kid,r){
 }
 function albumBtn(kid,r){
   var n=Object.keys(r.history).length;
-  return n?'<button type="button" class="btn btn-sm pet-album" data-act="album" data-kid="'+kid+'" id="album-'+kid+'">지난 친구들 '+n+'</button>':'';
+  return '<button type="button" class="btn btn-sm pet-album" data-act="sticker-log" data-kid="'+kid+'" id="sticker-log-'+kid+'">월별 스티커</button>'
+    +(n?'<button type="button" class="btn btn-sm pet-album" data-act="album" data-kid="'+kid+'" id="album-'+kid+'">지난 친구들 '+n+'</button>':'');
+}
+/* 칭찬 스티커는 달마다 새로 시작하고, 지난 달 결과는 여기서 달별로 봅니다 */
+function stickerModal(kid){
+  var r=rw(kid),cur=curMonth(),seen={};
+  Object.keys(r.stickers).forEach(function(k){seen[k.slice(0,7)]=1;});seen[cur]=1;
+  var months=Object.keys(seen).sort().reverse();
+  return '<div class="sheet-head"><h2 id="modal-title">'+esc(kidOf(kid).name)+'의 월별 칭찬 스티커</h2><span class="sheet-meta">달마다 새로 시작해요</span></div>'
+    +'<div class="stick-log">'+months.map(function(mo){
+      var p=mo.split('-'),y=+p[0],m=+p[1],goal=monthGoal(new Date(y,m-1,1)),n=Object.keys(r.stickers).filter(function(k){return k.slice(0,7)===mo;}).length,slots='';
+      for(var i=0;i<goal;i++)slots+='<span class="slot'+(i<n?' on':'')+'">'+(i<n?stickerSVG(r.pet):'')+'</span>';
+      return '<section class="stick-mo"><h3 class="sub">'+y+'년 '+m+'월'+(mo===cur?' (이번 달)':'')+'<span class="sheet-meta">'+n+' / '+goal+'개</span>'+(n>=goal&&goal>0?'<span class="sticker-done">다 모았어요!</span>':'')+'</h3><div class="stickers">'+slots+'</div></section>';
+    }).join('')+'</div>'
+    +'<div class="row-btns end"><button type="button" class="btn" data-act="modal-close" id="modal-close">닫기</button></div>';
 }
 function albumModal(kid){
   var r=rw(kid),months=Object.keys(r.history).sort().reverse();
   return '<div class="sheet-head"><h2 id="modal-title">'+esc(kidOf(kid).name)+'의 지난 친구들</h2><span class="sheet-meta">'+months.length+'마리</span></div>'
     +'<div class="album">'+months.map(function(mo){
       var h=r.history[mo],st=stageOf(h.points||0),p=mo.split('-');
-      return '<figure class="album-card"><div class="album-art">'+petSVG(h.pet,st)+'</div><figcaption><b>'+p[0]+'년 '+(+p[1])+'월</b><span>'+(PET_NAME[h.pet]||'강아지')+', '+STAGE_NAME[st]+'</span><span class="sheet-meta">돌봐 준 횟수 '+(h.points||0)+'번</span></figcaption></figure>';
+      return '<figure class="album-card"><div class="album-art">'+petSVG(h.pet,st)+'</div><figcaption><b>'+p[0]+'년 '+(+p[1])+'월에 시작</b><span>'+(PET_NAME[h.pet]||'강아지')+', '+STAGE_NAME[st]+'</span><span class="sheet-meta">돌봐 준 횟수 '+(h.points||0)+'번</span></figcaption></figure>';
     }).join('')+'</div>'
     +'<div class="row-btns end"><button type="button" class="btn" data-act="modal-close" id="modal-close">닫기</button></div>';
 }
@@ -2615,7 +2640,7 @@ function patSetModal(){
 function openModal(m){
   state.modal=m;state.draft=null;
   if(m.type==='tweak')m.buf=clone(tweakOf(m.kid,fromYmd(m.day),m.kind));
-  $('#modal-box').innerHTML=m.type==='setup'?setupModal(m):m.type==='pin'?pinModal():(m.type==='pat-set'?patSetModal():(m.type==='tweak'?tweakModal(m):(m.type==='ed-ask'?edAskModal():(m.type==='timer'?timerModal():(m.type==='album'?albumModal(m.kid):noteModal(m.kid))))));
+  $('#modal-box').innerHTML=m.type==='setup'?setupModal(m):m.type==='pin'?pinModal():(m.type==='pat-set'?patSetModal():(m.type==='tweak'?tweakModal(m):(m.type==='ed-ask'?edAskModal():(m.type==='timer'?timerModal():(m.type==='album'?albumModal(m.kid):(m.type==='stickers'?stickerModal(m.kid):noteModal(m.kid)))))));
   $('#modal-box').setAttribute('data-kid',m.kid||'both');
   $('#modal').hidden=false;
   var f=$('#paste-text')||$('#modal-box input, #modal-box textarea, #modal-box button');if(f)f.focus();
@@ -2623,7 +2648,7 @@ function openModal(m){
 function closeModal(){
   var m=state.modal;state.modal=null;state.draft=null;$('#modal').hidden=true;$('#modal-box').innerHTML='';
   if(state.dirty)renderAll();
-  var back=m&&(m.type==='pin'?$('#lock-btn'):(m.type==='pat-set'?document.getElementById('pat-set'):(m.type==='timer'?document.getElementById('timer-open'):(m.type==='album'?document.getElementById('album-'+m.kid):document.getElementById('note-btn-'+m.kid)))));if(back)back.focus();
+  var back=m&&(m.type==='pin'?$('#lock-btn'):(m.type==='pat-set'?document.getElementById('pat-set'):(m.type==='timer'?document.getElementById('timer-open'):(m.type==='album'?document.getElementById('album-'+m.kid):(m.type==='stickers'?document.getElementById('sticker-log-'+m.kid):document.getElementById('note-btn-'+m.kid))))));if(back)back.focus();
 }
 function renderDraft(){
   var text=$('#paste-text').value,sel=$('#paste-date');
@@ -2899,10 +2924,11 @@ document.addEventListener('click',function(e){
   else if(act==='pet-pick'){
     if(readOnly())return;
     var pr=rw(kid);if(!needPick(pr))return;
-    commit('state',{type:'pet-new',kid:kid,month:curMonth(),pet:b.getAttribute('data-pet'),prev:pr.pet});
+    commit('state',{type:'pet-new',v2:1,kid:kid,month:curMonth(),pet:b.getAttribute('data-pet'),prev:pr.pet});
     state.happy=kid;renderAll();toast(PET_NAME[b.getAttribute('data-pet')]+' 알을 받았어요.');setTimeout(function(){state.happy=null;},800);
   }
   else if(act==='album'){openModal({type:'album',kid:kid});}
+  else if(act==='sticker-log'){openModal({type:'stickers',kid:kid});}
   else if(act==='care'){
     var q=dayReward(kid),c=b.getAttribute('data-care');
     if(!(c==='water'?q.canWater:q.canFood))return;

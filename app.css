@@ -881,3 +881,10 @@ button.nb-time{appearance:none;display:inline-flex;align-items:center;gap:.35rem
 .top-three .nb-wx{font-size:.98rem}
 .top-three .nb-wx .nb-lab,.top-three .nb-wx .nb-range{font-size:.88rem}
 .top-three .nb-wx .nb-range{letter-spacing:-.02em}
+
+.stick-log{display:grid;gap:.7rem;margin:.3rem 0 .6rem;max-height:60vh;overflow:auto}
+.stick-mo .sub{display:flex;flex-wrap:wrap;align-items:baseline;gap:.2rem .6rem;margin:0 0 .3rem}
+.sticker-done{font-size:.85rem;font-weight:700;color:var(--kid)}
+.pet-pick .pet-art{width:6rem;height:6.4rem;margin:0 auto .3rem}
+.pet-pick .pet-art svg{width:100%;height:100%;display:block}
+.pet-side .pet-album+.pet-album{margin-top:.3rem}

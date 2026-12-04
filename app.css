@@ -849,3 +849,10 @@ button.nb-time{appearance:none;display:inline-flex;align-items:center;gap:.35rem
 .linkbtn{background:none;border:0;padding:0;margin:0;font:inherit;color:var(--accent,#2563eb);text-decoration:underline;cursor:pointer}
 .plan-top{margin:0 0 .6rem}
 .paste-check{margin:.4rem 0 .3rem;font-weight:600}
+
+/* v71: 눌렀을 때(부모용·설정)는 옅은 차콜. "둘 다" 화면은 날짜 줄이 옅은 초록, 일정 바는 옅은 차콜 */
+.parent-btn[aria-pressed="true"],[data-mode="parent"] .lock-btn{background:#646B76;border-color:#4A5059;color:#fff}
+#app[data-kid="both"] .top .nowbar{--board:#3F7D63;--board-line:#6FA088;--board-edge:#2E6049;--chalk-soft:#DCEBE2;--chalk-yellow:#FFE7A0}
+#app[data-kid="both"] .tabs{background:#646B76;border-color:#4A5059}
+#app[data-kid="both"] .tabs button{color:#fff}
+#app[data-kid="both"] .tabs button[aria-pressed="true"]{background:#fff;color:#3B4048;font-weight:700}

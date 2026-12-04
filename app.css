@@ -832,3 +832,5 @@ button.nb-time{appearance:none;display:inline-flex;align-items:center;gap:.35rem
 .set-tabs{display:flex;gap:.4rem;flex-wrap:wrap;margin:0 0 .6rem}
 .set-tabs .btn{flex:1 1 0;min-width:7rem;font-weight:700}
 .set-tabs .btn[aria-pressed="true"]{background:var(--ink,#1f2d27);color:#fff;border-color:transparent}
+.linkbtn{background:none;border:0;padding:0;margin:0;font:inherit;color:var(--accent,#2563eb);text-decoration:underline;cursor:pointer}
+.plan-top{margin:0 0 .6rem}

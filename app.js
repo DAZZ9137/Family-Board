@@ -321,7 +321,7 @@ var store={
   del:function(k){try{localStorage.removeItem(k);}catch(e){}}
 };
 /* 화면 아래에 보이는 버전. index.html의 app.js?v= 숫자와 같게 올려요 */
-var APP_VER='67';
+var APP_VER='68';
 var GH={cfg:store.get('fb.gh',null),sha:{},etag:{},busy:false,status:'',last:null};
 var OPS=GH.cfg?store.get('fb.ops',[]):[];
 var DB=(GH.cfg&&store.get('fb.db',null))||demoDB();
@@ -2188,7 +2188,7 @@ function petGallery(){
 }
 function infoView(){
   var tab=state.infoTab||'info',cards=fam().info||[];
-  if(tab==='plan')return aiCard()+baseCard();
+  if(tab==='plan')return '<p class="hint plan-top">일정을 직접 적지 않고 AI로 한 번에 넣으려면 <button type="button" class="linkbtn" data-act="go-ai">맨 아래 "AI로 한 번에 입력"</button>으로 가세요.</p>'+baseCard()+aiCard();
   if(tab==='info'){
     var wide=window.innerWidth>=600,fresh=state.editCard&&state.editCard.fresh?infoForm(state.editCard):'',body;
     state.infoWide=wide;
@@ -2775,7 +2775,8 @@ document.addEventListener('click',function(e){
   }
   else if(act==='setup-n'){state.modal.n=+b.getAttribute('data-n');state.modal.step=2;openModal(state.modal);}
   else if(act==='setup-back'){state.modal.step=1;openModal(state.modal);}
-  else if(act==='setup-ai'||act==='setup-manual'){closeModal();enterInfo(act==='setup-ai'?'plan':'info');renderAll();window.scrollTo(0,0);if(act==='setup-ai')toast('"AI에게 줄 안내문 복사"부터 눌러 주세요.');}
+  else if(act==='setup-ai'||act==='setup-manual'){closeModal();enterInfo(act==='setup-ai'?'plan':'info');renderAll();if(act==='setup-ai'){var a0=document.getElementById('ai-card');if(a0)a0.scrollIntoView({block:'start'});else window.scrollTo(0,0);toast('"AI에게 줄 안내문 복사"부터 눌러 주세요.');}else window.scrollTo(0,0);}
+  else if(act==='go-ai'){var a1=document.getElementById('ai-card');if(a1)a1.scrollIntoView({block:'start',behavior:'smooth'});}
   else if(act==='ai-copy'){var pt=aiPrompt();(navigator.clipboard?navigator.clipboard.writeText(pt):Promise.reject()).then(function(){toast('안내문을 복사했어요. AI 새 대화에 붙여넣어 주세요.');},function(){state.aiText=pt;renderAll(true);toast('복사가 안 돼서 아래 칸에 넣었어요. 직접 복사해 주세요.');});}
   else if(act==='ai-preview'){state.aiText=$('#ai-paste').value;state.aiRes=state.aiText.trim()?parseImport(state.aiText):null;state.delArm=null;renderAll(true);var ac=document.getElementById('ai-card');if(ac)ac.scrollIntoView({block:'start'});}
   else if(act==='ai-apply'){

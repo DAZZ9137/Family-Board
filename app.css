@@ -868,3 +868,16 @@ button.nb-time{appearance:none;display:inline-flex;align-items:center;gap:.35rem
 .top-three .nowbar>.nb-date,.top-three .nowbar>.nb-time,.top-three .nowbar>.nb-wx,.top-three .nowbar>.nb-timer{padding:0 .5rem;gap:.2rem}
 .top-three .nowbar>.nb-date{gap:0}
 .top-slimmer .nb-now~.nb-range{display:none}
+/* v74: 날짜·날씨 글씨를 시각과 비슷한 크기로 */
+.nb-date{font-size:1.45rem}
+.nb-wx{font-size:1.2rem}
+.nb-wx .nb-lab,.nb-wx .nb-range{font-size:1.05rem}
+.top-three .nb-date{font-size:1.2rem}
+.top-three .nb-wx{font-size:1.02rem}
+.top-three .nb-wx .nb-lab,.top-three .nb-wx .nb-range{font-size:.95rem}
+.top-slimmer .nb-date{font-size:1.1rem}
+.top-slimmer .nb-wx{font-size:.95rem}
+.tabs button{font-family:var(--font-display);font-weight:700}
+.top-three .nb-wx{font-size:.98rem}
+.top-three .nb-wx .nb-lab,.top-three .nb-wx .nb-range{font-size:.88rem}
+.top-three .nb-wx .nb-range{letter-spacing:-.02em}

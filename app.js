@@ -321,7 +321,7 @@ var store={
   del:function(k){try{localStorage.removeItem(k);}catch(e){}}
 };
 /* 화면 아래에 보이는 버전. index.html의 app.js?v= 숫자와 같게 올려요 */
-var APP_VER='66';
+var APP_VER='67';
 var GH={cfg:store.get('fb.gh',null),sha:{},etag:{},busy:false,status:'',last:null};
 var OPS=GH.cfg?store.get('fb.ops',[]):[];
 var DB=(GH.cfg&&store.get('fb.db',null))||demoDB();
@@ -1104,11 +1104,18 @@ function kidStyle(){
 }
 /* 설정 화면: 정보(학교·학원 정보), 일정(매주 반복되는 내용), 설정(기기와 가족 설정) 세 갈래 */
 var INFO_TABS=[['info','정보'],['plan','일정'],['set','설정']],DRAG=null;
+/* 설정 안의 갈래: 가족·아이 / 연결·초대 / 화면·잠금. 연결 전이거나 연결이 풀렸으면 연결·초대부터 */
+var SET_TABS=[['kids','가족·아이'],['conn','연결·초대'],['screen','화면·잠금']];
+function setTabNow(){
+  if(!GH.cfg||state.noFamily||GH.status==='auth'||GH.status==='denied')return state.setTab==='screen'||state.setTab==='kids'?state.setTab:'conn';
+  return state.setTab||'kids';
+}
 function enterInfo(tab){
   if(state.view!=='info')state.backView=state.view;
   state.view='info';
   /* 연결 전에는 기기 연결이 있는 설정 갈래부터, 연결한 뒤에는 정보부터 */
   state.infoTab=tab||(GH.cfg?'info':'set');
+  if(!GH.cfg||state.noFamily||GH.status==='auth'||GH.status==='denied')state.setTab='conn';
 }
 function leaveInfo(){state.view=state.backView&&state.backView!=='info'?state.backView:'home';}
 function renderTop(){
@@ -2198,7 +2205,7 @@ function infoView(){
       +body+'<div class="row-btns" style="margin-top:0;align-items:center"><button type="button" class="btn" data-act="info-add" id="info-add">새 정보 추가</button>'+(cards.length>1?'<span class="hint" style="margin:0">카드 오른쪽 위 손잡이를 끌면 '+(wide?'같은 묶음 안에서 ':'')+'순서를 바꿀 수 있어요.</span>':'')+'</div>'+aiCard();
   }
   var h='',now=today(),goal=monthGoal(now);
-  h+='<section class="sheet" aria-labelledby="rw-title"><div class="sheet-head"><h2 id="rw-title">아이별 색, 칭찬 스티커, 펫</h2><span class="sheet-meta">이번 달 목표 '+goal+'개 (평일 수)</span></div>'
+  var rwc='<section class="sheet" aria-labelledby="rw-title"><div class="sheet-head"><h2 id="rw-title">아이별 색, 칭찬 스티커, 펫</h2><span class="sheet-meta">이번 달 목표 '+goal+'개 (평일 수)</span></div>'
     +kids().map(function(k){
       var r=rw(k.id);
       return '<div class="rw-row form" data-kid="'+k.id+'"><div class="rw-name">'+esc(k.name)+' '+Math.min(goal,stickerCount(r,now))+' / '+goal+'</div>'
@@ -2210,18 +2217,15 @@ function infoView(){
     }).join('')
     +(kids().length<MAX_KIDS?'<form class="form kid-add" id="kid-add"><div class="conn-grid"><div><label for="kid-add-name">새 아이 이름</label><input type="text" id="kid-add-name" maxlength="12" autocomplete="off"></div><div><label for="kid-add-grade">학년·나이</label><input type="text" id="kid-add-grade" maxlength="10" autocomplete="off" placeholder="예: 5살"></div><div class="cg-btn"><button type="submit" class="btn">아이 추가</button></div></div><p class="hint">아이는 '+MAX_KIDS+'명까지 넣을 수 있어요. 색은 겹치지 않게 정해지고, 위에서 바꿀 수 있어요.</p></form>':'<p class="hint">아이는 '+MAX_KIDS+'명까지 넣을 수 있어요.</p>')
     +'<p class="hint">아이가 할 일을 다 체크하면 물을 줄 수 있고, 부모가 확인하면 먹이를 줄 수 있으면서 스티커가 1개 찍혀요. 스티커 판은 달마다 새로 시작해요. 새 달이 되면 아이가 키울 친구를 새로 고르고, 지난달 친구는 "지난 친구들" 앨범에 남아요. 여기서 펫을 바꾸면 이번 달 친구만 바뀌고 자란 정도는 그대로예요.</p></section>';
-  h+=petGallery();
-  h+=linksCard();
-  h+=placeCard();
-  h+=connCard();
-  h+=screenCard();
-  h+='<section class="sheet" aria-labelledby="pinc-title"><div class="sheet-head"><h2 id="pinc-title">부모 잠금 방식</h2><span class="sheet-meta">지금: '+(lockType()==='pattern'?'패턴':'PIN 네 자리')+'</span></div>'
+  var pinc='<section class="sheet" aria-labelledby="pinc-title"><div class="sheet-head"><h2 id="pinc-title">부모 잠금 방식</h2><span class="sheet-meta">지금: '+(lockType()==='pattern'?'패턴':'PIN 네 자리')+'</span></div>'
     +'<form class="form" id="pin-change"><div class="conn-grid"><div><label for="pin-new">PIN으로 정하기 (숫자 네 자리)</label><input type="password" id="pin-new" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off"></div>'
     +'<div class="cg-btn"><button type="submit" class="btn" id="pin-save">이 PIN으로 바꾸기</button></div><div class="cg-btn"><button type="button" class="btn" data-act="pat-set" id="pat-set">패턴으로 정하기</button></div></div>'
     +'<p class="err" id="pin-new-err" role="alert"></p><p class="hint">'+(GH.cfg&&!state.noFamily?'바꾸면 연결된 모든 기기에 똑같이 적용돼요.':'예시 화면에서는 새로 고치면 처음 PIN(0000)으로 돌아가요.')+'</p></form></section>';
-  h+='<section class="sheet" aria-labelledby="gcal-title"><div class="sheet-head"><h2 id="gcal-title">구글 캘린더</h2><span class="sheet-meta">아직 연결 전</span></div>'
-    +'<p style="margin:0">연결하면 두 분이 구글 캘린더의 아이들 분류에 적은 일정이 주간, 월간, 연간에 나옵니다.</p></section>';
-  h+='<p class="hint credit-line">날씨 예보는 <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>에서 받아 와요.</p>';
+  var stab=setTabNow();
+  h+='<div class="set-tabs" role="group" aria-label="설정 갈래">'+SET_TABS.map(function(t){return '<button type="button" class="btn" data-act="set-tab" data-tab="'+t[0]+'" id="set-tab-'+t[0]+'" aria-pressed="'+(t[0]===stab)+'">'+t[1]+'</button>';}).join('')+'</div>';
+  if(stab==='kids')h+=rwc+petGallery();
+  else if(stab==='conn')h+=connCard();
+  else h+=screenCard()+pinc+placeCard()+linksCard()+'<p class="hint credit-line">날씨 예보는 <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>에서 받아 와요.</p>';
   return h;
 }
 
@@ -2522,11 +2526,20 @@ function syncWeekButtons(){
     if(grid)btn.setAttribute('tabindex','-1');else btn.removeAttribute('tabindex');
   });
 }
+/* 화면을 다시 그려도 보던 자리를 지킵니다. 본문을 비우면 아이폰이 맨 위로 보내 버려서, 높이를 잡아 두고 그린 뒤 위치를 되돌려요.
+   보는 화면(탭, 아이, 날짜)이 바뀐 경우에는 처음부터 보여 줘요 */
+var VIEWKEY='';
 function renderAll(keep){
   if(DRAG)return;
-  var id=keep&&document.activeElement&&document.activeElement.id;
+  var ae=keep&&document.activeElement,id=ae&&ae.id,tag=ae&&ae.tagName,mn=document.getElementById('main');
+  var key=[state.view,state.infoTab,state.setTab,state.pkid,state.dayDate,state.kid,state.mode].join('|'),same=key===VIEWKEY;VIEWKEY=key;
+  var y=window.pageYOffset||document.documentElement.scrollTop||0,h0=mn?mn.offsetHeight:0;
+  if(mn&&same&&h0)mn.style.minHeight=h0+'px';
   kidStyle();renderTop();renderMain();renderProto();renderSync();fit();wxLoad();
-  if(id){var el=document.getElementById(id);if(el)el.focus();}
+  if(mn)mn.style.minHeight='';
+  if(same&&y>0){var y2=window.pageYOffset||document.documentElement.scrollTop||0;if(Math.abs(y2-y)>2)window.scrollTo(0,y);}
+  /* 선택창에 초점을 되돌리면 아이폰이 선택 목록을 다시 열어서, 선택창은 건드리지 않아요 */
+  if(id&&tag!=='SELECT'){var el=document.getElementById(id);if(el){try{el.focus({preventScroll:true});}catch(e){el.focus();}}}
 }
 function typing(){var a=document.activeElement;return !!(a&&a.matches&&a.matches('input:not([type="checkbox"]),select,textarea'));}
 /* 다른 기기에서 온 변경으로 다시 그릴 때는 쓰고 있는 칸을 건드리지 않습니다 */
@@ -2738,6 +2751,10 @@ document.addEventListener('click',function(e){
     if(state.view==='info'){leaveInfo();renderAll();}
     else if(state.mode==='parent'){enterInfo();renderAll();window.scrollTo(0,0);}
     else openModal({type:'pin',go:'info'});
+  }
+  else if(act==='set-tab'){
+    state.setTab=b.getAttribute('data-tab');renderAll(true);
+    var sb=document.getElementById('set-tab-'+state.setTab);if(sb){try{sb.focus({preventScroll:true});}catch(e){sb.focus();}}
   }
   else if(act==='info-tab'){
     state.infoTab=b.getAttribute('data-tab');renderAll();window.scrollTo(0,0);

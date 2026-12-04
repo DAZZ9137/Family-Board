@@ -827,3 +827,8 @@ button.nb-time{appearance:none;display:inline-flex;align-items:center;gap:.35rem
 .pg-art svg{width:100%;height:100%;display:block}
 .pg-st figcaption{font-size:.7rem;line-height:1.2;color:var(--ink-soft)}
 .credit-line{margin:.6rem 0 0;text-align:center}
+
+/* 설정 안의 갈래 */
+.set-tabs{display:flex;gap:.4rem;flex-wrap:wrap;margin:0 0 .6rem}
+.set-tabs .btn{flex:1 1 0;min-width:7rem;font-weight:700}
+.set-tabs .btn[aria-pressed="true"]{background:var(--ink,#1f2d27);color:#fff;border-color:transparent}

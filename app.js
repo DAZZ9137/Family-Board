@@ -324,7 +324,7 @@ var store={
 };
 /* APP_VER: 내부 배포 번호(index.html의 app.js?v= 숫자와 같게, 배포마다 1씩 올림)
    APP_V: 화면 오른쪽 아래에 보이는 버전. 큰변화.기능추가.수정 (수정 1.0.1, 새 기능 1.1.0, 큰 개편 2.0.0) */
-var APP_VER='79',APP_V='1.0.2';
+var APP_VER='80',APP_V='1.0.3';
 var GH={cfg:store.get('fb.gh',null),sha:{},etag:{},busy:false,status:'',last:null};
 var OPS=GH.cfg?store.get('fb.ops',[]):[];
 var DB=(GH.cfg&&store.get('fb.db',null))||demoDB();
@@ -1014,7 +1014,7 @@ function eventsOn(date,ks,withAdds){
       if(!a||!a.t||!a.title)return;
       var k=a.t+'|'+a.title;
       if(adds[k]){adds[k].who='';return;}
-      adds[k]={kind:'add',text:a.title+' '+t12(a.t),who:kid,min:toMin(a.t)};
+      adds[k]={kind:'add',text:t12(a.t)+' '+a.title,who:kid,min:toMin(a.t)};
     });
   });
   Object.keys(adds).map(function(k){return adds[k];}).sort(function(p,q){return p.min-q.min;}).forEach(function(x){out.push(x);});

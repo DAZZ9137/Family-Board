@@ -1,7 +1,7 @@
 /* 같이체크: 화면 파일을 보관해 두었다가 인터넷이 끊겼을 때만 꺼내 씁니다.
    인터넷이 되면 항상 새 파일을 먼저 받으므로 고친 내용이 늦게 보이지 않습니다.
    가족 데이터와 날씨 요청은 건드리지 않습니다. */
-var CACHE = 'family-board-shell-50';
+var CACHE = 'family-board-shell-51';
 self.addEventListener('install', function () { self.skipWaiting(); });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (keys) {

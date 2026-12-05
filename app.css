@@ -1058,3 +1058,7 @@ select.tsel{width:100%;min-width:0;min-height:max(2.667rem,36px);border:1px soli
 .kid-block h3{display:flex;align-items:center;flex-wrap:wrap;gap:.2rem .5rem}
 .kid-block h3 .tw-btn{margin-left:auto}
 .kb-none{font-family:inherit;font-size:.85rem;font-weight:400;color:var(--ink-soft)}
+/* 당겨서 새로고침 표시 */
+.ptr{position:fixed;left:50%;top:0;z-index:70;transform:translate(-50%,-60px);opacity:0;padding:.45rem .9rem;border-radius:999px;background:#fff;color:var(--ink-soft);font-size:.85rem;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.15);pointer-events:none;white-space:nowrap;transition:opacity .15s}
+.ptr.is-ready{color:#2F6B57}
+.ptr.is-long{background:#2F6B57;color:#fff}

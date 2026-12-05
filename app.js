@@ -53,6 +53,36 @@ function upTimes(root){
 function tpShow(bt){var v=bt.value;bt.textContent=v?t12ap(v):bt.getAttribute('data-blank');bt.classList.toggle('is-empty',!v);bt.setAttribute('aria-label',bt.getAttribute('data-lab')+': '+(v?t12ap(v):'비어 있음'));}
 if(window.MutationObserver)new MutationObserver(function(ms){for(var i=0;i<ms.length;i++)if(ms[i].addedNodes.length){upTimes();return;}}).observe(document.documentElement,{childList:true,subtree:true});
 /* 기간 상자를 누르면 뜨는 날짜 고르기 창 */
+/* 당겨서 새로고침: 맨 위에서 아래로 당겼다 놓으면 짧게는 가족 내용만, 길게는 앱 전체를 새로 받아요(아이폰 홈 화면 앱용) */
+(function(){
+  var y0=null,dy=0,el=null,SHORT=70,LONG=170;
+  function bar(){if(!el){el=document.createElement('div');el.className='ptr';el.setAttribute('aria-hidden','true');document.body.appendChild(el);}return el;}
+  function show(d){var b=bar(),h=Math.min(d,LONG+40);b.style.transform='translate(-50%,'+(h-56)+'px)';b.style.opacity=Math.min(1,d/SHORT);
+    b.textContent=d>=LONG?'놓으면 앱 전체 새로고침':(d>=SHORT?'놓으면 가족 내용 새로 받기 · 더 당기면 전체':'당겨서 새로 받기');b.classList.toggle('is-long',d>=LONG);b.classList.toggle('is-ready',d>=SHORT);}
+  function hide(){if(el){el.style.transform='translate(-50%,-60px)';el.style.opacity=0;}}
+  document.addEventListener('touchstart',function(e){
+    y0=null;dy=0;
+    if(e.touches.length!==1||window.scrollY>0||state.modal||TP||DP)return;
+    if(e.target.closest&&e.target.closest('.wheel,.modal,.tp-wrap,input,textarea,select,[data-drag]'))return;
+    y0=e.touches[0].clientY;
+  },{passive:true});
+  document.addEventListener('touchmove',function(e){
+    if(y0==null)return;
+    var d=e.touches[0].clientY-y0;
+    if(d<=0||window.scrollY>0){dy=0;hide();return;}
+    dy=d*0.6;show(dy);
+  },{passive:true});
+  document.addEventListener('touchend',function(){
+    if(y0==null)return;var d=dy;y0=null;dy=0;hide();
+    if(d>=LONG){toast('앱 전체를 새로고침해요.');
+      (window.caches?caches.keys().then(function(k){return Promise.all(k.map(function(x){return caches.delete(x);}));}):Promise.resolve())
+        .then(function(){setTimeout(function(){location.reload();},300);},function(){location.reload();});}
+    else if(d>=SHORT){
+      if(!GH.cfg){renderAll(true);toast('새로 받았어요.');return;}
+      syncNow().then(function(){renderAll(true);toast(GH.status==='auth'?'구글 연결이 끝났어요. 화면을 한 번 눌러 다시 연결해 주세요.':'가족 내용을 새로 받았어요.');},function(){toast('새로 받지 못했어요. 인터넷 연결을 확인해 주세요.');});
+    }
+  },{passive:true});
+})();
 var DP=null;
 function dpOpen(which){
   var r=state.rngNow||{from:ymd(today()),to:''},cur=which==='to'?(r.to||r.from):r.from;
@@ -424,7 +454,7 @@ var store={
 };
 /* APP_VER: 내부 배포 번호(index.html의 app.js?v= 숫자와 같게, 배포마다 1씩 올림)
    APP_V: 화면 오른쪽 아래에 보이는 버전. 큰변화.기능추가.수정 (수정 1.0.1, 새 기능 1.1.0, 큰 개편 2.0.0) */
-var APP_VER='90',APP_V='1.2.7';
+var APP_VER='91',APP_V='1.3.0';
 var GH={cfg:store.get('fb.gh',null),sha:{},etag:{},busy:false,status:'',last:null};
 var OPS=GH.cfg?store.get('fb.ops',[]):[];
 var DB=(GH.cfg&&store.get('fb.db',null))||demoDB();

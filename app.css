@@ -969,3 +969,8 @@ button.nb-time{appearance:none;display:inline-flex;align-items:center;gap:.35rem
   .gform{grid-template-columns:minmax(15rem,1.5fr) minmax(0,1fr) minmax(0,1fr)}
 }
 .gc-d{white-space:nowrap}
+/* 맨 아래 오른쪽: 시간 바꿔 보기, 화면 크기, 버전 순서 */
+.proto-tools label[for="time-preview"]{margin-left:auto}
+.proto-tools:not([hidden]) ~ .ver{margin-left:0}
+.proto-right{margin-left:auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:.4rem .933rem}
+.proto-right .proto-tools label[for="time-preview"],.proto-right .ver{margin-left:0}

@@ -52,6 +52,47 @@ function upTimes(root){
 }
 function tpShow(bt){var v=bt.value;bt.textContent=v?t12ap(v):bt.getAttribute('data-blank');bt.classList.toggle('is-empty',!v);bt.setAttribute('aria-label',bt.getAttribute('data-lab')+': '+(v?t12ap(v):'비어 있음'));}
 if(window.MutationObserver)new MutationObserver(function(ms){for(var i=0;i<ms.length;i++)if(ms[i].addedNodes.length){upTimes();return;}}).observe(document.documentElement,{childList:true,subtree:true});
+/* 기간 상자를 누르면 뜨는 날짜 고르기 창 */
+var DP=null;
+function dpOpen(which){
+  var r=state.rngNow||{from:ymd(today()),to:''},cur=which==='to'?(r.to||r.from):r.from;
+  DP={which:which,from:r.from,to:r.to,pick:cur,cal:cur.slice(0,7)};
+  var o=document.getElementById('dp');if(!o){o=document.createElement('div');o.id='dp';o.className='tp-wrap';document.body.appendChild(o);}
+  o.hidden=false;dpDraw();var ok=document.getElementById('dp-ok');if(ok)ok.focus();
+}
+function dpDraw(){
+  var o=document.getElementById('dp'),p=DP.cal.split('-'),y=+p[0],mo=+p[1]-1,first=new Date(y,mo,1),n=new Date(y,mo+1,0).getDate(),t0=ymd(today()),h='';
+  for(var i=0;i<first.getDay();i++)h+='<span></span>';
+  for(var d=1;d<=n;d++){var k=ymd(new Date(y,mo,d)),dis=DP.which==='to'&&k<DP.from,inr=DP.which==='to'&&k>DP.from&&k<DP.pick;
+    h+='<button type="button" class="gc-d'+(k===DP.pick?' on':'')+(inr?' in':'')+(k===t0?' is-today':'')+'" data-act="dp-pick" data-v="'+k+'"'+(dis?' disabled':'')+' aria-pressed="'+(k===DP.pick)+'">'+d+'</button>';}
+  var pk=fromYmd(DP.pick);
+  o.innerHTML='<div class="tp-box dp-box" role="dialog" aria-modal="true" aria-label="'+(DP.which==='to'?'끝 날':'시작 날')+' 고르기">'
+    +'<p class="tp-title">'+(DP.which==='to'?'끝 날':'시작 날')+' 고르기</p><p class="dp-sel">'+fmtMD(pk)+'('+DOW[pk.getDay()]+')</p>'
+    +'<div class="gc-top"><button type="button" class="gc-mv" data-act="dp-mv" data-v="-1" aria-label="이전 달">‹</button><b>'+y+'년 '+(mo+1)+'월</b><button type="button" class="gc-mv" data-act="dp-mv" data-v="1" aria-label="다음 달">›</button></div>'
+    +'<div class="gc-grid">'+DOW.map(function(w){return '<span class="gc-w">'+w+'</span>';}).join('')+h+'</div>'
+    +'<div class="row-btns end">'+(DP.which==='to'?'<button type="button" class="btn" data-act="dp-one">하루로</button>':'')+'<button type="button" class="btn" data-act="dp-cancel">취소</button><button type="button" class="btn btn-primary" data-act="dp-ok" id="dp-ok">확인</button></div></div>';
+}
+function dpClose(){var o=document.getElementById('dp');if(o){o.hidden=true;o.innerHTML='';}var w=DP&&DP.which;DP=null;var b=document.getElementById(w==='to'?'ev-to-box':'ev-from-box');if(b)b.focus();}
+function dpApply(from,to){
+  var f=fromYmd(from);dpClose();
+  state.rng={from:from,to:to&&to>from?to:''};state.selDay=from;state.month=new Date(f.getFullYear(),f.getMonth(),1);renderAll(true);
+  var b=document.getElementById('ev-from-box');if(b)b.scrollIntoView({block:'nearest'});
+}
+document.addEventListener('click',function(e){
+  var o=document.getElementById('dp');
+  if(DP&&o&&e.target===o){dpClose();return;}
+  var b=e.target.closest&&e.target.closest('[data-act^="dp-"]');if(!b)return;
+  e.stopPropagation();
+  var a=b.getAttribute('data-act'),v=b.getAttribute('data-v');
+  if(a==='dp-open'){dpOpen(b.getAttribute('data-which'));return;}
+  if(!DP)return;
+  if(a==='dp-pick'){DP.pick=v;dpDraw();}
+  else if(a==='dp-mv'){var q=DP.cal.split('-');DP.cal=ymd(new Date(+q[0],+q[1]-1+(+v),1)).slice(0,7);dpDraw();}
+  else if(a==='dp-cancel')dpClose();
+  else if(a==='dp-one')dpApply(DP.from,'');
+  else if(a==='dp-ok'){if(DP.which==='to')dpApply(DP.from,DP.pick);else dpApply(DP.pick,DP.to&&DP.to>DP.pick?DP.to:'');}
+},true);
+document.addEventListener('keydown',function(e){if(DP&&e.key==='Escape'){e.stopImmediatePropagation();dpClose();}},true);
 var TP=null;
 function tpOpen(bt){
   var v=bt.value;
@@ -62,18 +103,24 @@ function tpOpen(bt){
   o.hidden=false;tpDraw();var ok=document.getElementById('tp-ok');if(ok)ok.focus();
 }
 function tpDraw(){
-  var o=document.getElementById('tp'),h12=TP.h%12||12,pm=TP.h>=12,mode=TP.mode,face='';
-  for(var i=1;i<=12;i++){
-    var val=mode==='h'?i:(i%12)*5,lab=mode==='h'?i:('0'+val).slice(-2),on=mode==='h'?val===h12:val===TP.m,a=(i*30-90)*Math.PI/180;
-    face+='<button type="button" class="tp-n'+(on?' on':'')+'" data-act="tp-pick" data-v="'+val+'" style="left:'+(50+38*Math.cos(a)).toFixed(2)+'%;top:'+(50+38*Math.sin(a)).toFixed(2)+'%" aria-pressed="'+on+'">'+lab+'</button>';
+  var o=document.getElementById('tp'),mode=TP.mode,face='',ang,inner=false,i,a;
+  function btn(val,lab,r,deg,on,cls){a=(deg-90)*Math.PI/180;return '<button type="button" class="tp-n'+(cls||'')+(on?' on':'')+'" data-act="tp-pick" data-v="'+val+'" style="left:'+(50+r*Math.cos(a)).toFixed(2)+'%;top:'+(50+r*Math.sin(a)).toFixed(2)+'%" aria-pressed="'+on+'">'+lab+'</button>';}
+  if(mode==='h'){
+    /* 바깥 줄 1~12시, 안쪽 줄 13~00시 */
+    for(i=1;i<=12;i++)face+=btn(i,i,40,i*30,TP.h===i);
+    for(i=1;i<=12;i++){var hv=i===12?0:i+12;face+=btn(hv,i===12?'00':hv,26,i*30,TP.h===hv,' is-in');}
+    inner=TP.h===0||TP.h>12;ang=((TP.h%12)||12)*30;
+  }else{
+    for(i=1;i<=12;i++){var mv=(i%12)*5;face+=btn(mv,('0'+mv).slice(-2),40,i*30,mv===TP.m);}
+    ang=(Math.round(TP.m/5)%12||12)*30;
   }
-  var sel=mode==='h'?h12:Math.round(TP.m/5)%12||12,ang=sel*30;
+  var cur=('0'+TP.h).slice(-2)+':'+('0'+TP.m).slice(-2);
   o.innerHTML='<div class="tp-box" role="dialog" aria-modal="true" aria-label="'+esc(TP.el.getAttribute('data-lab')||'시각 고르기')+'">'
     +'<p class="tp-title">'+esc(TP.el.getAttribute('data-blank'))+' 고르기</p>'
-    +'<div class="tp-top"><span class="tp-ap"><button type="button" data-act="tp-ap" data-v="am" aria-pressed="'+!pm+'">오전</button><button type="button" data-act="tp-ap" data-v="pm" aria-pressed="'+pm+'">오후</button></span>'
-    +'<span class="tp-big"><button type="button" data-act="tp-mode" data-v="h" aria-pressed="'+(mode==='h')+'">'+h12+'</button>:<button type="button" data-act="tp-mode" data-v="m" aria-pressed="'+(mode==='m')+'">'+('0'+TP.m).slice(-2)+'</button></span></div>'
-    +'<div class="tp-face"><i class="tp-hand" style="transform:rotate('+ang+'deg)"></i><i class="tp-dot"></i>'+face+'</div>'
-    +'<p class="tp-hint">'+(mode==='h'?'시를 누르면 분으로 넘어가요.':'분을 누른 뒤 "확인"을 눌러요.')+'</p>'
+    +'<div class="tp-top"><span class="tp-ap1">'+ap(cur)+'</span>'
+    +'<span class="tp-big"><button type="button" data-act="tp-mode" data-v="h" aria-pressed="'+(mode==='h')+'">'+TP.h+'</button>:<button type="button" data-act="tp-mode" data-v="m" aria-pressed="'+(mode==='m')+'">'+('0'+TP.m).slice(-2)+'</button></span></div>'
+    +'<div class="tp-face"><i class="tp-hand'+(inner?' is-in':'')+'" style="transform:rotate('+ang+'deg)"></i><i class="tp-dot"></i>'+face+'</div>'
+    +'<p class="tp-hint">'+(mode==='h'?'바깥 줄은 1~12시, 안쪽 줄은 13~00시예요. 시를 누르면 분으로 넘어가요.':'분을 누른 뒤 "확인"을 눌러요.')+'</p>'
     +'<div class="row-btns end"><button type="button" class="btn" data-act="tp-clear">비우기</button><button type="button" class="btn" data-act="tp-cancel">취소</button><button type="button" class="btn btn-primary" data-act="tp-ok" id="tp-ok">확인</button></div></div>';
 }
 function tpClose(){var o=document.getElementById('tp');if(o){o.hidden=true;o.innerHTML='';}var el=TP&&TP.el;TP=null;if(el&&document.body.contains(el))el.focus();}
@@ -86,8 +133,7 @@ document.addEventListener('click',function(e){
   e.stopPropagation();
   if(a==='tp-open'){tpOpen(b);return;}
   if(!TP)return;
-  if(a==='tp-pick'){if(TP.mode==='h'){var hh=+v%12;TP.h=TP.h>=12?hh+12:hh;TP.mode='m';}else TP.m=+v;tpDraw();}
-  else if(a==='tp-ap'){TP.h=v==='pm'?(TP.h%12)+12:TP.h%12;tpDraw();}
+  if(a==='tp-pick'){if(TP.mode==='h'){TP.h=+v;TP.mode='m';}else TP.m=+v;tpDraw();}
   else if(a==='tp-mode'){TP.mode=v;tpDraw();}
   else if(a==='tp-cancel')tpClose();
   else if(a==='tp-clear')tpSet('');
@@ -378,7 +424,7 @@ var store={
 };
 /* APP_VER: 내부 배포 번호(index.html의 app.js?v= 숫자와 같게, 배포마다 1씩 올림)
    APP_V: 화면 오른쪽 아래에 보이는 버전. 큰변화.기능추가.수정 (수정 1.0.1, 새 기능 1.1.0, 큰 개편 2.0.0) */
-var APP_VER='83',APP_V='1.2.0';
+var APP_VER='85',APP_V='1.2.2';
 var GH={cfg:store.get('fb.gh',null),sha:{},etag:{},busy:false,status:'',last:null};
 var OPS=GH.cfg?store.get('fb.ops',[]):[];
 var DB=(GH.cfg&&store.get('fb.db',null))||demoDB();
@@ -1994,9 +2040,11 @@ function dayDetail(date,ks){
     +'<div><label for="ev-title">일정 이름</label><input type="text" id="ev-title" autocomplete="off" placeholder="예: 겨울방학"></div>'
     +(function(){var r=state.rngNow&&state.rngNow.from===t?state.rngNow:{from:t,to:''},a=fromYmd(r.from),z=r.to?fromYmd(r.to):null;
       function md(d){return fmtMD(d)+'('+DOW[d.getDay()]+')';}
-      return '<div class="ev-period"><span class="ev-lab">기간</span><p class="ev-rng" id="ev-rng" aria-live="polite"><b>'+md(a)+'</b>'+(z?' ~ <b>'+md(z)+'</b> <span class="ev-n">'+(Math.round((z-a)/864e5)+1)+'일</span>':' <span class="ev-n">하루</span>')+'</p>'
+      return '<div class="ev-period"><span class="ev-lab">기간 <span class="ev-n" id="ev-rng" aria-live="polite">'+(z?(Math.round((z-a)/864e5)+1)+'일':'하루')+'</span></span><span class="ev-tt ev-days">'
+        +'<button type="button" class="dbox" data-act="dp-open" data-which="from" id="ev-from-box"><small>시작 날</small><b>'+md(a)+'</b></button><span aria-hidden="true">~</span>'
+        +'<button type="button" class="dbox'+(z?'':' is-empty')+'" data-act="dp-open" data-which="to" id="ev-to-box"><small>끝 날</small><b>'+(z?md(z):'하루')+'</b></button></span>'
         +'<input type="hidden" id="ev-from" value="'+r.from+'"><input type="hidden" id="ev-end" value="'+(r.to||'')+'">'
-        +'<p class="hint ev-hint">왼쪽 달력에서 시작 날, 끝 날을 차례로 눌러요. 한 번 더 누르면 새로 골라요.'+(z?' <button type="button" class="btn btn-sm" data-act="rng-one" id="rng-one">하루로</button>':'')+'</p></div>';})()
+        +'<p class="hint ev-hint">왼쪽 달력에서 시작 날, 끝 날을 차례로 누르거나, 위 상자를 눌러 날짜를 골라요.'+(z?' <button type="button" class="btn btn-sm" data-act="rng-one" id="rng-one">하루로</button>':'')+'</p></div>';})()
     +'<div class="ev-time"><label for="ev-t">시간 (비우면 하루 종일)</label><span class="ev-tt"><input type="time" id="ev-t" aria-label="시작 시각"><span aria-hidden="true">~</span><input type="time" id="ev-tend" aria-label="끝나는 시각 (비워도 돼요)"></span></div>'
     +'<div><label for="ev-who">누구</label><select id="ev-who"><option value="">공통</option>'+kids().map(function(k){return '<option value="'+k.id+'">'+esc(k.name)+'</option>';}).join('')+'</select></div>'
     +'<div class="cg-btn"><button type="submit" class="btn btn-primary" id="ev-add">추가</button></div></div><p class="err" id="ev-err" role="alert"></p></form>';

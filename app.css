@@ -1022,3 +1022,21 @@ select.tsel{width:100%;min-width:0;min-height:max(2.667rem,36px);border:1px soli
 .ev-hint{margin:.25rem 0 0}
 .cal-cell.in-rng{background:#E4EFEA}
 .cal-cell.rng-s,.cal-cell.rng-e{background:#CFE3D9}
+/* 기간 상자와 날짜 고르기 창 */
+.ev-days .dbox{flex:1 1 8rem;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:.05rem;padding:.35rem .6rem;border:1px solid var(--rule);border-radius:.5rem;background:#fff;font:inherit;color:var(--ink);text-align:left;cursor:pointer}
+.ev-days .dbox small{font-size:.72rem;color:var(--ink-soft)}
+.ev-days .dbox b{font-size:.98rem;white-space:nowrap}
+.ev-days .dbox.is-empty b{color:var(--ink-soft);font-weight:500}
+.dp-box{width:min(21rem,100%)}
+.dp-sel{margin:0 0 .4rem;font-size:1.4rem;font-weight:700;color:#2F6B57}
+.dp-box .gc-d{min-height:2.3rem}
+.dp-box .gc-d.on{background:#2F6B57;color:#fff}
+.dp-box .gc-d.in{background:#E4EFEA}
+.dp-box .gc-d.is-today{box-shadow:inset 0 0 0 1.5px #2F6B57}
+.dp-box .gc-mv{color:#2F6B57}
+/* 24시간 시계: 안쪽 줄 13~00시 */
+.tp-ap1{font-size:1rem;font-weight:700;color:#2F6B57;background:#E4EFEA;border-radius:.5rem;padding:.3rem .6rem}
+.tp-n.is-in{width:2.1rem;height:2.1rem;font-size:.85rem;color:var(--ink-soft)}
+.tp-n.is-in.on{color:#fff}
+.tp-hand.is-in{top:24%;height:26%}
+.tp-face{width:16rem}

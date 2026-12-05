@@ -121,7 +121,7 @@ function tpDraw(){
     +'<span class="tp-big"><button type="button" data-act="tp-mode" data-v="h" aria-pressed="'+(mode==='h')+'">'+TP.h+'</button>:<button type="button" data-act="tp-mode" data-v="m" aria-pressed="'+(mode==='m')+'">'+('0'+TP.m).slice(-2)+'</button></span></div>'
     +'<div class="tp-face"><i class="tp-hand'+(inner?' is-in':'')+'" style="transform:rotate('+ang+'deg)"></i><i class="tp-dot"></i>'+face+'</div>'
     +'<p class="tp-hint">'+(mode==='h'?'바깥 줄은 1~12시, 안쪽 줄은 13~00시예요. 시를 누르면 분으로 넘어가요.':'분을 누른 뒤 "확인"을 눌러요. 시를 바꾸려면 "시 다시 고르기"나 위의 시 숫자를 눌러요.')+'</p>'
-    +'<div class="row-btns end">'+(mode==='m'?'<button type="button" class="btn tp-back" data-act="tp-mode" data-v="h" id="tp-back">‹ 시 다시 고르기</button>':'')+'<button type="button" class="btn" data-act="tp-clear">'+(/끝/.test(TP.el.getAttribute('data-blank'))?'끝 시각 없음':'시간 지우기')+'</button><button type="button" class="btn" data-act="tp-cancel">취소</button><button type="button" class="btn btn-primary" data-act="tp-ok" id="tp-ok">확인</button></div></div>';
+    +(mode==='m'?'<p class="tp-backrow"><button type="button" class="btn btn-sm tp-back" data-act="tp-mode" data-v="h" id="tp-back">‹ 시 다시 고르기</button></p>':'')+'<div class="row-btns end tp-btns"><button type="button" class="btn tp-clear" data-act="tp-clear">'+(/끝/.test(TP.el.getAttribute('data-blank'))?'끝 시각 없음':'시간 지우기')+'</button><button type="button" class="btn" data-act="tp-cancel">취소</button><button type="button" class="btn btn-primary" data-act="tp-ok" id="tp-ok">확인</button></div></div>';
 }
 function tpClose(){var o=document.getElementById('tp');if(o){o.hidden=true;o.innerHTML='';}var el=TP&&TP.el;TP=null;if(el&&document.body.contains(el))el.focus();}
 function tpSet(v){var el=TP.el;el.value=v;tpShow(el);tpClose();el.dispatchEvent(new Event('change',{bubbles:true}));}
@@ -424,7 +424,7 @@ var store={
 };
 /* APP_VER: 내부 배포 번호(index.html의 app.js?v= 숫자와 같게, 배포마다 1씩 올림)
    APP_V: 화면 오른쪽 아래에 보이는 버전. 큰변화.기능추가.수정 (수정 1.0.1, 새 기능 1.1.0, 큰 개편 2.0.0) */
-var APP_VER='87',APP_V='1.2.4';
+var APP_VER='88',APP_V='1.2.5';
 var GH={cfg:store.get('fb.gh',null),sha:{},etag:{},busy:false,status:'',last:null};
 var OPS=GH.cfg?store.get('fb.ops',[]):[];
 var DB=(GH.cfg&&store.get('fb.db',null))||demoDB();

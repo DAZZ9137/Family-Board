@@ -1045,3 +1045,8 @@ select.tsel{width:100%;min-width:0;min-height:max(2.667rem,36px);border:1px soli
 .tp-big button[aria-pressed="false"]{border-color:var(--rule);background:#fff}
 .tp-box .row-btns{flex-wrap:wrap}
 .tp-back{margin-right:auto}
+/* 시계 창 단추 배치: 지우기는 왼쪽 끝, 취소·확인은 오른쪽 */
+.tp-backrow{margin:.2rem 0 0;text-align:center}
+.tp-backrow .tp-back{margin:0}
+.tp-btns{flex-wrap:nowrap}
+.tp-btns .tp-clear{margin-right:auto;color:#B3403A;border-color:#E8C4C1}

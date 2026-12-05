@@ -304,7 +304,8 @@ function demoDB(){
   notices.a[ymd(nd)]=parseNotice('1. 수학익힘 46~47쪽 풀기\n2.(금)받아쓰기 시험\n3. 내일 리코더 가져오기\n4. 계단에서 뛰지 않아요',nd).items;
   var lm=ymd(new Date(d.getFullYear(),d.getMonth()-1,1)).slice(0,7),lm2=ymd(new Date(d.getFullYear(),d.getMonth()-2,1)).slice(0,7),hist={a:{},b:{}};
   hist.a[lm]={pet:'rabbit',points:34};hist.a[lm2]={pet:'cat',points:22};hist.b[lm]={pet:'bear',points:15};
-  var st={checks:{},rewards:{a:{points:12,stickers:{},care:{},ok:{},month:ymd(d).slice(0,7),history:hist.a},b:{points:4,stickers:{},care:{},ok:{},month:ymd(d).slice(0,7),history:hist.b}}};
+  var st={growth:{a:{},b:{}},checks:{},rewards:{a:{points:12,stickers:{},care:{},ok:{},month:ymd(d).slice(0,7),history:hist.a},b:{points:4,stickers:{},care:{},ok:{},month:ymd(d).slice(0,7),history:hist.b}}};
+  st.growth.a[ymd(d)]={h:128.8,w:25.5};st.growth.b[ymd(d)]={h:123.7,w:24.0};
   /* 이번 달에 지나간 평일에는 스티커가 찍혀 있는 모습 */
   for(var x=new Date(d.getFullYear(),d.getMonth(),1),i=0;ymd(x)<ymd(d);x=addDays(x,1)){
     if(!isSchool(x))continue;
@@ -321,8 +322,9 @@ var store={
   set:function(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}},
   del:function(k){try{localStorage.removeItem(k);}catch(e){}}
 };
-/* 화면 아래에 보이는 버전. index.html의 app.js?v= 숫자와 같게 올려요 */
-var APP_VER='76';
+/* APP_VER: 내부 배포 번호(index.html의 app.js?v= 숫자와 같게, 배포마다 1씩 올림)
+   APP_V: 화면 오른쪽 아래에 보이는 버전. 큰변화.기능추가.수정 (수정 1.0.1, 새 기능 1.1.0, 큰 개편 2.0.0) */
+var APP_VER='77',APP_V='1.0.0';
 var GH={cfg:store.get('fb.gh',null),sha:{},etag:{},busy:false,status:'',last:null};
 var OPS=GH.cfg?store.get('fb.ops',[]):[];
 var DB=(GH.cfg&&store.get('fb.db',null))||demoDB();
@@ -350,6 +352,8 @@ function applyOp(d,op){
   }
   else if(t==='care'){r=prog(d,op.kid);if(!r.month)r.month=op.day.slice(0,7);r.care[op.day]=r.care[op.day]||{};if(!r.care[op.day][op.care]){r.care[op.day][op.care]=1;r.points++;}}
   else if(t==='pet-set'){r=prog(d,op.kid);r.pet=op.pet;}
+  /* 키·몸무게 기록. 날짜마다 하나, 같은 날짜는 덮어씀 */
+  else if(t==='growth'){d.growth=d.growth||{};var gk=d.growth[op.kid]=d.growth[op.kid]||{};if(op.del)delete gk[op.day];else gk[op.day]={h:op.h,w:op.w};}
   else if(t==='pet-new'){
     /* 지난달 펫은 앨범에 넣고, 새 펫은 알부터 */
     r=prog(d,op.kid);
@@ -387,7 +391,7 @@ function applyOp(d,op){
     if(d.roles)Object.keys(d.roles).forEach(function(k){if(d.roles[k]===id)delete d.roles[k];});
   }
   else if(t==='kid-del-n'){delete d[op.id];}
-  else if(t==='kid-del-s'){if(d.rewards)delete d.rewards[op.id];Object.keys(d.checks||{}).forEach(function(k){if(k.indexOf(op.id+'|')===0)delete d.checks[k];});}
+  else if(t==='kid-del-s'){if(d.rewards)delete d.rewards[op.id];if(d.growth)delete d.growth[op.id];Object.keys(d.checks||{}).forEach(function(k){if(k.indexOf(op.id+'|')===0)delete d.checks[k];});}
   else if(t==='reward'){d.rewards=d.rewards||{};d.rewards[op.kid]=d.rewards[op.kid]||{};d.rewards[op.kid][op.field]=op.value;}
   else if(t==='pin'){d.pin=op.hash;d.lock={type:'pin'};}
   else if(t==='pattern'){d.lock={type:'pattern',hash:op.hash};}
@@ -1350,7 +1354,7 @@ function renderSync(){
   else text='연결됨'+(OPS.length?', 보내는 중 '+OPS.length+'건':'');
   if(state.moved&&GH.cfg&&!isDrive()){text='구글 드라이브로 옮겨졌어요.';bad=true;note='가족 내용을 구글 드라이브로 옮겼어요. 이 기기도 이어서 쓰려면 초대받은 구글 계정으로 연결해 주세요. 그 전까지는 보기만 돼요.';}
   if(GH.cfg&&state.noFamily)note='데이터 저장소에 가족 데이터가 아직 없어서 예시가 보여요. 설정에서 가족 데이터 파일을 넣어 주세요.';
-  el.textContent=text+' · 버전 '+APP_VER;el.classList.toggle('is-bad',bad);
+  el.textContent=text;el.classList.toggle('is-bad',bad);$('#ver').textContent='v.'+APP_V;
   b.textContent=note;b.hidden=!note;
   if(note&&state.moved&&GH.cfg&&!isDrive())b.insertAdjacentHTML('beforeend',' <button type="button" class="btn btn-sm btn-primary" data-act="g-moved" id="g-moved">구글로 연결</button>');
   if(note&&GH.status==='auth'&&isDrive())b.insertAdjacentHTML('beforeend',' <button type="button" class="btn btn-sm" data-act="g-again" id="g-again">구글 다시 연결</button>');
@@ -1605,6 +1609,74 @@ function albumBtn(kid,r){
     +(n?'<button type="button" class="btn btn-sm pet-album" data-act="album" data-kid="'+kid+'" id="album-'+kid+'">지난 친구들 '+n+'</button>':'');
 }
 /* 칭찬 스티커는 달마다 새로 시작하고, 지난 달 결과는 여기서 달별로 봅니다 */
+/* ---------- 키·몸무게 기록 창. 넣기·고치기·지우기는 부모용 화면에서만 ---------- */
+var GW={h:{min:40,max:200,u:'cm'},w:{min:5,max:150,u:'kg'}};
+function dotDay(t){return t.replace(/-/g,'.')+'.';}
+function parseDay(v){
+  var m=String(v).trim().match(/^(?:(\d{2,4})\D+)?(\d{1,2})\D+(\d{1,2})\D*$/),d=today();if(!m)return null;
+  var y=m[1]?(+m[1]<100?2000+(+m[1]):+m[1]):d.getFullYear(),x=new Date(y,+m[2]-1,+m[3]);
+  return x.getMonth()===+m[2]-1&&x<=d?ymd(x):null;
+}
+function gCal(m){
+  var p=m.cal.split('-'),y=+p[0],mo=+p[1]-1,first=new Date(y,mo,1),n=new Date(y,mo+1,0).getDate(),t=ymd(today()),h='';
+  for(var i=0;i<first.getDay();i++)h+='<span></span>';
+  for(var dd=1;dd<=n;dd++){var k=ymd(new Date(y,mo,dd));h+='<button type="button" class="gc-d'+(k===m.day?' on':'')+(k===t?' is-today':'')+'" data-act="g-day" data-day="'+k+'"'+(k>t?' disabled':'')+' aria-pressed="'+(k===m.day)+'">'+dd+'</button>';}
+  return '<div class="gc-top"><button type="button" class="gc-mv" data-act="g-cal" data-step="-1" aria-label="이전 달">‹</button><b>'+y+'년 '+(mo+1)+'월</b><button type="button" class="gc-mv" data-act="g-cal" data-step="1" aria-label="다음 달"'+(m.cal>=t.slice(0,7)?' disabled':'')+'>›</button></div>'
+    +'<div class="gc-grid">'+DOW.map(function(w){return '<span class="gc-w">'+w+'</span>';}).join('')+h+'</div>';
+}
+function gWheel(k){
+  var c=GW[k],h='',n=Math.round((c.max-c.min)*10);
+  for(var i=0;i<=n;i++)h+='<div class="wh-i" data-act="g-wv" data-w="'+k+'" data-i="'+i+'">'+n1(c.min+i/10)+'</div>';
+  return '<div class="wheel" id="wheel-'+k+'" data-w="'+k+'" aria-hidden="true"><div class="wh-pad"></div>'+h+'<div class="wh-pad"></div></div>';
+}
+function growthModal(m){
+  var kid=m.kid,par=state.mode==='parent',phone=$('#app').getAttribute('data-form')==='phone',ro=phone?' readonly':'',g=growData(kid),days=Object.keys(g).sort().reverse(),L=growLast(kid),nm=esc(kidOf(kid).name);
+  if(m.day==null){m.day=ymd(today());m.cal=m.day.slice(0,7);m.h=L?L.h:120;m.w=L?L.w:25;m.open='';}
+  var h='<div class="sheet-head"><h2 id="modal-title">'+nm+' 키·몸무게</h2><button type="button" class="btn btn-sm" data-act="modal-close" id="modal-close">닫기</button></div>';
+  if(par){
+    h+='<div class="gform" data-open="'+m.open+'">'
+      +'<div class="gf gf-day"><label for="g-day">날짜</label><div class="gf-in"><input id="g-day" type="text" inputmode="numeric" autocomplete="off" value="'+dotDay(m.day)+'" data-act="g-open" data-p="day"'+ro+'><button type="button" class="gf-tog" data-act="g-open" data-p="day" aria-label="달력 열기">▾</button></div><div class="gp gp-day" id="g-cal">'+gCal(m)+'</div></div>'
+      +['h','w'].map(function(k){return '<div class="gf gf-'+k+'"><label for="g-'+k+'">'+(k==='h'?'키':'몸무게')+' ('+GW[k].u+')</label><div class="gf-in"><input id="g-'+k+'" type="text" inputmode="decimal" autocomplete="off" value="'+n1(m[k])+'" data-act="g-open" data-p="'+k+'"'+ro+'><button type="button" class="gf-tog" data-act="g-open" data-p="'+k+'" aria-label="숫자 고르기 열기">▾</button></div><div class="gp gp-'+k+'">'+gWheel(k)+'</div></div>';}).join('')
+      +'</div><p class="hint g-hint">'+(phone?'칸을 누르면 달력이나 숫자 고르기가 열리고, 한 번 더 누르면 바로 적을 수 있어요. 숫자는 위아래로 밀어서 맞춰요.':'날짜는 달력에서 누르고, 숫자는 위아래로 밀어서 맞춰요. 칸에 바로 적어도 돼요.')+' 처음에는 오늘 날짜와 마지막 기록이 들어 있어요.</p>'
+      +'<p class="err" id="g-err" role="alert"></p><div class="row-btns end"><button type="button" class="btn btn-primary" data-act="g-save" id="g-save">'+(g[m.day]?'이 날짜 기록 바꾸기':'저장')+'</button></div>';
+  }
+  h+='<h3 class="sub g-sub">기록 <span class="sheet-meta">최근이 위</span></h3>';
+  if(!days.length)h+='<p class="hint">아직 기록이 없어요.'+(par?'':' 부모용 화면에서 넣을 수 있어요.')+'</p>';
+  else h+='<table class="gtab"><thead><tr><th scope="col">날짜</th><th scope="col">키</th><th scope="col">몸무게</th><th scope="col" class="g-diff">지난번보다</th>'+(par?'<th scope="col"><span class="sr">고치기</span></th>':'')+'</tr></thead><tbody>'
+    +days.map(function(dk,i){
+      var r=g[dk],o=g[days[i+1]],df=o?((r.h-o.h>=0?'+':'')+n1(r.h-o.h)+'cm / '+(r.w-o.w>=0?'+':'')+n1(r.w-o.w)+'kg'):'첫 기록';
+      return '<tr'+(i===0?' class="is-last"':'')+'><td>'+dotDay(dk)+'</td><td>'+n1(r.h)+'cm</td><td>'+n1(r.w)+'kg</td><td class="g-diff">'+df+'</td>'
+        +(par?'<td class="g-act"><button type="button" class="btn btn-sm" data-act="g-edit" data-day="'+dk+'">고치기</button> <button type="button" class="btn btn-sm'+(m.arm===dk?' btn-danger':'')+'" data-act="g-del" data-day="'+dk+'">'+(m.arm===dk?'정말 지우기':'지우기')+'</button></td>':'')+'</tr>';
+    }).join('')+'</tbody></table>';
+  if(!par&&days.length)h+='<p class="hint">기록은 부모용 화면에서 넣고 고칠 수 있어요.</p>';
+  return h;
+}
+/* 숫자 고르기: 가운데 줄에 멈춘 숫자가 칸에 들어가요 */
+function gIH(el){var it=el.querySelector('.wh-i');return it?it.getBoundingClientRect().height:0;}
+function gSet(k,v,scroll){
+  var c=GW[k],m=state.modal,el=document.getElementById('wheel-'+k);
+  v=Math.min(c.max,Math.max(c.min,Math.round(v*10)/10));m[k]=v;
+  if(!el)return;
+  var i=Math.round((v-c.min)*10),old=el.querySelector('.wh-i.on');if(old)old.classList.remove('on');
+  var it=el.querySelector('[data-i="'+i+'"]');if(it)it.classList.add('on');
+  if(scroll){var ih=gIH(el);if(ih){el._prog=true;el.scrollTop=i*ih;}}
+}
+function gWheels(){
+  ['h','w'].forEach(function(k){
+    var el=document.getElementById('wheel-'+k);if(!el)return;
+    gSet(k,state.modal[k],true);
+    var tm;
+    el.addEventListener('scroll',function(){
+      clearTimeout(tm);tm=setTimeout(function(){
+        if(el._prog){el._prog=false;return;}
+        var ih=gIH(el);if(!ih)return;
+        var v=GW[k].min+Math.round(el.scrollTop/ih)/10,inp=document.getElementById('g-'+k);
+        gSet(k,v,false);if(inp&&state.modal.typing!==k)inp.value=n1(state.modal[k]);
+      },90);
+    },{passive:true});
+  });
+}
+function gRedraw(){var y=$('#modal-box').scrollTop;$('#modal-box').innerHTML=growthModal(state.modal);gWheels();$('#modal-box').scrollTop=y;}
 function stickerModal(kid){
   var r=rw(kid),cur=curMonth(),seen={};
   Object.keys(r.stickers).forEach(function(k){seen[k.slice(0,7)]=1;});seen[cur]=1;
@@ -1648,9 +1720,33 @@ function petPanel(kid){
     +'<button type="button" class="btn btn-sm" data-act="care" data-care="food" data-kid="'+kid+'" id="care-food-'+kid+'"'+(q.canFood&&!off?'':' disabled')+'>'+(egg?'품어 주기':'먹이 주기')+'</button></div></div>'
     +'<div class="pet-side">'+stick+albumBtn(kid,r)+'</div></div></section>';
 }
+/* 이름 줄: 이름, 키·몸무게 버튼, 지금·다음. 화면 폭에 맞춰 fitHeads가 한 줄/두 줄을 정해요 */
+function growData(kid){return ((DB.state.growth||{})[kid])||{};}
+function growLast(kid){var g=growData(kid),ks=Object.keys(g).sort(),k=ks[ks.length-1];return k?{day:k,h:g[k].h,w:g[k].w}:null;}
+function n1(v){return (Math.round(v*10)/10).toFixed(1);}
+function decSplit(v,u){var s=n1(v).split('.');return '<span class="gi">'+s[0]+'</span><span class="gd">.'+s[1]+u+'</span>';}
+function growBtn(kid){
+  var L=growLast(kid),nm=esc(kidOf(kid).name);
+  if(!L)return '<button type="button" class="grow-btn is-empty" data-act="growth" data-kid="'+kid+'" id="grow-'+kid+'" aria-label="'+nm+' 키와 몸무게 기록">키/몸무게</button>';
+  return '<button type="button" class="grow-btn" data-act="growth" data-kid="'+kid+'" id="grow-'+kid+'" aria-label="'+nm+' 키 '+n1(L.h)+'센티미터, 몸무게 '+n1(L.w)+'킬로그램, 기록 보기"><span class="g1">'+n1(L.h)+'cm / '+n1(L.w)+'kg</span><span class="g2" aria-hidden="true">'+decSplit(L.h,'cm')+decSplit(L.w,'kg')+'</span></button>';
+}
+function kidHead(kid){
+  var nn=nowNext(kid);
+  return '<div class="kh"><div class="kh-l"><h2 id="kc-'+kid+'" class="kc-name">'+esc(kidOf(kid).name)+'</h2>'+growBtn(kid)+'</div>'
+    +'<div class="kh-r"><p class="kh-now"><b>지금</b><span>'+esc(nn.text)+(nn.sub?' '+nn.sub:'')+'</span></p><p class="kh-next"><b>다음</b><span>'+(nn.nextTime?nn.nextTime+' ':'')+esc(nn.next)+'</span></p></div></div>';
+}
+function fitHeads(){
+  var phone=$('#app').getAttribute('data-form')==='phone';
+  function over(h){h.classList.add('measure');var o=h.scrollWidth>h.clientWidth+1;h.classList.remove('measure');return o;}
+  document.querySelectorAll('.kh').forEach(function(h){
+    h.className='kh'+(phone?' b2 n2':'');
+    if(!phone&&over(h))h.classList.add('n2');
+    if(over(h))h.classList.add('wrap');
+  });
+}
 function homeKid(kid){
   var ph=phaseOf(kid),f=FOCUS[ph],order=panelOrder(ph,kid),yn=ph!=='morning'&&preOut(kid)?prevNoticeHTML(kid):'';
-  return '<div class="home" data-kid="'+kid+'" data-phase="'+ph+'" data-focus="'+f.join(' ')+'">'+(yn?'<div class="yn-top">'+yn+'</div>':'')+'<div class="panels" data-n="'+order.length+'" style="--cols:'+order.map(function(n){return f.indexOf(n)>=0?'minmax(0,1.2fr)':'minmax(0,1fr)';}).join(' ')+'">'
+  return '<div class="home" data-kid="'+kid+'" data-phase="'+ph+'" data-focus="'+f.join(' ')+'"><section class="kid-strip" aria-labelledby="kc-'+kid+'">'+kidHead(kid)+'</section>'+(yn?'<div class="yn-top">'+yn+'</div>':'')+'<div class="panels" data-n="'+order.length+'" style="--cols:'+order.map(function(n){return f.indexOf(n)>=0?'minmax(0,1.2fr)':'minmax(0,1fr)';}).join(' ')+'">'
     +order.map(function(n){return panel(kid,n,'p-'+n+(f.indexOf(n)>=0?' is-focus':''));}).join('')+petPanel(kid)+'</div></div>';
 }
 /* "둘 다" 화면: 두 아이를 나란히. 순서는 오늘 일정, 오늘 할 일, 내일 준비, 알림장, 내일 일정 */
@@ -1678,8 +1774,7 @@ function kidCard(kid){
     if(x.f){grp+=x.h;if(!(secs[i+1]&&secs[i+1].f)){body+='<div class="kc-focus">'+grp+'</div>';grp='';}}
     else body+=x.h;
   });
-  return '<section class="sheet is-accent kc" data-kid="'+kid+'" data-phase="'+ph+'" aria-labelledby="kc-'+kid+'"><div class="sheet-head kc-head"><h2 id="kc-'+kid+'" class="kc-name">'+esc(k.name)+'</h2>'
-    +'<span class="kc-now"><b>지금</b> '+esc(nn.text)+(nn.sub?' '+nn.sub:'')+' <b>다음</b> '+(nn.nextTime?nn.nextTime+' ':'')+esc(nn.next)+'</span></div>'
+  return '<section class="sheet is-accent kc" data-kid="'+kid+'" data-phase="'+ph+'" aria-labelledby="kc-'+kid+'"><div class="sheet-head kc-head">'+kidHead(kid)+'</div>'
     +'<div class="kc-body">'+body+'</div>'
     +'<div class="kc-foot"><p class="kc-reward">'+(d.getMonth()+1)+'월 칭찬 스티커 '+Math.min(monthGoal(d),stickerCount(r,d))+' / '+monthGoal(d)+' · '+(PET_NAME[r.pet]||'강아지')+' '+STAGE_NAME[stageOf(r.points)]+'</p>'
     +'<div class="row-btns"><button type="button" class="btn btn-sm" data-act="detail" data-kid="'+kid+'" id="detail-'+kid+'">'+esc(k.name)+'만 보기</button></div></div></section>';
@@ -2163,7 +2258,7 @@ function screenCard(){
 }
 function connCard(){
   var h='<section class="sheet" aria-labelledby="conn-title"><div class="sheet-head"><h2 id="conn-title">기기 연결</h2><span class="sheet-meta">'+(GH.cfg?(isDrive()?'구글 드라이브':'GitHub')+'에 연결됨':'연결 전')+'</span></div>';
-  h+='<p class="conn-state">앱 버전 '+APP_VER+' <button type="button" class="btn btn-sm" data-act="ver-check" id="ver-check">최신 버전 확인</button></p>';
+  h+='<p class="conn-state">앱 버전 v.'+APP_V+' <button type="button" class="btn btn-sm" data-act="ver-check" id="ver-check">최신 버전 확인</button></p>';
   if(isDrive()){
     var live=GTOK&&GTOK.exp>Date.now();
     h+='<p class="conn-state">가족 내용이 구글 드라이브의 "'+esc(G_NAME)+'" 파일에 저장돼요. '+(live?'지금 연결되어 있어요.':'구글 연결이 끝났어요. 다시 연결해 주세요.')+'</p>';
@@ -2527,7 +2622,7 @@ function topRows(){
    내용이 한 화면을 조금 넘을 때만 넘지 않을 만큼 줄입니다 */
 function fit(){
   var root=document.documentElement,app=$('#app'),w=window.innerWidth,h=window.innerHeight;
-  if(state.modal)return;
+  if(state.modal){fitHeads();return;}
   var shape=w<600?'phone':(h>w*1.08?'tall':'wide'),can=shape!=='phone'&&h>=520&&state.view!=='info';
   var base=shape==='phone'?15:Math.max(15,Math.min(19,Math.min(w,h)*0.0215));
   app.setAttribute('data-form',shape);
@@ -2536,7 +2631,7 @@ function fit(){
   /* 오늘·내일 네 칸은 폭이 넉넉할 때만 한 줄로, 아니면 두 줄씩. "둘 다"는 한 화면에 두 아이가 나란히 */
   app.setAttribute('data-cols',shape==='phone'?1:(w>=1100?4:2));
   app.classList.toggle('is-fit',can);
-  function ok(px){root.style.fontSize=px+'px';topRows();return root.scrollHeight<=h&&root.scrollWidth<=w;}
+  function ok(px){root.style.fontSize=px+'px';topRows();fitHeads();return root.scrollHeight<=h&&root.scrollWidth<=w;}
   if(!can||ok(base))return ok(base);
   /* 줄이더라도 기기 기준 크기의 85%까지만. 그래도 넘치면 기준 크기로 두고 아래로 넘겨 봅니다 */
   var lo=Math.max(13,base*.85),hi=base,mid;
@@ -2640,15 +2735,15 @@ function patSetModal(){
 function openModal(m){
   state.modal=m;state.draft=null;
   if(m.type==='tweak')m.buf=clone(tweakOf(m.kid,fromYmd(m.day),m.kind));
-  $('#modal-box').innerHTML=m.type==='setup'?setupModal(m):m.type==='pin'?pinModal():(m.type==='pat-set'?patSetModal():(m.type==='tweak'?tweakModal(m):(m.type==='ed-ask'?edAskModal():(m.type==='timer'?timerModal():(m.type==='album'?albumModal(m.kid):(m.type==='stickers'?stickerModal(m.kid):noteModal(m.kid)))))));
-  $('#modal-box').setAttribute('data-kid',m.kid||'both');
-  $('#modal').hidden=false;
+  $('#modal-box').innerHTML=m.type==='setup'?setupModal(m):m.type==='pin'?pinModal():(m.type==='pat-set'?patSetModal():(m.type==='tweak'?tweakModal(m):(m.type==='ed-ask'?edAskModal():(m.type==='timer'?timerModal():(m.type==='album'?albumModal(m.kid):(m.type==='stickers'?stickerModal(m.kid):(m.type==='growth'?growthModal(m):noteModal(m.kid))))))));
+  $('#modal-box').setAttribute('data-kid',m.kid||'both');$('#modal').setAttribute('data-type',m.type);
+  $('#modal').hidden=false;if(m.type==='growth')gWheels();
   var f=$('#paste-text')||$('#modal-box input, #modal-box textarea, #modal-box button');if(f)f.focus();
 }
 function closeModal(){
   var m=state.modal;state.modal=null;state.draft=null;$('#modal').hidden=true;$('#modal-box').innerHTML='';
   if(state.dirty)renderAll();
-  var back=m&&(m.type==='pin'?$('#lock-btn'):(m.type==='pat-set'?document.getElementById('pat-set'):(m.type==='timer'?document.getElementById('timer-open'):(m.type==='album'?document.getElementById('album-'+m.kid):(m.type==='stickers'?document.getElementById('sticker-log-'+m.kid):document.getElementById('note-btn-'+m.kid))))));if(back)back.focus();
+  var back=m&&(m.type==='pin'?$('#lock-btn'):(m.type==='pat-set'?document.getElementById('pat-set'):(m.type==='timer'?document.getElementById('timer-open'):(m.type==='album'?document.getElementById('album-'+m.kid):(m.type==='stickers'?document.getElementById('sticker-log-'+m.kid):(m.type==='growth'?document.getElementById('grow-'+m.kid):document.getElementById('note-btn-'+m.kid)))))));if(back)back.focus();
 }
 function renderDraft(){
   var text=$('#paste-text').value,sel=$('#paste-date');
@@ -2929,6 +3024,38 @@ document.addEventListener('click',function(e){
   }
   else if(act==='album'){openModal({type:'album',kid:kid});}
   else if(act==='sticker-log'){openModal({type:'stickers',kid:kid});}
+  else if(act==='growth'){openModal({type:'growth',kid:kid});}
+  else if(act==='g-open'&&state.modal){
+    var gp=b.getAttribute('data-p'),gf=document.querySelector('#modal-box .gform');
+    if(!gf)return;
+    var was=gf.getAttribute('data-open'),nx=b.tagName==='INPUT'?gp:(was===gp?'':gp);
+    if(b.tagName==='INPUT'&&b.readOnly&&was===gp){b.readOnly=false;b.blur();b.focus();b.select();return;}
+    if(b.tagName==='INPUT'&&b.readOnly)b.blur();
+    state.modal.open=nx;gf.setAttribute('data-open',nx);
+    if(nx==='h'||nx==='w')gSet(nx,state.modal[nx],true);
+  }
+  else if(act==='g-cal'&&state.modal){var gc=state.modal.cal.split('-'),gx=new Date(+gc[0],+gc[1]-1+(+b.getAttribute('data-step')),1);state.modal.cal=ymd(gx).slice(0,7);document.getElementById('g-cal').innerHTML=gCal(state.modal);}
+  else if(act==='g-day'&&state.modal){
+    var gm=state.modal;gm.day=b.getAttribute('data-day');$('#g-day').value=dotDay(gm.day);document.getElementById('g-cal').innerHTML=gCal(gm);
+    if($('#app').getAttribute('data-form')==='phone'){gm.open='';document.querySelector('#modal-box .gform').setAttribute('data-open','');}
+    $('#g-save').textContent=growData(gm.kid)[gm.day]?'이 날짜 기록 바꾸기':'저장';
+  }
+  else if(act==='g-wv'&&state.modal){var wk=b.getAttribute('data-w');gSet(wk,GW[wk].min+(+b.getAttribute('data-i'))/10,true);var wi=document.getElementById('g-'+wk);if(wi)wi.value=n1(state.modal[wk]);}
+  else if(act==='g-edit'&&state.modal){var ge=growData(state.modal.kid)[b.getAttribute('data-day')];if(!ge)return;var gd=state.modal;gd.day=b.getAttribute('data-day');gd.cal=gd.day.slice(0,7);gd.h=ge.h;gd.w=ge.w;gd.arm=null;gRedraw();$('#modal-box').scrollTop=0;}
+  else if(act==='g-del'&&state.modal){
+    var gdel=b.getAttribute('data-day'),gs=state.modal;
+    if(gs.arm!==gdel){gs.arm=gdel;gRedraw();return;}
+    gs.arm=null;commit('state',{type:'growth',kid:gs.kid,day:gdel,del:1});state.dirty=true;gRedraw();toast(dotDay(gdel)+' 기록을 지웠어요.');
+  }
+  else if(act==='g-save'&&state.modal){
+    var sm=state.modal,sd=parseDay($('#g-day').value),sh=parseFloat($('#g-h').value),sw=parseFloat($('#g-w').value),er=$('#g-err');
+    if(!sd){er.textContent='날짜를 2026.12.05. 처럼 적어 주세요. 오늘 이후 날짜는 넣을 수 없어요.';return;}
+    if(!(sh>=GW.h.min&&sh<=GW.h.max)){er.textContent='키는 '+GW.h.min+'~'+GW.h.max+'cm 사이로 적어 주세요.';return;}
+    if(!(sw>=GW.w.min&&sw<=GW.w.max)){er.textContent='몸무게는 '+GW.w.min+'~'+GW.w.max+'kg 사이로 적어 주세요.';return;}
+    sm.day=sd;sm.cal=sd.slice(0,7);sm.h=Math.round(sh*10)/10;sm.w=Math.round(sw*10)/10;sm.open='';sm.arm=null;
+    commit('state',{type:'growth',kid:sm.kid,day:sd,h:sm.h,w:sm.w});state.dirty=true;gRedraw();toast(dotDay(sd)+' 기록을 저장했어요.');
+  }
+
   else if(act==='care'){
     var q=dayReward(kid),c=b.getAttribute('data-care');
     if(!(c==='water'?q.canWater:q.canFood))return;
@@ -3042,8 +3169,8 @@ document.addEventListener('click',function(e){
     fetch('index.html?_='+Date.now(),{cache:'no-store'}).then(function(r){return r.text();}).then(function(t){
       var m=t.match(/app\.js\?v=(\d+)/);b.disabled=false;
       if(!m){toast('버전을 확인하지 못했어요.');return;}
-      if(m[1]===APP_VER){toast('최신 버전이에요. (버전 '+APP_VER+')');return;}
-      toast('새 버전('+m[1]+')을 받아요. 잠시 뒤 새로고침돼요.');
+      if(m[1]===APP_VER){toast('최신 버전이에요. (v.'+APP_V+')');return;}
+      toast('새 버전을 받아요. 잠시 뒤 새로고침돼요.');
       (window.caches?caches.keys().then(function(k){return Promise.all(k.map(function(x){return caches.delete(x);}));}):Promise.resolve())
         .then(function(){return navigator.serviceWorker?navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){r.unregister();});}):0;})
         .then(function(){setTimeout(function(){location.reload();},800);});
@@ -3122,6 +3249,9 @@ document.addEventListener('submit',function(e){
 });
 
 document.addEventListener('change',function(e){
+  var gid=e.target.id;
+  if(state.modal&&state.modal.type==='growth'&&(gid==='g-h'||gid==='g-w')){state.modal.typing=null;var gv=parseFloat(e.target.value),gk=gid.slice(2);if(gv>=GW[gk].min&&gv<=GW[gk].max){gSet(gk,gv,true);e.target.value=n1(state.modal[gk]);$('#g-err').textContent='';}else $('#g-err').textContent=(gk==='h'?'키는 '+GW.h.min+'~'+GW.h.max+'cm':'몸무게는 '+GW.w.min+'~'+GW.w.max+'kg')+' 사이로 적어 주세요.';return;}
+  if(state.modal&&state.modal.type==='growth'&&gid==='g-day'){var gday=parseDay(e.target.value);if(gday){var gm2=state.modal;gm2.day=gday;gm2.cal=gday.slice(0,7);e.target.value=dotDay(gday);document.getElementById('g-cal').innerHTML=gCal(gm2);$('#g-save').textContent=growData(gm2.kid)[gday]?'이 날짜 기록 바꾸기':'저장';$('#g-err').textContent='';}else $('#g-err').textContent='날짜를 2026.12.05. 처럼 적어 주세요. 오늘 이후 날짜는 넣을 수 없어요.';return;}
   if(e.target&&e.target.getAttribute&&e.target.getAttribute('data-mrole')!==null&&e.target.hasAttribute('data-mrole')){
     commit('family',{type:'member-role',key:e.target.getAttribute('data-mrole'),role:e.target.value});renderAll(true);toast('역할을 바꿨어요.');return;
   }
@@ -3196,6 +3326,7 @@ document.addEventListener('change',function(e){
   }
 });
 document.addEventListener('input',function(e){
+  if(state.modal&&state.modal.type==='growth'&&(e.target.id==='g-h'||e.target.id==='g-w')){state.modal.typing=e.target.id.slice(2);return;}
   var el=e.target,f=el.getAttribute&&el.getAttribute('data-ed'),lf=el.getAttribute&&el.getAttribute('data-lk');
   if(el.id==='paste-text')renderDraft();
   else if((lf==='name'||lf==='url')&&state.lk){state.lk.items[+el.getAttribute('data-i')][lf]=el.value;state.lk.dirty=true;}

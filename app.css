@@ -994,3 +994,31 @@ select.tsel{width:100%;min-width:0;min-height:max(2.667rem,36px);border:1px soli
 .ev-grid > .ev-period,.ev-grid > .ev-time{flex:1 1 100%}
 .ev-period .ev-tt{flex-wrap:wrap}
 .ev-period .ev-tt input{flex:1 1 9.5rem}
+/* 시계 모양 시간 고르기 */
+.tpick{width:100%;min-width:0;min-height:max(2.667rem,36px);border:1px solid var(--rule);border-radius:.5rem;padding:.2rem .6rem;background:#fff;font:inherit;color:var(--ink);text-align:left;cursor:pointer;white-space:nowrap}
+.tpick.is-empty{color:var(--ink-soft)}
+.tp-wrap{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:1rem;background:rgba(23,37,31,.5)}
+.tp-wrap[hidden]{display:none}
+.tp-box{background:var(--paper);border-radius:1rem;padding:1rem;width:min(20rem,100%);box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.tp-title{margin:0 0 .5rem;font-size:.85rem;color:var(--ink-soft)}
+.tp-top{display:flex;align-items:center;justify-content:space-between;gap:.6rem;margin-bottom:.6rem}
+.tp-ap{display:flex;flex-direction:column;gap:.25rem}
+.tp-ap button{min-height:2rem;min-width:3.4rem;border:1px solid var(--rule);border-radius:.5rem;background:#fff;font:inherit;font-size:.9rem}
+.tp-ap button[aria-pressed="true"]{background:#2F6B57;border-color:#2F6B57;color:#fff;font-weight:700}
+.tp-big{font-size:2.6rem;font-weight:700;font-variant-numeric:tabular-nums;color:var(--ink)}
+.tp-big button{border:0;background:none;font:inherit;color:var(--ink-soft);padding:0 .2rem;border-radius:.4rem}
+.tp-big button[aria-pressed="true"]{color:#2F6B57;background:#E4EFEA}
+.tp-face{position:relative;width:15rem;max-width:100%;aspect-ratio:1;margin:0 auto;border-radius:50%;background:#EEF3F0}
+.tp-n{position:absolute;transform:translate(-50%,-50%);width:2.5rem;height:2.5rem;border-radius:50%;border:0;background:none;font:inherit;font-size:1.05rem;color:var(--ink);font-variant-numeric:tabular-nums;z-index:1;cursor:pointer}
+.tp-n.on{background:#2F6B57;color:#fff;font-weight:700}
+.tp-hand{position:absolute;left:50%;top:12%;width:2px;height:38%;background:#2F6B57;transform-origin:50% 100%;margin-left:-1px}
+.tp-dot{position:absolute;left:50%;top:50%;width:.5rem;height:.5rem;margin:-.25rem 0 0 -.25rem;border-radius:50%;background:#2F6B57}
+.tp-hint{margin:.5rem 0 .2rem;font-size:.8rem;color:var(--ink-soft);text-align:center}
+.tp-box .row-btns{margin-top:.4rem}
+/* 기간 고르기 */
+.ev-lab{display:block;font-size:.85rem;margin-bottom:.2rem}
+.ev-rng{margin:0;padding:.45rem .6rem;border:1px solid var(--rule);border-radius:.5rem;background:#fff}
+.ev-n{font-size:.8rem;color:var(--ink-soft);margin-left:.3rem}
+.ev-hint{margin:.25rem 0 0}
+.cal-cell.in-rng{background:#E4EFEA}
+.cal-cell.rng-s,.cal-cell.rng-e{background:#CFE3D9}

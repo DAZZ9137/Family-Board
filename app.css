@@ -1040,3 +1040,8 @@ select.tsel{width:100%;min-width:0;min-height:max(2.667rem,36px);border:1px soli
 .tp-n.is-in.on{color:#fff}
 .tp-hand.is-in{top:24%;height:26%}
 .tp-face{width:16rem}
+/* 시계: 시·분 숫자가 눌리는 단추로 보이게, 시 다시 고르기 */
+.tp-big button{border:1.5px solid transparent;cursor:pointer}
+.tp-big button[aria-pressed="false"]{border-color:var(--rule);background:#fff}
+.tp-box .row-btns{flex-wrap:wrap}
+.tp-back{margin-right:auto}

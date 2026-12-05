@@ -324,7 +324,7 @@ var store={
 };
 /* APP_VER: 내부 배포 번호(index.html의 app.js?v= 숫자와 같게, 배포마다 1씩 올림)
    APP_V: 화면 오른쪽 아래에 보이는 버전. 큰변화.기능추가.수정 (수정 1.0.1, 새 기능 1.1.0, 큰 개편 2.0.0) */
-var APP_VER='80',APP_V='1.0.3';
+var APP_VER='81',APP_V='1.1.0';
 var GH={cfg:store.get('fb.gh',null),sha:{},etag:{},busy:false,status:'',last:null};
 var OPS=GH.cfg?store.get('fb.ops',[]):[];
 var DB=(GH.cfg&&store.get('fb.db',null))||demoDB();
@@ -1928,7 +1928,7 @@ function dayDetail(date,ks){
   }).join('')+'</ul>':'<p class="empty">적어 둔 일정이 없어요.</p>';
   ks.forEach(function(kid){
     var plan=dayPlan(kid,date),sup=extraSupplies(kid,date),st=studyNames(kid,date.getDay());
-    h+='<div class="kid-block" data-kid="'+kid+'"><h3>'+esc(kidOf(kid).name)+'</h3>';
+    h+='<div class="kid-block" data-kid="'+kid+'"><h3>'+esc(kidOf(kid).name)+tweakBtn(kid,date,'day')+'</h3>';
     h+=plan?chips(plan.items,null):'<p class="empty">정해진 일정이 없는 날</p>';
     if(sup.length)h+='<p class="day-supply">준비물: '+sup.map(function(s){return supplyIco(s.text)+esc(s.text);}).join(', ')+'</p>';
     if(st)h+='<p class="day-study">공부: '+esc(st)+'</p>';
@@ -1939,6 +1939,7 @@ function dayDetail(date,ks){
   if(parent)h+='<form class="form ev-form" id="ev-form" data-day="'+t+'"><h3 class="sub">이 날부터 시작하는 일정 추가</h3><div class="ev-grid">'
     +'<div><label for="ev-title">일정 이름</label><input type="text" id="ev-title" autocomplete="off" placeholder="예: 겨울방학"></div>'
     +'<div><label for="ev-end">끝나는 날 (하루면 비워 두기)</label><input type="date" id="ev-end" min="'+t+'"></div>'
+    +'<div class="ev-time"><label for="ev-t">시간 (비우면 하루 종일)</label><span class="ev-tt"><input type="time" id="ev-t" aria-label="시작 시각"><span aria-hidden="true">~</span><input type="time" id="ev-tend" aria-label="끝나는 시각 (비워도 돼요)"></span></div>'
     +'<div><label for="ev-who">누구</label><select id="ev-who"><option value="">공통</option>'+kids().map(function(k){return '<option value="'+k.id+'">'+esc(k.name)+'</option>';}).join('')+'</select></div>'
     +'<div class="cg-btn"><button type="submit" class="btn btn-primary" id="ev-add">추가</button></div></div><p class="err" id="ev-err" role="alert"></p></form>';
   return h+'</section>';
@@ -2725,8 +2726,9 @@ function tweakModal(m){
   }).join('')+'</ul>':'<p class="empty">원래 정해진 것이 없는 날이에요.</p>');
   if(m.kind==='day'){
     h+='<h3 class="sub">이 날만 더할 일정</h3>'+b.add.concat([{}]).map(function(a,i){
-      return '<div class="ed-row"><input type="time" data-tw="t" data-i="'+i+'" value="'+esc(a.t||'')+'" aria-label="시작 시각"><input type="time" data-tw="end" data-i="'+i+'" value="'+esc(a.end||'')+'" aria-label="끝나는 시각"><input type="text" data-tw="title" data-i="'+i+'" value="'+esc(a.title||'')+'" placeholder="무엇" aria-label="일정 이름"><input type="text" data-tw="note" data-i="'+i+'" value="'+esc(a.note||'')+'" placeholder="설명" aria-label="설명"></div>';
-    }).join('')+'<p class="hint">시작 시각과 이름을 적은 줄만 저장돼요.</p>';
+      var del=i<b.add.length?'<button type="button" class="btn btn-sm tw-del" data-act="tw-del" data-i="'+i+'" aria-label="'+esc(a.title||'이 줄')+' 일정 지우기">지우기</button>':'';
+      return '<div class="ed-row'+(del?' has-del':'')+'"><input type="time" data-tw="t" data-i="'+i+'" value="'+esc(a.t||'')+'" aria-label="시작 시각"><input type="time" data-tw="end" data-i="'+i+'" value="'+esc(a.end||'')+'" aria-label="끝나는 시각"><input type="text" data-tw="title" data-i="'+i+'" value="'+esc(a.title||'')+'" placeholder="무엇" aria-label="일정 이름"><input type="text" data-tw="note" data-i="'+i+'" value="'+esc(a.note||'')+'" placeholder="설명" aria-label="설명">'+del+'</div>';
+    }).join('')+'<p class="hint">시작 시각과 이름을 적은 줄만 저장돼요. "지우기"를 누른 뒤 "저장"을 눌러야 지워져요.</p>';
   }else h+='<label for="tw-add">이 날만 더할 것 (쉼표로 여러 개)</label><input type="text" id="tw-add" autocomplete="off" value="'+esc(b.add.join(', '))+'">';
   return h+'<p class="err" id="tw-err" role="alert"></p></div><div class="row-btns end"><button type="button" class="btn tw-go" data-act="ed-open" data-kid="'+m.kid+'" data-w="'+date.getDay()+'" id="ed-open">매주 '+DOW[date.getDay()]+'요일 내용 고치기</button><button type="button" class="btn" data-act="modal-close" id="modal-close">닫기</button><button type="button" class="btn btn-primary" data-act="tweak-save" id="tweak-save">저장</button></div>';
 }
@@ -2939,6 +2941,14 @@ document.addEventListener('click',function(e){
     }else adds=$('#tw-add').value.split(/[,、]/).map(function(x){return x.trim();}).filter(Boolean);
     commit('family',{type:'tweak',kid:tm.kid,day:tm.day,kind:tm.kind,skip:tm.buf.skip.slice(),add:adds});
     closeModal();renderAll();toast(fmtMD(fromYmd(tm.day))+' 하루만 바꿨어요.');
+  }
+  else if(act==='tw-del'&&state.modal&&state.modal.type==='tweak'){
+    var dm=state.modal,rows={};
+    document.querySelectorAll('#modal-box [data-tw]').forEach(function(x){var i=x.getAttribute('data-i');rows[i]=rows[i]||{};rows[i][x.getAttribute('data-tw')]=x.value.trim();});
+    var keep=[],di=+b.getAttribute('data-i');
+    Object.keys(rows).sort(function(p,q){return p-q;}).forEach(function(i){var r=rows[i];if(+i===di)return;if(r.t||r.title){var a={t:r.t||'',title:r.title||''};if(r.end)a.end=r.end;if(r.note)a.note=r.note;keep.push(a);}});
+    dm.buf.add=keep;$('#modal-box').innerHTML=tweakModal(dm);
+    var fb=$('#modal-box [data-tw="title"]');if(fb)fb.focus();
   }
   else if(act==='tw-all'){
     var tb=state.modal.buf,all=[];
@@ -3237,6 +3247,19 @@ document.addEventListener('submit',function(e){
     var title=$('#ev-title').value.trim(),from=e.target.getAttribute('data-day'),to=$('#ev-end').value,ev;
     if(!title){$('#ev-err').textContent='일정 이름을 적어 주세요.';return;}
     if(to&&to<from){$('#ev-err').textContent='끝나는 날이 시작하는 날보다 빨라요.';return;}
+    var et=$('#ev-t').value,ete=$('#ev-tend').value;
+    if(!et&&ete){$('#ev-err').textContent='시작 시각도 골라 주세요.';return;}
+    if(et){
+      /* 시간이 있는 일정은 그날 일정(오늘·내일, 주간)에 끼워 넣어요. 공통이면 모든 아이에게 */
+      var who=$('#ev-who').value,ids=who?[who]:kids().map(function(k){return k.id;}),last=to&&to>from?to:from,n=0;
+      if(ete&&ete<=et){$('#ev-err').textContent='끝나는 시각이 시작보다 늦어야 해요.';return;}
+      if((fromYmd(last)-fromYmd(from))/864e5>61){$('#ev-err').textContent='시간이 있는 일정은 두 달까지만 한 번에 넣을 수 있어요.';return;}
+      for(var dd=fromYmd(from);ymd(dd)<=last;dd=addDays(dd,1)){
+        ids.forEach(function(k){var cur=tweakOf(k,dd,'day'),na={t:et,title:title};if(ete)na.end=ete;
+          commit('family',{type:'tweak',kid:k,day:ymd(dd),kind:'day',skip:cur.skip.slice(),add:cur.add.concat([na])});n++;});
+      }
+      renderAll();toast('"'+t12ap(et)+' '+title+'" 일정을 넣었어요.');return;
+    }
     ev={id:'e'+Date.now(),d:from,t:title};
     if(to&&to>from)ev.end=to;
     if($('#ev-who').value)ev.who=$('#ev-who').value;

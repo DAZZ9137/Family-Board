@@ -974,3 +974,5 @@ button.nb-time{appearance:none;display:inline-flex;align-items:center;gap:.35rem
 .proto-tools:not([hidden]) ~ .ver{margin-left:0}
 .proto-right{margin-left:auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:.4rem .933rem}
 .proto-right .proto-tools label[for="time-preview"],.proto-right .ver{margin-left:0}
+/* 일정 추가 칸: 눌렀을 때 테두리가 위 제목 글씨를 가리지 않게 */
+.ev-grid label{display:block;margin-bottom:.45rem}

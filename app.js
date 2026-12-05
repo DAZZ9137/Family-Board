@@ -324,7 +324,7 @@ var store={
 };
 /* APP_VER: 내부 배포 번호(index.html의 app.js?v= 숫자와 같게, 배포마다 1씩 올림)
    APP_V: 화면 오른쪽 아래에 보이는 버전. 큰변화.기능추가.수정 (수정 1.0.1, 새 기능 1.1.0, 큰 개편 2.0.0) */
-var APP_VER='78',APP_V='1.0.1';
+var APP_VER='79',APP_V='1.0.2';
 var GH={cfg:store.get('fb.gh',null),sha:{},etag:{},busy:false,status:'',last:null};
 var OPS=GH.cfg?store.get('fb.ops',[]):[];
 var DB=(GH.cfg&&store.get('fb.db',null))||demoDB();
@@ -999,7 +999,7 @@ function timing(items,m){
   });
   return {cur:cur,next:next,first:live[0],last:live[live.length-1]};
 }
-function eventsOn(date,ks){
+function eventsOn(date,ks,withAdds){
   var t=ymd(date),out=[],h=holiday(date);
   if(h)out.push({kind:'hol',text:h});
   (fam().calendar||[]).forEach(function(e){
@@ -1007,6 +1007,17 @@ function eventsOn(date,ks){
     if(e.who&&ks.indexOf(e.who)<0)return;
     out.push({kind:'cal',text:e.t,who:e.who||'',start:t===e.d,id:e.id||'',range:e.end&&e.end>e.d?fmtMD(fromYmd(e.d))+' ~ '+fmtMD(fromYmd(e.end)):''});
   });
+  /* 오늘·내일의 "내용수정"으로 그날만 넣은 일정도 달력 칸에 보여요. 두 아이에게 같은 시각·이름이면 하나로 */
+  var adds={};
+  if(withAdds)ks.forEach(function(kid){
+    tweakOf(kid,date,'day').add.forEach(function(a){
+      if(!a||!a.t||!a.title)return;
+      var k=a.t+'|'+a.title;
+      if(adds[k]){adds[k].who='';return;}
+      adds[k]={kind:'add',text:a.title+' '+t12(a.t),who:kid,min:toMin(a.t)};
+    });
+  });
+  Object.keys(adds).map(function(k){return adds[k];}).sort(function(p,q){return p.min-q.min;}).forEach(function(x){out.push(x);});
   /* 같은 날 알림장 항목이 여러 날 알림장에 똑같이 적혀 있으면 한 번만, 부모가 숨긴 항목은 빼요 */
   ks.forEach(function(kid){
     var seen={},hide={};tweakOf(kid,date,'note').skip.forEach(function(x){hide[noteKey(x)]=1;});
@@ -1905,7 +1916,7 @@ function dayView(ks){
 }
 
 /* ---------- 그리기: 월간, 연간 ---------- */
-function evClass(e){return e.kind==='cal'?'ev-cal':(e.kind==='hol'?'ev-hol':'ev-note');}
+function evClass(e){return e.kind==='cal'||e.kind==='add'?'ev-cal':(e.kind==='hol'?'ev-hol':'ev-note');}
 function whoTag(e,ks){return e.who&&ks.length>1?' data-kid="'+e.who+'"':'';}
 function dayDetail(date,ks){
   var evs=eventsOn(date,ks),parent=state.mode==='parent',t=ymd(date);
@@ -1938,7 +1949,7 @@ function monthView(ks){
   var sel=state.selDay&&state.selDay.slice(0,7)===ymd(first).slice(0,7)?state.selDay:(t0.slice(0,7)===ymd(first).slice(0,7)?t0:ymd(first));
   var start=addDays(first,-first.getDay()),last=new Date(first.getFullYear(),first.getMonth()+1,0),weeks=Math.ceil((first.getDay()+last.getDate())/7),cells='';
   for(var i=0;i<weeks*7;i++){
-    var day=addDays(start,i),t=ymd(day),out=day.getMonth()!==first.getMonth(),evs=eventsOn(day,ks),red=day.getDay()===0||holiday(day);
+    var day=addDays(start,i),t=ymd(day),out=day.getMonth()!==first.getMonth(),evs=eventsOn(day,ks,true),red=day.getDay()===0||holiday(day);
     cells+='<button type="button" class="cal-cell'+(out?' is-out':'')+(t===t0?' is-today':'')+'" data-act="cal-day" data-day="'+t+'" id="cal-'+t+'" aria-pressed="'+(t===sel)+'" aria-label="'+fmtFull(day)+(evs.length?', 일정 '+evs.length+'개':'')+'">'
       +'<span class="cal-num'+(red?' is-red':'')+'">'+day.getDate()+'</span><span class="cal-evs">'
       +evs.slice(0,3).map(function(e){return '<span class="cal-ev '+evClass(e)+'"'+whoTag(e,ks)+'>'+(e.kind!=='cal'||e.start||day.getDay()===0||day.getDate()===1?esc(e.text):'&nbsp;')+'</span>';}).join('')

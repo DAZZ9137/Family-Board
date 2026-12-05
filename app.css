@@ -1064,3 +1064,7 @@ select.tsel{width:100%;min-width:0;min-height:max(2.667rem,36px);border:1px soli
 .ptr.is-long{background:#2F6B57;color:#fff}
 /* 아이 화면의 일정 선택(어제·오늘·내일…): 고른 칸은 아이 색을 연하게 */
 #app:not([data-kid="both"]) .tabs button[aria-pressed="true"]{background:var(--kid-tint);background:color-mix(in srgb,var(--kid) 26%,#fff);color:var(--kid-ink);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--kid) 45%,#fff)}
+/* "둘 다" 칸 벽돌 쌓기 */
+.kc-body.measure{align-items:start}
+.kc-body.measure > *,.kc-body.mason > *{margin-top:0 !important}
+.kc-body.mason{grid-auto-rows:4px;row-gap:0;align-items:start}

@@ -454,7 +454,7 @@ var store={
 };
 /* APP_VER: 내부 배포 번호(index.html의 app.js?v= 숫자와 같게, 배포마다 1씩 올림)
    APP_V: 화면 오른쪽 아래에 보이는 버전. 큰변화.기능추가.수정 (수정 1.0.1, 새 기능 1.1.0, 큰 개편 2.0.0) */
-var APP_VER='92',APP_V='1.3.1';
+var APP_VER='93',APP_V='1.3.2';
 var GH={cfg:store.get('fb.gh',null),sha:{},etag:{},busy:false,status:'',last:null};
 var OPS=GH.cfg?store.get('fb.ops',[]):[];
 var DB=(GH.cfg&&store.get('fb.db',null))||demoDB();
@@ -1876,7 +1876,18 @@ function kidHead(kid){
   return '<div class="kh"><div class="kh-l"><h2 id="kc-'+kid+'" class="kc-name">'+esc(kidOf(kid).name)+'</h2>'+growBtn(kid)+'</div>'
     +'<div class="kh-r"><p class="kh-now"><b>지금</b><span>'+esc(nn.text)+(nn.sub?' '+nn.sub:'')+'</span></p><p class="kh-next"><b>다음</b><span>'+(nn.nextTime?nn.nextTime+' ':'')+esc(nn.next)+'</span></p></div></div>';
 }
-function fitHeads(){
+/* "둘 다" 화면: 칸 순서는 그대로, 각 칸을 좌우 중 먼저 비는 쪽 바로 아래에 붙여 빈 공간을 줄여요(벽돌 쌓기) */
+function packKc(){
+  document.querySelectorAll('.kc-body').forEach(function(b){
+    b.classList.remove('mason');[].forEach.call(b.children,function(c){c.style.gridRowEnd='';});
+    if(getComputedStyle(b).gridTemplateColumns.split(' ').length<2)return;
+    b.classList.add('measure');
+    var gap=parseFloat(getComputedStyle(b).rowGap)||8,hs=[].map.call(b.children,function(c){return c.getBoundingClientRect().height;});
+    b.classList.remove('measure');b.classList.add('mason');
+    [].forEach.call(b.children,function(c,i){c.style.gridRowEnd='span '+Math.max(1,Math.ceil((hs[i]+gap)/4));});
+  });
+}
+function fitHeads(){packKc();
   var phone=$('#app').getAttribute('data-form')==='phone';
   function over(h){h.classList.add('measure');var o=h.scrollWidth>h.clientWidth+1;h.classList.remove('measure');return o;}
   document.querySelectorAll('.kh').forEach(function(h){

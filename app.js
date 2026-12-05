@@ -424,7 +424,7 @@ var store={
 };
 /* APP_VER: 내부 배포 번호(index.html의 app.js?v= 숫자와 같게, 배포마다 1씩 올림)
    APP_V: 화면 오른쪽 아래에 보이는 버전. 큰변화.기능추가.수정 (수정 1.0.1, 새 기능 1.1.0, 큰 개편 2.0.0) */
-var APP_VER='89',APP_V='1.2.6';
+var APP_VER='90',APP_V='1.2.7';
 var GH={cfg:store.get('fb.gh',null),sha:{},etag:{},busy:false,status:'',last:null};
 var OPS=GH.cfg?store.get('fb.ops',[]):[];
 var DB=(GH.cfg&&store.get('fb.db',null))||demoDB();
@@ -2025,18 +2025,21 @@ function dayDetail(date,ks){
     var tag=e.kind==='cal'?'일정':(e.kind==='hol'?'공휴일':'알림장');
     return '<li'+whoTag(e,ks)+'><span class="ev-tag '+evClass(e)+'">'+tag+'</span><span>'+esc(e.text)+(e.who&&ks.length>1?' ('+esc(kidOf(e.who).name)+')':'')+(e.range?' <span class="ev-range">'+esc(e.range)+'</span>':'')+'</span>'
       +(parent&&e.id?'<button type="button" class="btn btn-sm" data-act="cal-del" data-id="'+esc(e.id)+'" aria-label="'+esc(e.text)+' 지우기">지우기</button>':'')+'</li>';
-  }).join('')+'</ul>':'<p class="empty">적어 둔 일정이 없어요.</p>';
+  }).join('')+'</ul>':'';
+  /* 행사도 아이 일정도 없는 날만 한 줄로 알려요 */
+  var anyPlan=ks.some(function(k){return !!dayPlan(k,date);});
+  if(!evs.length&&!anyPlan)h+='<p class="empty day-none">일정 없는 날</p>';
   ks.forEach(function(kid){
     var plan=dayPlan(kid,date),sup=extraSupplies(kid,date),st=studyNames(kid,date.getDay());
-    h+='<div class="kid-block" data-kid="'+kid+'"><h3>'+esc(kidOf(kid).name)+tweakBtn(kid,date,'day')+'</h3>';
-    h+=plan?chips(plan.items,null):'<p class="empty">정해진 일정이 없는 날</p>';
+    h+='<div class="kid-block" data-kid="'+kid+'"><h3>'+esc(kidOf(kid).name)+(!plan&&(anyPlan||evs.length)?'<span class="kb-none">일정 없음</span>':'')+tweakBtn(kid,date,'day')+'</h3>';
+    if(plan)h+=chips(plan.items,null);
     if(sup.length)h+='<p class="day-supply">준비물: '+sup.map(function(s){return supplyIco(s.text)+esc(s.text);}).join(', ')+'</p>';
     if(st)h+='<p class="day-study">공부: '+esc(st)+'</p>';
     var chd=choreList(kid,date.getDay()).join(', ');
     if(chd)h+='<p class="day-study">할 일: '+esc(chd)+'</p>';
     h+='</div>';
   });
-  if(parent)h+='<form class="form ev-form" id="ev-form" data-day="'+t+'"><h3 class="sub">일정 추가</h3><div class="ev-grid">'
+  if(parent)h+='<form class="form ev-form" id="ev-form" data-day="'+t+'"><h3 class="sub ev-head"><span aria-hidden="true">＋</span> 일정 추가</h3><div class="ev-grid">'
     +'<div><label for="ev-title">일정 이름</label><input type="text" id="ev-title" autocomplete="off" placeholder="예: 겨울방학"></div>'
     +(function(){var r=state.rngNow&&state.rngNow.from===t?state.rngNow:{from:t,to:''},a=fromYmd(r.from),z=r.to?fromYmd(r.to):null;
       function md(d){return fmtMD(d)+'('+DOW[d.getDay()]+')';}

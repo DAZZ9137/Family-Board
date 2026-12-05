@@ -1050,3 +1050,11 @@ select.tsel{width:100%;min-width:0;min-height:max(2.667rem,36px);border:1px soli
 .tp-backrow .tp-back{margin:0}
 .tp-btns{flex-wrap:nowrap}
 .tp-btns .tp-clear{margin-right:auto;color:#B3403A;border-color:#E8C4C1}
+/* 월간 오른쪽: 보기(위)와 입력(아래 상자)을 색으로 구분, 빈 날은 한 줄 */
+.detail .ev-form{margin-top:.9rem;padding:.7rem .8rem .8rem;border:1.5px solid #9CC3B1;border-radius:.8rem;background:#EEF6F2}
+.detail .ev-form .ev-head{display:flex;align-items:center;gap:.35rem;margin:0 0 .5rem;font-size:1.05rem;font-weight:700;color:#2F6B57}
+.detail .ev-form .ev-head span{display:inline-grid;place-items:center;width:1.4rem;height:1.4rem;border-radius:50%;background:#2F6B57;color:#fff;font-size:.95rem}
+.detail .day-none{margin:.2rem 0 .1rem}
+.kid-block h3{display:flex;align-items:center;flex-wrap:wrap;gap:.2rem .5rem}
+.kid-block h3 .tw-btn{margin-left:auto}
+.kb-none{font-family:inherit;font-size:.85rem;font-weight:400;color:var(--ink-soft)}

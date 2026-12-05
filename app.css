@@ -987,3 +987,10 @@ button.nb-time{appearance:none;display:inline-flex;align-items:center;gap:.35rem
 .ev-tt input{flex:1;min-width:0}
 .kid-block h3 .tw-btn{margin-left:.5rem;vertical-align:middle}
 .ev-tt input{min-height:max(2.667rem,36px)}
+/* 시간 고르기 목록 */
+select.tsel{width:100%;min-width:0;min-height:max(2.667rem,36px);border:1px solid var(--rule);border-radius:.5rem;padding:.2rem .4rem;background:#fff;font:inherit;color:var(--ink)}
+.ev-grid > .ev-period{flex:1 1 17rem}
+.ev-tt input,.ev-tt select{flex:1;min-width:0;min-height:max(2.667rem,36px)}
+.ev-grid > .ev-period,.ev-grid > .ev-time{flex:1 1 100%}
+.ev-period .ev-tt{flex-wrap:wrap}
+.ev-period .ev-tt input{flex:1 1 9.5rem}

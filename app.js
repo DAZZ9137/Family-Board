@@ -40,6 +40,27 @@ function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&am
 function t12(t){var p=t.split(':');return ((+p[0])%12||12)+':'+p[1];}
 function ap(t){return +t.split(':')[0]<12?'오전':'오후';}
 function t12ap(t){return ap(t)+' '+t12(t);}
+/* 시간 칸: 기기 시계 창 대신 "오후 2:00"처럼 고르는 목록(10분 단위). 화면에 시간 칸이 생기면 자동으로 바꿔요 */
+function timeOpts(v,blank){
+  var h='<option value="">'+blank+'</option>',seen=!v;
+  for(var m=300;m<1440;m+=10){
+    var t=('0'+Math.floor(m/60)).slice(-2)+':'+('0'+m%60).slice(-2);
+    if(!seen&&v<t){h+='<option value="'+v+'" selected>'+t12ap(v)+'</option>';seen=true;}
+    h+='<option value="'+t+'"'+(t===v?' selected':'')+'>'+t12ap(t)+'</option>';if(t===v)seen=true;
+  }
+  if(!seen)h+='<option value="'+v+'" selected>'+t12ap(v)+'</option>';
+  return h;
+}
+function upTimes(root){
+  (root||document).querySelectorAll('input[type="time"]').forEach(function(x){
+    var sel=document.createElement('select'),lab=x.getAttribute('aria-label')||'';
+    [].forEach.call(x.attributes,function(a){if(a.name!=='type'&&a.name!=='value'&&a.name!=='min'&&a.name!=='max'&&a.name!=='step')sel.setAttribute(a.name,a.value);});
+    sel.className=(x.className?x.className+' ':'')+'tsel';
+    sel.innerHTML=timeOpts(/^\d\d:\d\d$/.test(x.value)?x.value:'',/끝/.test(lab)?'끝 시각':'시작 시각');
+    x.parentNode.replaceChild(sel,x);
+  });
+}
+if(window.MutationObserver)new MutationObserver(function(ms){for(var i=0;i<ms.length;i++)if(ms[i].addedNodes.length){upTimes();return;}}).observe(document.documentElement,{childList:true,subtree:true});
 function toMin(t){var p=t.split(':');return (+p[0])*60+(+p[1]);}
 function addDays(d,n){var x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()+n);return x;}
 function ymd(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
@@ -324,7 +345,7 @@ var store={
 };
 /* APP_VER: 내부 배포 번호(index.html의 app.js?v= 숫자와 같게, 배포마다 1씩 올림)
    APP_V: 화면 오른쪽 아래에 보이는 버전. 큰변화.기능추가.수정 (수정 1.0.1, 새 기능 1.1.0, 큰 개편 2.0.0) */
-var APP_VER='81',APP_V='1.1.0';
+var APP_VER='82',APP_V='1.1.1';
 var GH={cfg:store.get('fb.gh',null),sha:{},etag:{},busy:false,status:'',last:null};
 var OPS=GH.cfg?store.get('fb.ops',[]):[];
 var DB=(GH.cfg&&store.get('fb.db',null))||demoDB();
@@ -1936,9 +1957,9 @@ function dayDetail(date,ks){
     if(chd)h+='<p class="day-study">할 일: '+esc(chd)+'</p>';
     h+='</div>';
   });
-  if(parent)h+='<form class="form ev-form" id="ev-form" data-day="'+t+'"><h3 class="sub">이 날부터 시작하는 일정 추가</h3><div class="ev-grid">'
+  if(parent)h+='<form class="form ev-form" id="ev-form" data-day="'+t+'"><h3 class="sub">일정 추가</h3><div class="ev-grid">'
     +'<div><label for="ev-title">일정 이름</label><input type="text" id="ev-title" autocomplete="off" placeholder="예: 겨울방학"></div>'
-    +'<div><label for="ev-end">끝나는 날 (하루면 비워 두기)</label><input type="date" id="ev-end" min="'+t+'"></div>'
+    +'<div class="ev-period"><label for="ev-from">기간 (하루면 뒤 칸 비워 두기)</label><span class="ev-tt"><input type="date" id="ev-from" value="'+t+'" aria-label="시작하는 날"><span aria-hidden="true">~</span><input type="date" id="ev-end" min="'+t+'" aria-label="끝나는 날 (비워도 돼요)"></span></div>'
     +'<div class="ev-time"><label for="ev-t">시간 (비우면 하루 종일)</label><span class="ev-tt"><input type="time" id="ev-t" aria-label="시작 시각"><span aria-hidden="true">~</span><input type="time" id="ev-tend" aria-label="끝나는 시각 (비워도 돼요)"></span></div>'
     +'<div><label for="ev-who">누구</label><select id="ev-who"><option value="">공통</option>'+kids().map(function(k){return '<option value="'+k.id+'">'+esc(k.name)+'</option>';}).join('')+'</select></div>'
     +'<div class="cg-btn"><button type="submit" class="btn btn-primary" id="ev-add">추가</button></div></div><p class="err" id="ev-err" role="alert"></p></form>';
@@ -3244,7 +3265,7 @@ document.addEventListener('submit',function(e){
     driveInvite(em).then(function(){commit('family',{type:'member-role',key:em.toLowerCase(),role:nr});gb.disabled=false;$('#g-email').value='';state.invited=em;state.perms=undefined;state.permsErr='';renderAll();toast(em+' 계정을 초대했어요. 아래 초대 링크를 보내 주세요.');},function(x){gb.disabled=false;ge.textContent=x&&x.auth?'구글 연결이 끝났어요. 다시 연결하고 초대해 주세요.':'초대하지 못했어요. 주소를 확인하고 다시 눌러 주세요.';});
   }else if(id==='ev-form'){
     e.preventDefault();
-    var title=$('#ev-title').value.trim(),from=e.target.getAttribute('data-day'),to=$('#ev-end').value,ev;
+    var title=$('#ev-title').value.trim(),from=$('#ev-from').value||e.target.getAttribute('data-day'),to=$('#ev-end').value,ev;
     if(!title){$('#ev-err').textContent='일정 이름을 적어 주세요.';return;}
     if(to&&to<from){$('#ev-err').textContent='끝나는 날이 시작하는 날보다 빨라요.';return;}
     var et=$('#ev-t').value,ete=$('#ev-tend').value;
@@ -3283,6 +3304,7 @@ document.addEventListener('submit',function(e){
 });
 
 document.addEventListener('change',function(e){
+  if(e.target.id==='ev-from'){var ee=$('#ev-end');if(ee){ee.min=e.target.value;if(ee.value&&ee.value<e.target.value)ee.value='';}return;}
   var gid=e.target.id;
   if(state.modal&&state.modal.type==='growth'&&(gid==='g-h'||gid==='g-w')){state.modal.typing=null;var gv=parseFloat(e.target.value),gk=gid.slice(2);if(gv>=GW[gk].min&&gv<=GW[gk].max){gSet(gk,gv,true);e.target.value=n1(state.modal[gk]);$('#g-err').textContent='';}else $('#g-err').textContent=(gk==='h'?'키는 '+GW.h.min+'~'+GW.h.max+'cm':'몸무게는 '+GW.w.min+'~'+GW.w.max+'kg')+' 사이로 적어 주세요.';return;}
   if(state.modal&&state.modal.type==='growth'&&gid==='g-day'){var gday=parseDay(e.target.value);if(gday){var gm2=state.modal;gm2.day=gday;gm2.cal=gday.slice(0,7);e.target.value=dotDay(gday);document.getElementById('g-cal').innerHTML=gCal(gm2);$('#g-save').textContent=growData(gm2.kid)[gday]?'이 날짜 기록 바꾸기':'저장';$('#g-err').textContent='';}else $('#g-err').textContent='날짜를 2026.12.05. 처럼 적어 주세요. 오늘 이후 날짜는 넣을 수 없어요.';return;}

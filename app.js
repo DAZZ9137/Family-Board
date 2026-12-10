@@ -454,7 +454,7 @@ var store={
 };
 /* APP_VER: 내부 배포 번호(index.html의 app.js?v= 숫자와 같게, 배포마다 1씩 올림)
    APP_V: 화면 오른쪽 아래에 보이는 버전. 큰변화.기능추가.수정 (수정 1.0.1, 새 기능 1.1.0, 큰 개편 2.0.0) */
-var APP_VER='93',APP_V='1.3.2';
+var APP_VER='94',APP_V='1.3.3';
 var GH={cfg:store.get('fb.gh',null),sha:{},etag:{},busy:false,status:'',last:null};
 var OPS=GH.cfg?store.get('fb.ops',[]):[];
 var DB=(GH.cfg&&store.get('fb.db',null))||demoDB();
@@ -1498,7 +1498,9 @@ function renderSync(){
   el.textContent=text;el.classList.toggle('is-bad',bad);$('#ver').textContent='v.'+APP_V;
   b.textContent=note;b.hidden=!note;
   if(note&&state.moved&&GH.cfg&&!isDrive())b.insertAdjacentHTML('beforeend',' <button type="button" class="btn btn-sm btn-primary" data-act="g-moved" id="g-moved">구글로 연결</button>');
-  if(note&&GH.status==='auth'&&isDrive())b.insertAdjacentHTML('beforeend',' <button type="button" class="btn btn-sm" data-act="g-again" id="g-again">구글 다시 연결</button>');
+  /* 구글 연결이 끊겼을 때: 짧은 안내와 눈에 띄는 "지금 다시 연결" 버튼 */
+  b.classList.toggle('is-rc',!!(note&&GH.status==='auth'&&isDrive()));
+  if(note&&GH.status==='auth'&&isDrive())b.innerHTML='<div class="rc" role="alert"><span class="rc-ico" aria-hidden="true">⟳</span><div class="rc-tx"><b>구글 연결이 끊겼어요</b><span>1시간마다 한 번 다시 연결해야 해요.'+(OPS.length?' 보낼 것 '+OPS.length+'건 대기 중.':'')+'</span></div><button type="button" class="rc-btn" data-act="g-again" id="g-again"><span>지금</span> <span>다시 연결</span></button></div>';
   /* 처음 연 기기와 초대 링크로 연 기기에는 PIN 없이 바로 누를 수 있는 버튼을 보여 줘요 */
   var invitedHere=state.joinCode&&!(isDrive()&&GH.cfg.fileId===state.joinCode);
   if(invitedHere){

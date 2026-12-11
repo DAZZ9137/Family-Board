@@ -454,7 +454,7 @@ var store={
 };
 /* APP_VER: 내부 배포 번호(index.html의 app.js?v= 숫자와 같게, 배포마다 1씩 올림)
    APP_V: 화면 오른쪽 아래에 보이는 버전. 큰변화.기능추가.수정 (수정 1.0.1, 새 기능 1.1.0, 큰 개편 2.0.0) */
-var APP_VER='96',APP_V='1.4.0';
+var APP_VER='97',APP_V='2.0.0';
 var GH={cfg:store.get('fb.gh',null),sha:{},etag:{},busy:false,status:'',last:null};
 var OPS=GH.cfg?store.get('fb.ops',[]):[];
 var DB=(GH.cfg&&store.get('fb.db',null))||demoDB();
@@ -683,7 +683,7 @@ function isDrive(){return !!(GH.cfg&&GH.cfg.kind==='drive');}
    일반 사용자는 구글 드라이브를 쓰고, 이 방식은 가족 전용 링크(?fire)로 연 기기에만 보여요.
    Firebase 로그인은 기기에 계속 유지되어 1시간마다 끊기지 않고, 바뀐 내용은 다른 기기에 바로 반영돼요.
    읽기·쓰기 허용은 Firebase 데이터베이스 규칙에 적은 가족 구글 계정만 돼요. 아래 설정값은 공개돼도 괜찮은 값이에요. */
-var FB_CFG=null;
+var FB_CFG={apiKey:'AIzaSyDKXVU4QXIHs8j1pKr_sCeVY_YmU564MCE',authDomain:'family-board-0.firebaseapp.com',databaseURL:'https://family-board-0-default-rtdb.asia-southeast1.firebasedatabase.app',projectId:'family-board-0',storageBucket:'family-board-0.firebasestorage.app',messagingSenderId:'144924296553',appId:'1:144924296553:web:aee49e9bd2f310d20129f8'};
 var FB_FAM='main',FB_SDK='https://www.gstatic.com/firebasejs/10.12.2/';
 var fbReady=null,fbUser=null,fbListening=false;
 if(/[?&]fire\b/.test(location.search))store.set('fb.fireok',1);

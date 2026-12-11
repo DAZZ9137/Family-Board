@@ -503,7 +503,7 @@ var store={
 };
 /* APP_VER: 내부 배포 번호(index.html의 app.js?v= 숫자와 같게, 배포마다 1씩 올림)
    APP_V: 화면 오른쪽 아래에 보이는 버전. 큰변화.기능추가.수정 (수정 1.0.1, 새 기능 1.1.0, 큰 개편 2.0.0) */
-var APP_VER='99',APP_V='2.1.1';
+var APP_VER='100',APP_V='2.2.0';
 var GH={cfg:store.get('fb.gh',null),sha:{},etag:{},busy:false,status:'',last:null};
 var OPS=GH.cfg?store.get('fb.ops',[]):[];
 var DB=(GH.cfg&&store.get('fb.db',null))||demoDB();
@@ -737,7 +737,8 @@ var FB_FAM='main',FB_SDK='https://www.gstatic.com/firebasejs/10.12.2/';
 var fbReady=null,fbUser=null,fbListening=false;
 if(/[?&]fire\b/.test(location.search))store.set('fb.fireok',1);
 function isFire(){return !!(GH.cfg&&GH.cfg.kind==='fire');}
-function fireOk(){return !!FB_CFG&&(isFire()||!!store.get('fb.fireok',0));}
+function fireOk(){return !!FB_CFG;}
+function fireSeen(){return isFire()||!!store.get('fb.fireok',0);}
 function fbScript(src){return new Promise(function(ok,no){var s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=function(){no(new Error('script'));};document.head.appendChild(s);});}
 function fbLoad(){
   if(fbReady)return fbReady;
@@ -810,6 +811,18 @@ function fbConnect(moveNow){
     },function(err){GH.cfg=old;throw err;});
   });
 }
+function fbWhy(err){
+  var c=String((err&&err.code)||(err&&err.message)||'');
+  var m='연결하지 못했어요. 인터넷 연결을 확인해 주세요.';
+  if(/popup-closed|cancelled/.test(c))m='로그인 창을 닫았어요. 다시 눌러 주세요.';
+  else if(/popup-blocked/.test(c))m='로그인 창이 막혔어요. 크롬이나 사파리 주소창에서 직접 열어 다시 눌러 주세요.';
+  else if(/unauthorized-domain/.test(c))m='이 주소는 로그인이 허용되지 않았어요. (승인된 도메인 확인 필요)';
+  else if(/network/.test(c))m='인터넷이 불안정해요. 잠시 뒤 다시 눌러 주세요.';
+  else if(/operation-not-supported|web-storage-unsupported/.test(c))m='이 화면에서는 구글 로그인이 막혀요. 크롬이나 사파리에서 주소로 직접 열어 눌러 주세요.';
+  else if(/permission/i.test(c))m='이 구글 계정은 우리 가족 목록에 없어요.';
+  var em=(window.firebase&&firebase.apps.length&&firebase.auth().currentUser&&firebase.auth().currentUser.email)||'';
+  return m+(c?' (오류: '+c.replace(/^auth\//,'').slice(0,40)+(em?' · '+em:'')+')':'');
+}
 function fbCard(){
   if(!fireOk())return '';
   var h='<div class="form g-start fire-box"><h3 class="sub">우리 가족 전용 연결 (Firebase)</h3>';
@@ -823,7 +836,8 @@ function fbCard(){
       +(state.real&&GH.cfg?'<button type="button" class="btn" data-act="fb-move" id="fb-move">'+(state.delArm==='fbmove'?'정말 옮기기 (Firebase 내용을 덮어써요)':'지금 내용을 Firebase로 옮기기')+'</button>':'')+'</div>'
       +'<p class="hint">처음 한 번은 지금 쓰는 기기에서 "지금 내용을 Firebase로 옮기기"를 눌러 주세요. 다른 기기는 "Firebase로 연결"만 누르면 돼요.</p>';
   }
-  return h+'<p class="err" id="fb-err" role="alert"></p></div>';
+  h+='<p class="err" id="fb-err" role="alert"></p></div>';
+  return fireSeen()?h:'<details class="fire-more"><summary>우리 가족이세요? (가족 전용 연결)</summary>'+h+'</details>';
 }
 
 function gLoad(){
@@ -3500,7 +3514,7 @@ document.addEventListener('click',function(e){
       if(how==='redirect')return;
       renderAll(true);toast(how==='moved'?'지금 내용을 Firebase로 옮겼어요. 다른 기기는 "Firebase로 연결"을 눌러 주세요.':'Firebase로 연결했어요.');
     },function(err){
-      var m=err&&err.empty?'Firebase에 아직 가족 내용이 없어요. 지금 쓰는 기기에서 먼저 "지금 내용을 Firebase로 옮기기"를 눌러 주세요.':(err&&err.denied?'이 구글 계정은 우리 가족 목록에 없어서 쓸 수 없어요.':(err&&/popup-closed|cancelled/.test(err.code||'')?'로그인 창을 닫았어요. 다시 눌러 주세요.':'연결하지 못했어요. 인터넷 연결을 확인해 주세요.'));
+      var m=err&&err.empty?'Firebase에 아직 가족 내용이 없어요. 지금 쓰는 기기에서 먼저 "지금 내용을 Firebase로 옮기기"를 눌러 주세요.':(err&&err.denied?'이 구글 계정은 우리 가족 목록에 없어서 쓸 수 없어요.':fbWhy(err));
       var fe2=$('#fb-err');if(fe2)fe2.textContent=m;else toast(m);
       if(err&&err.denied&&window.firebase)firebase.auth().signOut();
     });

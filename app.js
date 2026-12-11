@@ -411,10 +411,10 @@ function secItems(head,body,base){
   var span=h.to?' ('+(h.from.getMonth()+1)+'/'+h.from.getDate()+'~'+(h.to.getMonth()+1)+'/'+h.to.getDate()+')':'';
   var text=(h.title||'안내')+span+(kv.length?' · '+kv.join(' · '):'')+(stars.length?' · '+stars.join(' · '):'');
   var raw=head+(body.length?'\n'+body.join('\n'):'');
-  var items=[{raw:raw,text:text,kind:h.from?'note':'info',date:h.from?ymd(h.from):null,due:null}];
+  var items=[{raw:raw,text:text,kind:h.from?'note':'info',date:h.from?ymd(h.from):null,due:null,sec:1}];
   if(supText&&h.from){
     var d=new Date(h.from),end=h.to||h.from,n=0;
-    while(d<=end&&n<7){items.push({raw:raw,text:supText,kind:'supply',date:ymd(d),due:null});d=addDays(d,1);n++;}
+    while(d<=end&&n<7){items.push({raw:raw,text:supText,kind:'supply',date:ymd(d),due:null,sec:1});d=addDays(d,1);n++;}
   }
   return items;
 }
@@ -503,7 +503,7 @@ var store={
 };
 /* APP_VER: 내부 배포 번호(index.html의 app.js?v= 숫자와 같게, 배포마다 1씩 올림)
    APP_V: 화면 오른쪽 아래에 보이는 버전. 큰변화.기능추가.수정 (수정 1.0.1, 새 기능 1.1.0, 큰 개편 2.0.0) */
-var APP_VER='98',APP_V='2.1.0';
+var APP_VER='99',APP_V='2.1.1';
 var GH={cfg:store.get('fb.gh',null),sha:{},etag:{},busy:false,status:'',last:null};
 var OPS=GH.cfg?store.get('fb.ops',[]):[];
 var DB=(GH.cfg&&store.get('fb.db',null))||demoDB();
@@ -3019,7 +3019,7 @@ function noteModal(kid){
     if(chips)h+='<div class="quick-row"><span class="hint">복사해 올 앱</span>'+chips+'</div>';
     h+='<div class="paste form is-first"><label for="paste-text">'+(n?'알림장을 고쳐 주세요':'하이클래스에서 복사한 글을 여기에 붙여넣으세요')+'</label><textarea id="paste-text" placeholder="1. 받아쓰기 연습&#10;2.(수)받아쓰기 시험&#10;3.독서록 목요일까지 써 오기">'+(n?esc(n.items.map(function(it,i){return (i+1)+'. '+it.raw;}).join('\n')):'')+'</textarea>'
       +'<label for="paste-date">어느 날 알림장인가요</label><select id="paste-date">'+dates.map(function(x){return '<option value="'+x+'"'+(x===day?' selected':'')+'>'+fmtFull(fromYmd(x))+(x===t?' (오늘)':'')+'</option>';}).join('')+'</select>'
-      +'<p class="hint paste-check" id="paste-check" hidden>앱이 자동으로 나눈 초안이에요. 분류(할 일, 준비물, 알아둘 것, 안내만)가 맞는지 확인하고, 틀린 줄은 오른쪽 선택칸에서 고쳐 주세요.</p>'
+      +'<p class="hint paste-check" id="paste-check" hidden>앱이 자동으로 나눈 초안이에요. 줄의 글을 눌러 바로 고치고, 날짜와 분류(할 일, 준비물, 알아둘 것, 안내만)도 바꿀 수 있어요. 필요 없는 줄은 ✕로 지워요.</p>'
       +'<ul class="paste-preview" id="paste-preview"></ul>'
       +'<p class="hint">줄마다 요일과 기한을 읽어서 할 일, 준비물, 알아둘 것으로 나눠요. 잘못 읽은 줄은 저장 전에 바꿀 수 있어요.</p></div>';
   }
@@ -3091,9 +3091,12 @@ function drawDraft(){
   $('#paste-preview').innerHTML=state.draft.items.map(function(it,i){
     var when='';
     if(it.kind==='todo'&&it.due)when=DOW[fromYmd(it.due).getDay()]+'요일까지';
-    else if((it.kind==='note'||it.kind==='supply')&&it.date)when=fmtFull(fromYmd(it.date));
-    return '<li><span>'+esc(it.text)+(when?'<span class="pv-when">'+when+'</span>':'')+'</span>'
-      +'<select id="paste-kind-'+i+'" data-i="'+i+'" aria-label="'+(i+1)+'번 줄 종류">'+opts.map(function(o){return '<option value="'+o[0]+'"'+(o[0]===it.kind?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select></li>';
+    /* 줄마다 글을 바로 고치고, 알아둘 것·준비물은 날짜도 바꾸고, 필요 없는 줄은 지울 수 있어요 */
+    var dated=(it.kind==='note'||it.kind==='supply')&&it.date;
+    return '<li><span class="pv-main"><input type="text" class="pv-text" id="paste-text-'+i+'" data-pi="'+i+'" value="'+esc(it.text)+'" aria-label="'+(i+1)+'번 줄 내용">'
+      +(dated?'<span class="pv-when"><input type="date" class="pv-date" data-di="'+i+'" value="'+it.date+'" aria-label="'+(i+1)+'번 줄 날짜"> '+DOW[fromYmd(it.date).getDay()]+'요일</span>':(when?'<span class="pv-when">'+when+'</span>':''))+'</span>'
+      +'<select id="paste-kind-'+i+'" data-i="'+i+'" aria-label="'+(i+1)+'번 줄 종류">'+opts.map(function(o){return '<option value="'+o[0]+'"'+(o[0]===it.kind?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select>'
+      +'<button type="button" class="pv-del" data-act="draft-del" data-i="'+i+'" aria-label="'+(i+1)+'번 줄 지우기">✕</button></li>';
   }).join('');
   $('#paste-check').hidden=!state.draft.items.length;
   $('#paste-save').disabled=!state.draft.items.length;
@@ -3366,6 +3369,7 @@ document.addEventListener('click',function(e){
   else if(act==='album'){openModal({type:'album',kid:kid});}
   else if(act==='sticker-log'){openModal({type:'stickers',kid:kid});}
   else if(act==='growth'){openModal({type:'growth',kid:kid});}
+  else if(act==='draft-del'&&state.draft){var di=+b.getAttribute('data-i');state.draft.items.splice(di,1);drawDraft();var nx=document.getElementById('paste-text-'+Math.min(di,state.draft.items.length-1));if(nx)nx.focus();else{var pt=$('#paste-text');if(pt)pt.focus();}}
   else if(act==='g-open'&&state.modal){
     var gp=b.getAttribute('data-p'),gf=document.querySelector('#modal-box .gform');
     if(!gf)return;
@@ -3453,7 +3457,15 @@ document.addEventListener('click',function(e){
   }else if(act==='paste-save'){
     if(!state.draft||!state.draft.items.length)return;
     var k2=state.modal.kid,when=state.draft.date;
-    commit('notices',{type:'notice',kid:k2,day:when,items:state.draft.items});
+    /* 꼭지형 줄·고친 줄은 날짜를 앞에 붙인 짧은 글로 남겨요(다시 고칠 때도 같은 날짜·종류로 읽혀요) */
+    var sv=state.draft.items.filter(function(it){return String(it.text||'').trim();}).map(function(it){
+      if(!(it.sec||it.edited||it.kindSet))return it;
+      var o={kind:it.kind,text:it.text.trim(),date:it.date||null,due:it.due||null},md=o.date?'('+(+o.date.slice(5,7))+'/'+(+o.date.slice(8,10))+') ':'';
+      o.raw=o.kind==='supply'?md+'준비물: '+o.text:(o.kind==='note'?md+o.text:o.text);
+      return o;
+    });
+    if(!sv.length)return;
+    commit('notices',{type:'notice',kid:k2,day:when,items:sv});
     closeModal();renderAll();toast(fmtFull(fromYmd(when))+' 알림장으로 저장했어요.');
   }else if(act==='cal-del'){
     commit('family',{type:'cal-del',id:b.getAttribute('data-id')});renderAll();toast('일정을 지웠어요.');
@@ -3673,9 +3685,11 @@ document.addEventListener('change',function(e){
     renderAll(true);
   }else if(el.id==='time-preview'){state.fakeMin=el.value===''?null:+el.value;renderAll();}
   else if(el.id==='paste-date'){if($('#paste-text').value.trim()){state.draft={date:el.value,items:parseNotice($('#paste-text').value,fromYmd(el.value)).items};drawDraft();}}
-  else if(el.matches('select[data-i]')&&state.draft){
+  else if(el.matches('input[data-di]')&&state.draft){
+    var dit=state.draft.items[+el.getAttribute('data-di')];if(dit&&el.value){dit.date=el.value;drawDraft();}
+  }else if(el.matches('select[data-i]')&&state.draft){
     var it=state.draft.items[+el.getAttribute('data-i')];
-    it.kind=el.value;
+    it.kind=el.value;it.kindSet=1;
     if((it.kind==='supply'||it.kind==='note')&&!it.date)it.date=ymd(nextSchool(fromYmd(state.draft.date)));
     drawDraft();
     var again=document.getElementById(el.id);if(again)again.focus();
@@ -3702,6 +3716,7 @@ document.addEventListener('change',function(e){
   }
 });
 document.addEventListener('input',function(e){
+  if(e.target.matches&&e.target.matches('input[data-pi]')&&state.draft){var pit=state.draft.items[+e.target.getAttribute('data-pi')];if(pit){pit.text=e.target.value;pit.edited=1;}return;}
   if(state.modal&&state.modal.type==='growth'&&(e.target.id==='g-h'||e.target.id==='g-w')){state.modal.typing=e.target.id.slice(2);return;}
   var el=e.target,f=el.getAttribute&&el.getAttribute('data-ed'),lf=el.getAttribute&&el.getAttribute('data-lk');
   if(el.id==='paste-text')renderDraft();

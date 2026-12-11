@@ -1094,3 +1094,15 @@ select.tsel{width:100%;min-width:0;min-height:max(2.667rem,36px);border:1px soli
 .nowbar>.nb-date,.nowbar>.nb-time{flex-shrink:0}
 /* 가족 전용 Firebase 연결 */
 .fire-box{border:1.5px solid #F2B766;background:#FFF8EE;border-radius:.8rem;padding:.7rem .8rem}
+/* 알림장 미리보기: 줄마다 고치기·날짜·지우기 */
+.paste-preview li{grid-template-columns:minmax(0,1fr) auto auto}
+.pv-main{min-width:0}
+.pv-text{width:100%;min-width:0;border:1px solid transparent;border-radius:.4rem;padding:.2rem .35rem;background:transparent;font:inherit}
+.pv-text:hover,.pv-text:focus{border-color:var(--rule);background:#fff}
+.pv-when{padding-left:.35rem}
+.pv-date{border:1px solid var(--rule);border-radius:.35rem;padding:.05rem .25rem;font:inherit;font-size:.78rem;color:var(--kid-ink);background:#fff}
+.pv-del{min-width:2.2rem;min-height:2.2rem;border:1px solid var(--rule);border-radius:.5rem;background:#fff;color:#B3403A;font-size:1rem;cursor:pointer}
+.pv-del:active{background:#FDECEC}
+.paste-preview .pv-date{width:auto !important;min-height:0 !important;height:auto;display:inline-block;padding:.1rem .3rem}
+.paste-preview .pv-when{display:flex;align-items:center;gap:.35rem;margin-top:.2rem}
+.paste-preview .pv-text{min-height:0}

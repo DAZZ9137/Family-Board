@@ -503,7 +503,7 @@ var store={
 };
 /* APP_VER: 내부 배포 번호(index.html의 app.js?v= 숫자와 같게, 배포마다 1씩 올림)
    APP_V: 화면 오른쪽 아래에 보이는 버전. 큰변화.기능추가.수정 (수정 1.0.1, 새 기능 1.1.0, 큰 개편 2.0.0) */
-var APP_VER='102',APP_V='2.2.2';
+var APP_VER='103',APP_V='2.2.3';
 var GH={cfg:store.get('fb.gh',null),sha:{},etag:{},busy:false,status:'',last:null};
 var OPS=GH.cfg?store.get('fb.ops',[]):[];
 var DB=(GH.cfg&&store.get('fb.db',null))||demoDB();
@@ -830,6 +830,7 @@ function fbWhy(err){
   var c=String((err&&err.code)||(err&&err.message)||'');
   var m='연결하지 못했어요. 인터넷 연결을 확인해 주세요.';
   if(/popup-closed|cancelled/.test(c))m='로그인 창을 닫았어요. 다시 눌러 주세요.';
+  else if(/invalid-credential|invalid-idp|invalid-oauth/.test(c))m='구글 로그인은 됐지만 Firebase가 허용하지 않았어요. 관리자(DAZZ)가 Firebase 설정에서 로그인 허용 목록을 확인해야 해요.';
   else if(/google\/popup_failed_to_open/.test(c))m='로그인 창이 열리지 못했어요. 잠시 기다렸다가 버튼을 한 번 더 눌러 주세요. 계속 안 되면 아이폰 설정 → 앱 → Safari(또는 Chrome)에서 팝업 차단을 꺼 주세요.';
   else if(/google\/(popup_closed|closed)/.test(c))m='로그인 창을 닫았어요. 다시 눌러 주세요.';
   else if(/popup-blocked/.test(c))m='로그인 창이 막혔어요. 크롬이나 사파리 주소창에서 직접 열어 다시 눌러 주세요.';

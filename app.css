@@ -1107,3 +1107,4 @@ select.tsel{width:100%;min-width:0;min-height:max(2.667rem,36px);border:1px soli
 .paste-preview .pv-when{display:flex;align-items:center;gap:.35rem;margin-top:.2rem}
 .paste-preview .pv-text{min-height:0}
 .fire-more{margin:10px 0}.fire-more>summary{cursor:pointer;color:#5b6b61;font-size:.9em;padding:8px 2px}
+.tabs[hidden]{display:none!important}

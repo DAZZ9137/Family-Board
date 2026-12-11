@@ -503,7 +503,7 @@ var store={
 };
 /* APP_VER: 내부 배포 번호(index.html의 app.js?v= 숫자와 같게, 배포마다 1씩 올림)
    APP_V: 화면 오른쪽 아래에 보이는 버전. 큰변화.기능추가.수정 (수정 1.0.1, 새 기능 1.1.0, 큰 개편 2.0.0) */
-var APP_VER='103',APP_V='2.2.3';
+var APP_VER='104',APP_V='2.2.4';
 var GH={cfg:store.get('fb.gh',null),sha:{},etag:{},busy:false,status:'',last:null};
 var OPS=GH.cfg?store.get('fb.ops',[]):[];
 var DB=(GH.cfg&&store.get('fb.db',null))||demoDB();
@@ -1487,6 +1487,7 @@ function renderTop(){
     var on=t[0]==='yday'?(state.view==='day'&&state.dayDate===yd):(t[0]===state.view||(t[0]==='week'&&state.view==='day'&&state.dayDate!==yd));
     return '<button type="button" data-act="tab" data-view="'+t[0]+'" id="tab-'+t[0]+'" aria-pressed="'+on+'">'+t[1]+'</button>';
   }).join('');
+  $('#tabs').hidden=state.view==='info';
   var lb=$('#lock-btn'),sb=$('#parent-btn');
   lb.innerHTML=icon(parent?'unlock':'lock')+'<span class="lock-role">'+{kid:'아이용',parent:'부모용',home:'보기용'}[ROLE]+'</span>';
   lb.setAttribute('aria-label',parent?'잠그기':'잠금 풀기');lb.setAttribute('title',parent?'잠그기':'잠금 풀기');

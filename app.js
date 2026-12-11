@@ -503,7 +503,7 @@ var store={
 };
 /* APP_VER: 내부 배포 번호(index.html의 app.js?v= 숫자와 같게, 배포마다 1씩 올림)
    APP_V: 화면 오른쪽 아래에 보이는 버전. 큰변화.기능추가.수정 (수정 1.0.1, 새 기능 1.1.0, 큰 개편 2.0.0) */
-var APP_VER='101',APP_V='2.2.1';
+var APP_VER='102',APP_V='2.2.2';
 var GH={cfg:store.get('fb.gh',null),sha:{},etag:{},busy:false,status:'',last:null};
 var OPS=GH.cfg?store.get('fb.ops',[]):[];
 var DB=(GH.cfg&&store.get('fb.db',null))||demoDB();
@@ -749,6 +749,8 @@ function fbLoad(){
   fbReady.catch(function(){fbReady=null;});
   return fbReady;
 }
+function fbPre(){try{fbLoad().catch(function(){});gLoad().catch(function(){});}catch(e){}}
+document.addEventListener('toggle',function(e){if(e.target&&e.target.classList&&e.target.classList.contains('fire-more')&&e.target.open)fbPre();},true);
 function isStandalone(){return !!(navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches));}
 function fbLogin(){
   return fbLoad().then(function(u){
@@ -828,6 +830,7 @@ function fbWhy(err){
   var c=String((err&&err.code)||(err&&err.message)||'');
   var m='연결하지 못했어요. 인터넷 연결을 확인해 주세요.';
   if(/popup-closed|cancelled/.test(c))m='로그인 창을 닫았어요. 다시 눌러 주세요.';
+  else if(/google\/popup_failed_to_open/.test(c))m='로그인 창이 열리지 못했어요. 잠시 기다렸다가 버튼을 한 번 더 눌러 주세요. 계속 안 되면 아이폰 설정 → 앱 → Safari(또는 Chrome)에서 팝업 차단을 꺼 주세요.';
   else if(/google\/(popup_closed|closed)/.test(c))m='로그인 창을 닫았어요. 다시 눌러 주세요.';
   else if(/popup-blocked/.test(c))m='로그인 창이 막혔어요. 크롬이나 사파리 주소창에서 직접 열어 다시 눌러 주세요.';
   else if(/unauthorized-domain/.test(c))m='이 주소는 로그인이 허용되지 않았어요. (승인된 도메인 확인 필요)';
@@ -839,6 +842,7 @@ function fbWhy(err){
 }
 function fbCard(){
   if(!fireOk())return '';
+  if(fireSeen())fbPre();
   var h='<div class="form g-start fire-box"><h3 class="sub">우리 가족 전용 연결 (Firebase)</h3>';
   if(isFire()){
     h+='<p class="conn-state">'+(fbUser?esc(fbUser.email)+' 계정으로 연결되어 있어요. 로그인이 계속 유지되고, 바뀐 내용은 다른 기기에 바로 반영돼요.':'로그인이 풀렸어요. 다시 연결해 주세요.')+'</p>'

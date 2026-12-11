@@ -1092,3 +1092,5 @@ select.tsel{width:100%;min-width:0;min-height:max(2.667rem,36px);border:1px soli
 #app:not(.top-two) .tabs button{flex:0 0 auto;padding:0 .75rem}
 .nowbar>.nb-wx{flex:2 0 auto}
 .nowbar>.nb-date,.nowbar>.nb-time{flex-shrink:0}
+/* 가족 전용 Firebase 연결 */
+.fire-box{border:1.5px solid #F2B766;background:#FFF8EE;border-radius:.8rem;padding:.7rem .8rem}

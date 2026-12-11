@@ -454,7 +454,7 @@ var store={
 };
 /* APP_VER: 내부 배포 번호(index.html의 app.js?v= 숫자와 같게, 배포마다 1씩 올림)
    APP_V: 화면 오른쪽 아래에 보이는 버전. 큰변화.기능추가.수정 (수정 1.0.1, 새 기능 1.1.0, 큰 개편 2.0.0) */
-var APP_VER='95',APP_V='1.3.4';
+var APP_VER='96',APP_V='1.4.0';
 var GH={cfg:store.get('fb.gh',null),sha:{},etag:{},busy:false,status:'',last:null};
 var OPS=GH.cfg?store.get('fb.ops',[]):[];
 var DB=(GH.cfg&&store.get('fb.db',null))||demoDB();
@@ -560,6 +560,7 @@ function ghRepo(){
   return fetch('https://api.github.com/repos/'+GH.cfg.repo,{headers:ghHeaders(),cache:'no-store'}).then(function(r){if(!r.ok)throw ghError(r);return r.json();});
 }
 function ghGet(path,force){
+  if(GH.cfg&&GH.cfg.kind==='fire')return fGet(path);
   if(GH.cfg&&GH.cfg.kind==='drive')return dGet(path,force);
   var extra={};
   if(!force&&GH.etag[path])extra['If-None-Match']=GH.etag[path];
@@ -572,6 +573,7 @@ function ghGet(path,force){
   });
 }
 function ghPut(path,data,msg){
+  if(GH.cfg&&GH.cfg.kind==='fire')return fPut(path,data);
   if(GH.cfg&&GH.cfg.kind==='drive')return dPut(path,data);
   var body={message:msg,content:b64enc(JSON.stringify(data,null,1))};
   if(GH.sha[path])body.sha=GH.sha[path];
@@ -582,13 +584,23 @@ function ghPut(path,data,msg){
   });
 }
 function setStatus(s){GH.status=s;renderSync();if(s==='ok')noteMember();}
-function fail(err){setStatus(err&&err.auth?'auth':(err&&err.denied?'denied':'offline'));}
+function fail(err){setStatus(err&&err.auth?(isFire()?'fauth':'auth'):(err&&err.denied?'denied':'offline'));}
 /* 쌓인 변경을 보냅니다: 최신 내용을 받아 그 위에 적용해서 저장하고, 겹치면 다시 받아 한 번 더 */
 function pump(){
   if(GH.busy||!GH.cfg||!OPS.length)return;
   if(isDrive()&&!(GTOK&&GTOK.exp>Date.now())){setStatus('auth');return;}
+  if(isFire()&&!fbUser){setStatus(fbReady?'fauth':'');fbLoad().then(function(u){if(u){GH.status='ok';fListen();pump();}else setStatus('fauth');},function(){setStatus('offline');});return;}
   GH.busy=true;
   var file=OPS[0].file,tries=0;
+  if(isFire()){
+    var fb0=OPS.filter(function(o){return o.file===file;});
+    fPump(file,fb0).then(function(data){
+      OPS=OPS.filter(function(o){return fb0.indexOf(o)<0;});
+      OPS.forEach(function(o){if(o.file===file)applyOp(data,o.op);});
+      DB[file]=data;GH.last=new Date();persist();GH.busy=false;setStatus('ok');softRender();pump();
+    },function(err){GH.busy=false;fail(err);});
+    return;
+  }
   function attempt(){
     var batch=OPS.filter(function(o){return o.file===file;});
     return ghGet(FILES[file],true).then(function(remote){
@@ -610,6 +622,7 @@ function pump(){
 function syncNow(){
   if(!GH.cfg||GH.busy)return Promise.resolve();
   if(isDrive()&&!(GTOK&&GTOK.exp>Date.now())){setStatus('auth');return Promise.resolve();}
+  if(isFire()&&!fbUser){return fbLoad().then(function(u){if(u){GH.status='ok';fListen();return syncNow();}setStatus('fauth');},function(){setStatus('offline');});}
   GH.busy=true;
   var changed=false;
   return ['family','notices','state'].reduce(function(p,file){
@@ -666,6 +679,104 @@ var G_NAME='같이체크 가족 데이터 (지우지 마세요).json';
 var G_API='https://www.googleapis.com/drive/v3/files';
 var GTOK=store.get('fb.gtok',null),gisReady=null,gtc=null,gWait=null;
 function isDrive(){return !!(GH.cfg&&GH.cfg.kind==='drive');}
+/* ---------- 우리 가족 전용: Firebase 실시간 저장 ----------
+   일반 사용자는 구글 드라이브를 쓰고, 이 방식은 가족 전용 링크(?fire)로 연 기기에만 보여요.
+   Firebase 로그인은 기기에 계속 유지되어 1시간마다 끊기지 않고, 바뀐 내용은 다른 기기에 바로 반영돼요.
+   읽기·쓰기 허용은 Firebase 데이터베이스 규칙에 적은 가족 구글 계정만 돼요. 아래 설정값은 공개돼도 괜찮은 값이에요. */
+var FB_CFG=null;
+var FB_FAM='main',FB_SDK='https://www.gstatic.com/firebasejs/10.12.2/';
+var fbReady=null,fbUser=null,fbListening=false;
+if(/[?&]fire\b/.test(location.search))store.set('fb.fireok',1);
+function isFire(){return !!(GH.cfg&&GH.cfg.kind==='fire');}
+function fireOk(){return !!FB_CFG&&(isFire()||!!store.get('fb.fireok',0));}
+function fbScript(src){return new Promise(function(ok,no){var s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=function(){no(new Error('script'));};document.head.appendChild(s);});}
+function fbLoad(){
+  if(fbReady)return fbReady;
+  fbReady=fbScript(FB_SDK+'firebase-app-compat.js').then(function(){return Promise.all([fbScript(FB_SDK+'firebase-auth-compat.js'),fbScript(FB_SDK+'firebase-database-compat.js')]);}).then(function(){
+    if(!firebase.apps.length)firebase.initializeApp(FB_CFG);
+    return new Promise(function(ok){var first=true;firebase.auth().onAuthStateChanged(function(u){fbUser=u;if(u&&u.email)store.set('fb.ghint',u.email.toLowerCase());if(first){first=false;ok(u);}else if(isFire()){if(u){GH.status='ok';fListen();syncNow();}else setStatus('fauth');}});});
+  });
+  fbReady.catch(function(){fbReady=null;});
+  return fbReady;
+}
+function fbLogin(){
+  return fbLoad().then(function(u){
+    if(u)return u;
+    var p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});
+    return firebase.auth().signInWithPopup(p).then(function(r){fbUser=r.user;return r.user;},function(err){
+      if(err&&(err.code==='auth/popup-blocked'||err.code==='auth/operation-not-supported-in-this-environment'))return firebase.auth().signInWithRedirect(p).then(function(){return null;});
+      throw err;
+    });
+  });
+}
+function fRef(path){return firebase.database().ref('families/'+FB_FAM+'/'+String(path).replace(/\.json$/,''));}
+function fErr(err){var e=new Error('firebase');e.denied=/permission/i.test(String(err&&(err.code||err.message)));e.auth=!fbUser;return e;}
+function fGet(path){
+  if(!fbUser)return Promise.reject(Object.assign(new Error('fauth'),{auth:true}));
+  return fRef(path).get().then(function(s){var v=s.val();return v==null?null:JSON.parse(v);},function(err){throw fErr(err);});
+}
+function fPut(path,data){
+  if(!fbUser)return Promise.reject(Object.assign(new Error('fauth'),{auth:true}));
+  return fRef(path).set(JSON.stringify(data)).catch(function(err){throw fErr(err);});
+}
+/* 쌓인 변경을 한 번에(겹침 없이) 반영 */
+function fPump(file,batch){
+  var out=null;
+  return fRef(FILES[file]).transaction(function(cur){
+    var data=cur?JSON.parse(cur):emptyFile(file);
+    batch.forEach(function(o){applyOp(data,o.op);});
+    out=data;return JSON.stringify(data);
+  }).then(function(r){if(!r.committed)throw new Error('not committed');return out;},function(err){throw fErr(err);});
+}
+/* 다른 기기에서 바뀐 내용을 바로 받기 */
+function fListen(){
+  if(fbListening||!isFire()||!fbUser)return;
+  fbListening=true;
+  ['family','notices','state'].forEach(function(file){
+    fRef(FILES[file]).on('value',function(snap){
+      var v=snap.val();
+      if(OPS.some(function(o){return o.file===file;}))return;
+      if(file==='family'){var was=state.noFamily;state.noFamily=v==null;if(v==null){if(!was)softRender();return;}}
+      if(state.noFamily)return;
+      DB[file]=v==null?emptyFile(file):JSON.parse(v);state.real=true;GH.last=new Date();persist();
+      if(GH.status!=='ok')setStatus('ok');
+      softRender();
+    },function(err){fbListening=false;fail(fErr(err));});
+  });
+}
+function fStop(){if(!fbListening)return;fbListening=false;try{['family','notices','state'].forEach(function(f){fRef(FILES[f]).off();});}catch(e){}}
+/* Firebase로 연결: 이미 가족 내용이 있으면 받아 오고, 없으면 지금 이 기기의 내용을 옮겨 넣어요 */
+function fbConnect(moveNow){
+  return fbLogin().then(function(u){
+    if(!u)return 'redirect';
+    var old=GH.cfg;GH.cfg={kind:'fire',fam:FB_FAM};
+    return fGet(FILES.family).then(function(fam){
+      if(fam&&!moveNow){
+        return Promise.all([fGet(FILES.notices),fGet(FILES.state)]).then(function(r){DB={family:fam,notices:r[0]||emptyFile('notices'),state:r[1]||emptyFile('state')};return 'joined';});
+      }
+      if(!state.real){if(fam)return 'joined';GH.cfg=old;var e=new Error('empty');e.empty=true;throw e;}
+      return fPut(FILES.family,DB.family).then(function(){return fPut(FILES.notices,DB.notices||emptyFile('notices'));}).then(function(){return fPut(FILES.state,DB.state||emptyFile('state'));}).then(function(){return 'moved';});
+    }).then(function(how){
+      store.set('fb.gh',GH.cfg);OPS=[];state.noFamily=false;state.real=true;GH.last=new Date();GH.status='ok';persist();fListen();return how;
+    },function(err){GH.cfg=old;throw err;});
+  });
+}
+function fbCard(){
+  if(!fireOk())return '';
+  var h='<div class="form g-start fire-box"><h3 class="sub">우리 가족 전용 연결 (Firebase)</h3>';
+  if(isFire()){
+    h+='<p class="conn-state">'+(fbUser?esc(fbUser.email)+' 계정으로 연결되어 있어요. 로그인이 계속 유지되고, 바뀐 내용은 다른 기기에 바로 반영돼요.':'로그인이 풀렸어요. 다시 연결해 주세요.')+'</p>'
+      +'<div class="row-btns" style="margin-top:0">'+(fbUser?'':'<button type="button" class="btn btn-sm btn-primary" data-act="fb-connect">다시 연결</button>')
+      +'<button type="button" class="btn btn-sm" data-act="gh-sync">지금 새로 받기</button><button type="button" class="btn btn-sm" data-act="fb-off">'+(state.delArm==='fb'?'정말 끊기':'이 기기 연결 끊기')+'</button></div>';
+  }else{
+    h+='<p class="hint" style="margin:0">가족 구글 계정으로 로그인하면 이 기기는 Firebase로 저장해요. 로그인이 끊기지 않고, 다른 기기에 바로 반영돼요.</p>'
+      +'<div class="row-btns" style="margin-top:0"><button type="button" class="btn btn-primary" data-act="fb-connect" id="fb-connect">Firebase로 연결</button>'
+      +(state.real&&GH.cfg?'<button type="button" class="btn" data-act="fb-move" id="fb-move">'+(state.delArm==='fbmove'?'정말 옮기기 (Firebase 내용을 덮어써요)':'지금 내용을 Firebase로 옮기기')+'</button>':'')+'</div>'
+      +'<p class="hint">처음 한 번은 지금 쓰는 기기에서 "지금 내용을 Firebase로 옮기기"를 눌러 주세요. 다른 기기는 "Firebase로 연결"만 누르면 돼요.</p>';
+  }
+  return h+'<p class="err" id="fb-err" role="alert"></p></div>';
+}
+
 function gLoad(){
   if(gisReady)return gisReady;
   gisReady=new Promise(function(ok,no){
@@ -861,7 +972,7 @@ function driveInvite(email){
 /* 가족 목록: 초대받은 계정이 처음 연결에 성공하면 "접속 확인" 표시를 가족 파일에 한 번만 남겨요(시각과 기기는 남기지 않아요) */
 function noteMember(){
   var em=(store.get('fb.ghint','')||'').toLowerCase();
-  if(!em||!isDrive()||state.noFamily||!DB.state)return;
+  if(!em||!(isDrive()||isFire())||state.noFamily||!DB.state)return;
   if(DB.state.members&&DB.state.members[em])return;
   commit('state',{type:'member',key:em});
 }
@@ -1488,18 +1599,21 @@ function renderSync(){
   var el=$('#sync'),b=$('#banner'),text,bad=false,note='';
   if(!GH.cfg){text='예시 화면';note='예시 화면이에요. 설정(PIN 0000)에서 기기를 연결하면 우리 가족 내용이 보여요.';}
   else if(GH.status==='auth'&&isDrive()){text='구글 연결이 끝났어요.';bad=true;note='구글 로그인은 약 1시간마다 새로 받아야 해요. 화면을 아무 곳이나 한 번 누르면 다시 연결돼요. 안 되면 옆의 "구글 다시 연결"을 눌러 주세요.'+(OPS.length?' 보낼 것 '+OPS.length+'건은 연결되면 보내요.':'');}
+  else if(GH.status==='fauth'&&isFire()){text='로그인이 풀렸어요.';bad=true;note='fire';}
+  else if(GH.status==='denied'&&isFire()){text='이 계정은 쓸 수 없어요.';bad=true;note='이 구글 계정은 우리 가족 목록에 없어요. 설정에서 가족 계정으로 다시 연결해 주세요.';}
   else if(GH.status==='auth'){text='접근 키가 맞지 않아요.';bad=true;note='접근 키가 맞지 않거나 기한이 지났어요. 설정에서 다시 연결해 주세요.';}
   else if(GH.status==='denied'&&isDrive()){text='가족 파일을 열 수 없어요.';bad=true;note='이 구글 계정으로는 가족 파일을 열 수 없어요. 파일이 지워졌거나 초대가 취소됐을 수 있어요.';}
   else if(GH.status==='denied'){text='이 접근 키로는 저장할 수 없어요.';bad=true;note='이 접근 키에 데이터 저장소를 읽고 쓰는 권한이 없어요. 권한을 확인하고 설정에서 다시 연결해 주세요.';}
   else if(GH.status==='offline'){text='연결이 끊겼어요. 마지막으로 받은 내용이에요.'+(OPS.length?' 보낼 것 '+OPS.length+'건':'');bad=true;}
-  else text='연결됨'+(OPS.length?', 보내는 중 '+OPS.length+'건':'');
+  else text=(isFire()?'실시간 연결됨':'연결됨')+(OPS.length?', 보내는 중 '+OPS.length+'건':'');
   if(state.moved&&GH.cfg&&!isDrive()){text='구글 드라이브로 옮겨졌어요.';bad=true;note='가족 내용을 구글 드라이브로 옮겼어요. 이 기기도 이어서 쓰려면 초대받은 구글 계정으로 연결해 주세요. 그 전까지는 보기만 돼요.';}
   if(GH.cfg&&state.noFamily)note='데이터 저장소에 가족 데이터가 아직 없어서 예시가 보여요. 설정에서 가족 데이터 파일을 넣어 주세요.';
   el.textContent=text;el.classList.toggle('is-bad',bad);$('#ver').textContent='v.'+APP_V;
   b.textContent=note;b.hidden=!note;
   if(note&&state.moved&&GH.cfg&&!isDrive())b.insertAdjacentHTML('beforeend',' <button type="button" class="btn btn-sm btn-primary" data-act="g-moved" id="g-moved">구글로 연결</button>');
   /* 구글 연결이 끊겼을 때: 짧은 안내와 눈에 띄는 "지금 다시 연결" 버튼 */
-  b.classList.toggle('is-rc',!!(note&&GH.status==='auth'&&isDrive()));
+  b.classList.toggle('is-rc',!!(note&&((GH.status==='auth'&&isDrive())||note==='fire')));
+  if(note==='fire'){b.hidden=false;b.innerHTML='<div class="rc" role="alert"><span class="rc-ico" aria-hidden="true">⟳</span><div class="rc-tx"><b>로그인이 풀렸어요</b><span>가족 구글 계정으로 한 번만 다시 로그인해 주세요.</span></div><button type="button" class="rc-btn" data-act="fb-connect"><span>지금</span> <span>다시 연결</span></button></div>';}
   if(note&&GH.status==='auth'&&isDrive())b.innerHTML='<div class="rc" role="alert"><span class="rc-ico" aria-hidden="true">⟳</span><div class="rc-tx"><b>구글 연결이 끊겼어요</b><span>1시간마다 한 번 다시 연결해야 해요.'+(OPS.length?' 보낼 것 '+OPS.length+'건 대기 중.':'')+'</span></div><button type="button" class="rc-btn" data-act="g-again" id="g-again"><span>지금</span> <span>다시 연결</span></button></div>';
   /* 처음 연 기기와 초대 링크로 연 기기에는 PIN 없이 바로 누를 수 있는 버튼을 보여 줘요 */
   var invitedHere=state.joinCode&&!(isDrive()&&GH.cfg.fileId===state.joinCode);
@@ -2424,8 +2538,10 @@ function screenCard(){
   return h+'</section>';
 }
 function connCard(){
-  var h='<section class="sheet" aria-labelledby="conn-title"><div class="sheet-head"><h2 id="conn-title">기기 연결</h2><span class="sheet-meta">'+(GH.cfg?(isDrive()?'구글 드라이브':'GitHub')+'에 연결됨':'연결 전')+'</span></div>';
+  var h='<section class="sheet" aria-labelledby="conn-title"><div class="sheet-head"><h2 id="conn-title">기기 연결</h2><span class="sheet-meta">'+(GH.cfg?(isFire()?'Firebase':isDrive()?'구글 드라이브':'GitHub')+'에 연결됨':'연결 전')+'</span></div>';
   h+='<p class="conn-state">앱 버전 v.'+APP_V+' <button type="button" class="btn btn-sm" data-act="ver-check" id="ver-check">최신 버전 확인</button></p>';
+  h+=fbCard();
+  if(isFire())return h+'</section>';
   if(isDrive()){
     var live=GTOK&&GTOK.exp>Date.now();
     h+='<p class="conn-state">가족 내용이 구글 드라이브의 "'+esc(G_NAME)+'" 파일에 저장돼요. '+(live?'지금 연결되어 있어요.':'구글 연결이 끝났어요. 다시 연결해 주세요.')+'</p>';
@@ -3316,6 +3432,21 @@ document.addEventListener('click',function(e){
   }else if(act==='place-clear'){
     if(state.delArm!=='place'){state.delArm='place';b.textContent='정말 지우기';return;}
     state.delArm=null;setPlace(null);toast('동네를 지웠어요.');
+  }else if(act==='fb-connect'||act==='fb-move'){
+    if(act==='fb-move'&&state.delArm!=='fbmove'){state.delArm='fbmove';renderAll(true);return;}
+    state.delArm=null;var fe=$('#fb-err');if(fe)fe.textContent='연결하는 중이에요…';
+    fbConnect(act==='fb-move').then(function(how){
+      if(how==='redirect')return;
+      renderAll(true);toast(how==='moved'?'지금 내용을 Firebase로 옮겼어요. 다른 기기는 "Firebase로 연결"을 눌러 주세요.':'Firebase로 연결했어요.');
+    },function(err){
+      var m=err&&err.empty?'Firebase에 아직 가족 내용이 없어요. 지금 쓰는 기기에서 먼저 "지금 내용을 Firebase로 옮기기"를 눌러 주세요.':(err&&err.denied?'이 구글 계정은 우리 가족 목록에 없어서 쓸 수 없어요.':(err&&/popup-closed|cancelled/.test(err.code||'')?'로그인 창을 닫았어요. 다시 눌러 주세요.':'연결하지 못했어요. 인터넷 연결을 확인해 주세요.'));
+      var fe2=$('#fb-err');if(fe2)fe2.textContent=m;else toast(m);
+      if(err&&err.denied&&window.firebase)firebase.auth().signOut();
+    });
+  }else if(act==='fb-off'){
+    if(state.delArm!=='fb'){state.delArm='fb';renderAll(true);return;}
+    state.delArm=null;fStop();if(window.firebase&&firebase.apps.length)firebase.auth().signOut();
+    GH.cfg=null;store.set('fb.gh',null);OPS=[];store.set('fb.ops',[]);DB=demoDB();state.real=false;renderAll(true);toast('이 기기의 Firebase 연결을 끊었어요.');
   }else if(act==='g-start'||act==='g-again'){
     var gerr=$('#g-start-err');if(gerr)gerr.textContent='';
     b.disabled=true;

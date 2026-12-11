@@ -378,6 +378,46 @@ function parseItem(raw,base){
   else kind='todo';
   return {raw:raw,text:text.trim(),kind:kind,date:date?ymd(date):null,due:due?ymd(due):null};
 }
+/* 꼭지형 안내장(■ 등으로 시작하는 제목 줄 + 설명 문단): 꼭지마다 한 묶음으로 보고 날짜, 핵심 항목(장소·의상 등), 준비물만 뽑아요 */
+var SEC_RE=/^[■□◆◇▶▷►●○★☆◎◈▣♣♠♥◐◑]\s*/;
+var SUP_WORDS=['실내화 주머니','실내화 가방','실내화','물통','텀블러','개인컵','체육복','우산','우비','수저세트','수저','양치세트','앞치마','토시','리코더','멜로디언','줄넘기','색연필','크레파스','사인펜','가위','딱풀','공책','필통','모자','장갑','목도리','마스크','여벌옷','수건','돗자리','도시락','간식','수영복','수모','물안경','악보','이름표','독서록'];
+var SUP_SAME={'실내화 가방':'실내화 주머니'};
+function noEmoji(s){return String(s).replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}]/gu,'').replace(/\s{2,}/g,' ').trim();}
+function secDate(mo,d,base){var x=new Date(base.getFullYear(),mo-1,d);if((x-base)/864e5<-120)x=new Date(base.getFullYear()+1,mo-1,d);return x;}
+function secHead(head,base){
+  var m=head.match(/(\d{1,2})\s*[\/.]\s*(\d{1,2})\s*(?:\([^)]*\))?\s*(?:[~∼\-–]\s*(?:(\d{1,2})\s*[\/.]\s*)?(\d{1,2})\s*(?:\([^)]*\))?)?/)
+    ||head.match(/(\d{1,2})월\s*(\d{1,2})일\s*(?:\([^)]*\))?\s*(?:[~∼\-–]\s*(?:(\d{1,2})월\s*)?(\d{1,2})일\s*(?:\([^)]*\))?)?/);
+  if(!m)return {title:noEmoji(head)};
+  var a=secDate(+m[1],+m[2],base),b=m[4]?secDate(+(m[3]||m[1]),+m[4],base):null;
+  if(b&&b<a)b=null;
+  return {from:a,to:b,title:noEmoji(head.replace(m[0],'')).replace(/^[\s:：\-–]+/,'')};
+}
+function secItems(head,body,base){
+  var h=secHead(head,base),kv=[],stars=[],sup=[],keySup=[];
+  body.forEach(function(l){
+    var t=noEmoji(l.replace(/^[-•·]\s*/,'')),m=t.match(/^\[?\s*([가-힣A-Za-z ]{1,8}?)\s*(?:안내)?\s*[:：]\s*(.+?)\]?$/);
+    if(m&&!/[.!?]$/.test(m[1])){var k=m[1].trim(),v=m[2].trim();if(/^(의상|복장|준비물|지참물|준비)$/.test(k))keySup.push(k==='준비물'||k==='지참물'||k==='준비'?v:k+': '+v);else kv.push(k+': '+v);return;}
+    if(/^[*※]/.test(t)){stars.push(t.replace(/^[*※]\s*/,'').replace(/\s*(입니다|합니다|드립니다|됩니다)[.!]*$/,'').replace(/[.!]+$/,''));}
+  });
+  body.join(' ').split(/(?<=[.!?])\s+|\n/).forEach(function(sen){
+    if(!/(담아|보내|가져|챙겨|챙기|지참|준비|넣어|들고)/.test(sen))return;
+    var hits=[];
+    SUP_WORDS.forEach(function(w){var re=new RegExp(w.replace(/ /g,'\\s*')+'(?![가-힣])|'+w.replace(/ /g,'\\s*')+'(?=[와과을를이가은는도에랑만으])','g'),x;while((x=re.exec(sen))){hits.push({i:x.index,w:SUP_SAME[w]||w,len:w.length});}});
+    hits.sort(function(p,q){return p.i-q.i||q.len-p.len;});
+    var cover=-1;hits.forEach(function(x){if(x.i<cover)return;cover=x.i+x.len;if(sup.indexOf(x.w)<0)sup.push(x.w);});
+  });
+  /* "실내화 주머니"가 있으면 같은 자리의 "실내화"는 따로 둬요 (실내화 자체도 챙겨야 해서) */
+  var supText=keySup.concat(keySup.length?[]:[]).concat(sup).join(', ');
+  var span=h.to?' ('+(h.from.getMonth()+1)+'/'+h.from.getDate()+'~'+(h.to.getMonth()+1)+'/'+h.to.getDate()+')':'';
+  var text=(h.title||'안내')+span+(kv.length?' · '+kv.join(' · '):'')+(stars.length?' · '+stars.join(' · '):'');
+  var raw=head+(body.length?'\n'+body.join('\n'):'');
+  var items=[{raw:raw,text:text,kind:h.from?'note':'info',date:h.from?ymd(h.from):null,due:null}];
+  if(supText&&h.from){
+    var d=new Date(h.from),end=h.to||h.from,n=0;
+    while(d<=end&&n<7){items.push({raw:raw,text:supText,kind:'supply',date:ymd(d),due:null});d=addDays(d,1);n++;}
+  }
+  return items;
+}
 function parseNotice(text,base){
   var found=null,lines=String(text).replace(/\r/g,'').split('\n').map(function(l){return l.trim();}).filter(Boolean);
   lines=lines.filter(function(l){
@@ -387,8 +427,17 @@ function parseNotice(text,base){
     if(l.length<14&&/선생님$/.test(l))return false;
     return true;
   });
-  if(lines.length===1)lines=seqSplit(lines[0]);
   if(found)base=found;
+  /* 꼭지형 안내장이면 꼭지마다 묶어요 */
+  if(lines.some(function(l){return SEC_RE.test(l);})){
+    var pre=[],secs=[],cur=null;
+    lines.forEach(function(l){if(SEC_RE.test(l)){cur={head:l.replace(SEC_RE,''),body:[]};secs.push(cur);}else if(cur)cur.body.push(l);else pre.push(l);});
+    var out=[];
+    if(pre.length)out=parseNotice(pre.join('\n'),base).items;
+    secs.forEach(function(sc){out=out.concat(secItems(sc.head,sc.body,base));});
+    return {date:found?ymd(found):null,items:out};
+  }
+  if(lines.length===1)lines=seqSplit(lines[0]);
   var items=lines.map(function(l){return l.replace(/^\s*(?:\d{1,2}\s*[.)]|[①-⑳]|[-•·*])\s*/,'').trim();}).filter(Boolean).map(function(l){return parseItem(l,base);});
   return {date:found?ymd(found):null,items:items};
 }
@@ -454,7 +503,7 @@ var store={
 };
 /* APP_VER: 내부 배포 번호(index.html의 app.js?v= 숫자와 같게, 배포마다 1씩 올림)
    APP_V: 화면 오른쪽 아래에 보이는 버전. 큰변화.기능추가.수정 (수정 1.0.1, 새 기능 1.1.0, 큰 개편 2.0.0) */
-var APP_VER='97',APP_V='2.0.0';
+var APP_VER='98',APP_V='2.1.0';
 var GH={cfg:store.get('fb.gh',null),sha:{},etag:{},busy:false,status:'',last:null};
 var OPS=GH.cfg?store.get('fb.ops',[]):[];
 var DB=(GH.cfg&&store.get('fb.db',null))||demoDB();

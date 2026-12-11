@@ -503,7 +503,7 @@ var store={
 };
 /* APP_VER: 내부 배포 번호(index.html의 app.js?v= 숫자와 같게, 배포마다 1씩 올림)
    APP_V: 화면 오른쪽 아래에 보이는 버전. 큰변화.기능추가.수정 (수정 1.0.1, 새 기능 1.1.0, 큰 개편 2.0.0) */
-var APP_VER='100',APP_V='2.2.0';
+var APP_VER='101',APP_V='2.2.1';
 var GH={cfg:store.get('fb.gh',null),sha:{},etag:{},busy:false,status:'',last:null};
 var OPS=GH.cfg?store.get('fb.ops',[]):[];
 var DB=(GH.cfg&&store.get('fb.db',null))||demoDB();
@@ -749,10 +749,23 @@ function fbLoad(){
   fbReady.catch(function(){fbReady=null;});
   return fbReady;
 }
+function isStandalone(){return !!(navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches));}
 function fbLogin(){
   return fbLoad().then(function(u){
     if(u)return u;
     var p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});
+    if(isStandalone()){
+      /* 홈 화면 앱(특히 아이폰)은 Firebase 팝업이 멈추기 쉬워서, 구글 로그인 창으로 받은 열쇠를 Firebase에 넘겨요 */
+      return gLoad().then(function(){return new Promise(function(ok,no){
+        var tc=google.accounts.oauth2.initTokenClient({client_id:G_CLIENT,scope:'openid email profile',
+          callback:function(r){if(r&&r.access_token)ok(r.access_token);else{var e=new Error('google');e.code='google/'+((r&&r.error)||'fail');no(e);}},
+          error_callback:function(r){var e=new Error('google');e.code='google/'+((r&&r.type)||'closed');no(e);}});
+        var o={prompt:'select_account'},h=store.get('fb.ghint','');if(h){o.hint=h;o.prompt='';}
+        tc.requestAccessToken(o);
+      });}).then(function(tok){
+        return firebase.auth().signInWithCredential(firebase.auth.GoogleAuthProvider.credential(null,tok));
+      }).then(function(r){fbUser=r.user;return r.user;});
+    }
     return firebase.auth().signInWithPopup(p).then(function(r){fbUser=r.user;return r.user;},function(err){
       if(err&&(err.code==='auth/popup-blocked'||err.code==='auth/operation-not-supported-in-this-environment'))return firebase.auth().signInWithRedirect(p).then(function(){return null;});
       throw err;
@@ -815,6 +828,7 @@ function fbWhy(err){
   var c=String((err&&err.code)||(err&&err.message)||'');
   var m='연결하지 못했어요. 인터넷 연결을 확인해 주세요.';
   if(/popup-closed|cancelled/.test(c))m='로그인 창을 닫았어요. 다시 눌러 주세요.';
+  else if(/google\/(popup_closed|closed)/.test(c))m='로그인 창을 닫았어요. 다시 눌러 주세요.';
   else if(/popup-blocked/.test(c))m='로그인 창이 막혔어요. 크롬이나 사파리 주소창에서 직접 열어 다시 눌러 주세요.';
   else if(/unauthorized-domain/.test(c))m='이 주소는 로그인이 허용되지 않았어요. (승인된 도메인 확인 필요)';
   else if(/network/.test(c))m='인터넷이 불안정해요. 잠시 뒤 다시 눌러 주세요.';

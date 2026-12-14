@@ -503,7 +503,7 @@ var store={
 };
 /* APP_VER: 내부 배포 번호(index.html의 app.js?v= 숫자와 같게, 배포마다 1씩 올림)
    APP_V: 화면 오른쪽 아래에 보이는 버전. 큰변화.기능추가.수정 (수정 1.0.1, 새 기능 1.1.0, 큰 개편 2.0.0) */
-var APP_VER='104',APP_V='2.2.4';
+var APP_VER='105',APP_V='2.2.5';
 var GH={cfg:store.get('fb.gh',null),sha:{},etag:{},busy:false,status:'',last:null};
 var OPS=GH.cfg?store.get('fb.ops',[]):[];
 var DB=(GH.cfg&&store.get('fb.db',null))||demoDB();
@@ -1455,7 +1455,7 @@ function kidStyle(){
 /* 설정 화면: 정보(학교·학원 정보), 일정(매주 반복되는 내용), 설정(기기와 가족 설정) 세 갈래 */
 var INFO_TABS=[['info','정보'],['plan','일정'],['set','설정']],DRAG=null;
 /* 설정 안의 갈래: 가족·아이 / 연결·초대 / 화면·잠금. 연결 전이거나 연결이 풀렸으면 연결·초대부터 */
-var SET_TABS=[['kids','가족·아이'],['conn','연결·초대'],['screen','화면·잠금']];
+var SET_TABS=[['kids','가족·아이'],['screen','화면·잠금'],['conn','연결·초대']];
 function setTabNow(){
   if(!GH.cfg||state.noFamily||GH.status==='auth'||GH.status==='denied')return state.setTab==='screen'||state.setTab==='kids'?state.setTab:'conn';
   return state.setTab||'kids';
